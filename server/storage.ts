@@ -22,12 +22,19 @@ import { randomUUID } from "crypto";
 import { db } from "./db";
 import { eq, and } from "drizzle-orm";
 
+export type BulkCreateResult = {
+  inserted: Student[];
+  duplicates: { row: number; studentNumber: string; reason: string }[];
+  errors: { row: number; data: any; reason: string }[];
+};
+
 export interface IStorage {
   // Students
   getAllStudents(): Promise<Student[]>;
   getStudent(id: string): Promise<Student | undefined>;
   getStudentByTestLink(linkId: string, testType: "test1" | "test2" | "learning"): Promise<Student | undefined>;
   createStudent(student: InsertStudent): Promise<Student>;
+  bulkCreateStudents(students: InsertStudent[]): Promise<BulkCreateResult>;
   updateStudent(id: string, data: Partial<Student>): Promise<Student | undefined>;
   deleteStudent(id: string): Promise<boolean>;
 
@@ -116,6 +123,43 @@ export class MemStorage implements IStorage {
 
     this.students.set(id, student);
     return student;
+  }
+
+  async bulkCreateStudents(insertStudents: InsertStudent[]): Promise<BulkCreateResult> {
+    const inserted: Student[] = [];
+    const duplicates: { row: number; studentNumber: string; reason: string }[] = [];
+    const errors: { row: number; data: any; reason: string }[] = [];
+
+    const existingStudents = Array.from(this.students.values());
+    const seenStudentNumbers = new Set<string>(existingStudents.map(s => s.studentNumber));
+
+    for (let i = 0; i < insertStudents.length; i++) {
+      const insertStudent = insertStudents[i];
+      
+      // Check for duplicate student number (existing or within current batch)
+      if (seenStudentNumbers.has(insertStudent.studentNumber)) {
+        duplicates.push({
+          row: i + 1,
+          studentNumber: insertStudent.studentNumber,
+          reason: "이미 존재하는 학번입니다",
+        });
+        continue;
+      }
+
+      try {
+        const student = await this.createStudent(insertStudent);
+        inserted.push(student);
+        seenStudentNumbers.add(insertStudent.studentNumber);
+      } catch (error) {
+        errors.push({
+          row: i + 1,
+          data: insertStudent,
+          reason: error instanceof Error ? error.message : "알 수 없는 오류",
+        });
+      }
+    }
+
+    return { inserted, duplicates, errors };
   }
 
   async updateStudent(id: string, data: Partial<Student>): Promise<Student | undefined> {
@@ -224,6 +268,7 @@ export class MemStorage implements IStorage {
     const id = randomUUID();
     const activity: GroupActivity = {
       ...insertActivity,
+      description: insertActivity.description ?? null,
       id,
       createdAt: new Date().toISOString(),
     };
@@ -260,6 +305,8 @@ export class MemStorage implements IStorage {
     const id = randomUUID();
     const evaluation: ActivityEvaluation = {
       ...insertEvaluation,
+      score: insertEvaluation.score ?? null,
+      comment: insertEvaluation.comment ?? null,
       id,
       evaluatedAt: new Date().toISOString(),
     };
@@ -326,6 +373,43 @@ export class DbStorage implements IStorage {
 
     await db.insert(students).values(student);
     return student;
+  }
+
+  async bulkCreateStudents(insertStudents: InsertStudent[]): Promise<BulkCreateResult> {
+    const inserted: Student[] = [];
+    const duplicates: { row: number; studentNumber: string; reason: string }[] = [];
+    const errors: { row: number; data: any; reason: string }[] = [];
+
+    const existingStudents = await this.getAllStudents();
+    const seenStudentNumbers = new Set<string>(existingStudents.map(s => s.studentNumber));
+
+    for (let i = 0; i < insertStudents.length; i++) {
+      const insertStudent = insertStudents[i];
+      
+      // Check for duplicate student number (existing or within current batch)
+      if (seenStudentNumbers.has(insertStudent.studentNumber)) {
+        duplicates.push({
+          row: i + 1,
+          studentNumber: insertStudent.studentNumber,
+          reason: "이미 존재하는 학번입니다",
+        });
+        continue;
+      }
+
+      try {
+        const student = await this.createStudent(insertStudent);
+        inserted.push(student);
+        seenStudentNumbers.add(insertStudent.studentNumber);
+      } catch (error) {
+        errors.push({
+          row: i + 1,
+          data: insertStudent,
+          reason: error instanceof Error ? error.message : "알 수 없는 오류",
+        });
+      }
+    }
+
+    return { inserted, duplicates, errors };
   }
 
   async updateStudent(id: string, data: Partial<Student>): Promise<Student | undefined> {
@@ -437,6 +521,7 @@ export class DbStorage implements IStorage {
 
     const activity: GroupActivity = {
       ...insertActivity,
+      description: insertActivity.description ?? null,
       id,
       createdAt,
     };
@@ -470,6 +555,8 @@ export class DbStorage implements IStorage {
 
     const evaluation: ActivityEvaluation = {
       ...insertEvaluation,
+      score: insertEvaluation.score ?? null,
+      comment: insertEvaluation.comment ?? null,
       id,
       evaluatedAt,
     };
