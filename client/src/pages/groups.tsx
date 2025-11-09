@@ -6,9 +6,17 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
-import { Shuffle, Users } from "lucide-react";
+import { Shuffle, Users, ChevronDown } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { Student } from "@shared/schema";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 
 export default function Groups() {
   const { toast } = useToast();
@@ -40,6 +48,20 @@ export default function Groups() {
       toast({
         title: "모둠2 생성 완료",
         description: "동물 유형2를 기반으로 모둠이 생성되었습니다.",
+      });
+    },
+  });
+
+  const generateAdvancedMutation = useMutation({
+    mutationFn: async ({ testType }: { testType: "test1" | "test2" }) => {
+      return await apiRequest("POST", "/api/groups/generate-advanced", { testType });
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/students"] });
+      const groupName = variables.testType === "test1" ? "모둠1" : "모둠2";
+      toast({
+        title: `${groupName} 고급 생성 완료`,
+        description: "동물 유형과 학습법을 모두 고려하여 모둠이 생성되었습니다.",
       });
     },
   });
@@ -167,24 +189,72 @@ export default function Groups() {
           </TabsList>
           <div className="flex gap-2">
             {activeTab === "group1" && (
-              <Button
-                onClick={() => generateGroup1Mutation.mutate()}
-                disabled={generateGroup1Mutation.isPending || studentsWithTest1 === 0}
-                data-testid="button-generate-group1"
-              >
-                <Shuffle className="h-4 w-4 mr-2" />
-                {generateGroup1Mutation.isPending ? "생성 중..." : "모둠1 자동 생성"}
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    disabled={generateGroup1Mutation.isPending || generateAdvancedMutation.isPending || studentsWithTest1 === 0}
+                    data-testid="button-generate-group1"
+                  >
+                    <Shuffle className="h-4 w-4 mr-2" />
+                    {generateGroup1Mutation.isPending || generateAdvancedMutation.isPending ? "생성 중..." : "모둠1 생성"}
+                    <ChevronDown className="h-4 w-4 ml-2" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>모둠 생성 방식</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => generateGroup1Mutation.mutate()} data-testid="menu-basic-group1">
+                    <div className="flex flex-col gap-1">
+                      <div className="font-medium">기본 생성</div>
+                      <div className="text-xs text-muted-foreground">동물 유형만 고려</div>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem 
+                    onClick={() => generateAdvancedMutation.mutate({ testType: "test1" })}
+                    disabled={students.filter((s) => s.animalType1 && s.learningStyle).length === 0}
+                    data-testid="menu-advanced-group1"
+                  >
+                    <div className="flex flex-col gap-1">
+                      <div className="font-medium">고급 생성</div>
+                      <div className="text-xs text-muted-foreground">동물 유형 + 학습법 고려</div>
+                    </div>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
             {activeTab === "group2" && (
-              <Button
-                onClick={() => generateGroup2Mutation.mutate()}
-                disabled={generateGroup2Mutation.isPending || studentsWithTest2 === 0}
-                data-testid="button-generate-group2"
-              >
-                <Shuffle className="h-4 w-4 mr-2" />
-                {generateGroup2Mutation.isPending ? "생성 중..." : "모둠2 자동 생성"}
-              </Button>
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    disabled={generateGroup2Mutation.isPending || generateAdvancedMutation.isPending || studentsWithTest2 === 0}
+                    data-testid="button-generate-group2"
+                  >
+                    <Shuffle className="h-4 w-4 mr-2" />
+                    {generateGroup2Mutation.isPending || generateAdvancedMutation.isPending ? "생성 중..." : "모둠2 생성"}
+                    <ChevronDown className="h-4 w-4 ml-2" />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuLabel>모둠 생성 방식</DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onClick={() => generateGroup2Mutation.mutate()} data-testid="menu-basic-group2">
+                    <div className="flex flex-col gap-1">
+                      <div className="font-medium">기본 생성</div>
+                      <div className="text-xs text-muted-foreground">동물 유형만 고려</div>
+                    </div>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem 
+                    onClick={() => generateAdvancedMutation.mutate({ testType: "test2" })}
+                    disabled={students.filter((s) => s.animalType2 && s.learningStyle).length === 0}
+                    data-testid="menu-advanced-group2"
+                  >
+                    <div className="flex flex-col gap-1">
+                      <div className="font-medium">고급 생성</div>
+                      <div className="text-xs text-muted-foreground">동물 유형 + 학습법 고려</div>
+                    </div>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
             )}
           </div>
         </div>

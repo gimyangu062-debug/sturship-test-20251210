@@ -233,6 +233,115 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Advanced Group Generation - Using both animal type and learning style
+  app.post("/api/groups/generate-advanced", async (req, res) => {
+    try {
+      const students = await storage.getAllStudents();
+      const { testType = "test1", targetGroupSize = 4 } = req.body;
+
+      // Filter students who have completed the required tests
+      const studentsWithData = students.filter((s) => {
+        const hasAnimalType = testType === "test1" ? s.animalType1 : s.animalType2;
+        const hasLearningStyle = s.learningStyle;
+        return hasAnimalType && hasLearningStyle;
+      });
+
+      if (studentsWithData.length === 0) {
+        return res.status(400).json({ 
+          error: "No students have completed both animal type test and learning style test" 
+        });
+      }
+
+      // Calculate optimal number of groups
+      const numGroups = Math.ceil(studentsWithData.length / targetGroupSize);
+
+      // Initialize empty groups
+      const groups: typeof students[] = Array.from({ length: numGroups }, () => []);
+
+      // Count occurrences of each animal type and learning style
+      const animalTypeCounts = new Map<string, number>();
+      const learningStyleCounts = new Map<string, number>();
+
+      studentsWithData.forEach((s) => {
+        const animalType = testType === "test1" ? s.animalType1! : s.animalType2!;
+        const learningStyle = s.learningStyle!;
+
+        animalTypeCounts.set(animalType, (animalTypeCounts.get(animalType) || 0) + 1);
+        learningStyleCounts.set(learningStyle, (learningStyleCounts.get(learningStyle) || 0) + 1);
+      });
+
+      // Sort students by a combination of diversity factors
+      const sortedStudents = [...studentsWithData].sort((a, b) => {
+        const animalTypeA = testType === "test1" ? a.animalType1! : a.animalType2!;
+        const animalTypeB = testType === "test1" ? b.animalType1! : b.animalType2!;
+        
+        // Prioritize less common types for better distribution
+        const animalCountA = animalTypeCounts.get(animalTypeA) || 0;
+        const animalCountB = animalTypeCounts.get(animalTypeB) || 0;
+        
+        return animalCountA - animalCountB;
+      });
+
+      // Distribute students to groups with diversity optimization
+      sortedStudents.forEach((student, index) => {
+        const animalType = testType === "test1" ? student.animalType1! : student.animalType2!;
+        const learningStyle = student.learningStyle!;
+
+        // Find the group that would benefit most from this student
+        let bestGroupIndex = 0;
+        let bestScore = -Infinity;
+
+        for (let i = 0; i < groups.length; i++) {
+          const group = groups[i];
+          
+          // Skip if group is already full
+          if (group.length >= targetGroupSize) continue;
+
+          // Calculate diversity score for adding this student to this group
+          let diversityScore = 0;
+
+          // Check if this animal type is already in the group
+          const hasAnimalType = group.some((s) => {
+            const groupAnimalType = testType === "test1" ? s.animalType1 : s.animalType2;
+            return groupAnimalType === animalType;
+          });
+          if (!hasAnimalType) diversityScore += 3;
+
+          // Check if this learning style is already in the group
+          const hasLearningStyle = group.some((s) => s.learningStyle === learningStyle);
+          if (!hasLearningStyle) diversityScore += 2;
+
+          // Prefer groups with fewer members (balance group sizes)
+          diversityScore += (targetGroupSize - group.length);
+
+          if (diversityScore > bestScore) {
+            bestScore = diversityScore;
+            bestGroupIndex = i;
+          }
+        }
+
+        groups[bestGroupIndex].push(student);
+      });
+
+      // Assign group numbers to students
+      for (let groupIndex = 0; groupIndex < groups.length; groupIndex++) {
+        const group = groups[groupIndex];
+        for (const student of group) {
+          const updateData = testType === "test1" 
+            ? { group1: groupIndex + 1 }
+            : { group2: groupIndex + 1 };
+          await storage.updateStudent(student.id, updateData);
+        }
+      }
+
+      const updatedStudents = await storage.getAllStudents();
+      res.json(updatedStudents);
+    } catch (error) {
+      console.error("Error generating advanced groups:", error);
+      res.status(500).json({ error: "Failed to generate groups" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

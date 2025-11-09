@@ -10,8 +10,11 @@ Classmate Match is a Korean classroom management web application designed for te
 - Student management with unique test links
 - Two animal personality type assessments
 - Learning style analysis test
-- Automated group generation based on assessment results
+- Basic and advanced automated group generation
+  - Basic: Group generation based on single assessment results
+  - Advanced: Group generation considering both animal type and learning style for balanced diversity
 - Dashboard with statistical visualizations
+- PostgreSQL database for persistent data storage
 
 ## User Preferences
 
@@ -57,12 +60,14 @@ Preferred communication style: Simple, everyday language.
 **API Design**: RESTful API endpoints
 - `/api/students` - CRUD operations for student management
 - `/api/test1/:linkId`, `/api/test2/:linkId`, `/api/learning-test/:linkId` - Test submission endpoints
-- `/api/groups/generate1`, `/api/groups/generate2` - Group generation endpoints
+- `/api/groups/generate1`, `/api/groups/generate2` - Basic group generation endpoints
+- `/api/groups/generate-advanced` - Advanced group generation considering both animal type and learning style
 
-**Data Storage**: In-memory storage (MemStorage class) implementing IStorage interface
-- Currently uses Map-based storage for students and test results
-- Schema defined with Drizzle ORM for future database migration
-- Storage abstraction allows easy switching to persistent database
+**Data Storage**: PostgreSQL database with Drizzle ORM
+- DbStorage class implementing IStorage interface
+- Neon serverless PostgreSQL for cloud-hosted data persistence
+- All student, test result, and group data stored permanently
+- Database connection via Drizzle ORM with neon-http adapter
 
 **Validation**: Zod schemas for runtime type checking and validation
 - Shared schemas between client and server (`shared/schema.ts`)
