@@ -13,6 +13,11 @@ Classmate Match is a Korean classroom management web application designed for te
 - Basic and advanced automated group generation
   - Basic: Group generation based on single assessment results
   - Advanced: Group generation considering both animal type and learning style for balanced diversity
+- Group activity tracking and student evaluation system
+  - Activity creation with title, description, and date
+  - Student-level scoring (0-100) and comments
+  - Local state buffering for stable input editing
+  - Blur-save persistence for better UX
 - Dashboard with statistical visualizations
 - PostgreSQL database for persistent data storage
 
@@ -38,7 +43,7 @@ Preferred communication style: Simple, everyday language.
 - Design system documented in `design_guidelines.md`
 
 **Routing**: Wouter for client-side routing
-- Main routes: Home, Students, Tests, Groups, Dashboard
+- Main routes: Home, Students, Tests, Groups, Activities, Dashboard
 - Dynamic test routes with link-based access (`/test1/:linkId`, `/test2/:linkId`, `/learning-test/:linkId`)
 
 **State Management**:
@@ -62,6 +67,8 @@ Preferred communication style: Simple, everyday language.
 - `/api/test1/:linkId`, `/api/test2/:linkId`, `/api/learning-test/:linkId` - Test submission endpoints
 - `/api/groups/generate1`, `/api/groups/generate2` - Basic group generation endpoints
 - `/api/groups/generate-advanced` - Advanced group generation considering both animal type and learning style
+- `/api/activities` - CRUD operations for group activity management
+- `/api/evaluations` - CRUD operations for student activity evaluations
 
 **Data Storage**: PostgreSQL database with Drizzle ORM
 - DbStorage class implementing IStorage interface
@@ -86,6 +93,10 @@ Preferred communication style: Simple, everyday language.
 - animalTest1Results: stores animal type 1 test answers and results
 - animalTest2Results: stores animal type 2 test answers and results  
 - learningStyleResults: stores learning style test answers, scores, and determined style
+
+**Group Activity Tables**:
+- groupActivities: stores group activity records (title, description, date, groupType, groupNumber)
+- activityEvaluations: stores student evaluations for activities (score 0-100, comments)
 
 **Schema Configuration**:
 - Drizzle ORM with PostgreSQL dialect
