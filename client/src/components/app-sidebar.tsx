@@ -1,4 +1,4 @@
-import { Home, Users, FileText, UsersRound, BarChart3 } from "lucide-react";
+import { Home, Users, FileText, UsersRound, ClipboardList, BarChart3 } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import {
   Sidebar,
@@ -31,6 +31,11 @@ const menuItems = [
     title: "모둠 관리",
     url: "/groups",
     icon: UsersRound,
+  },
+  {
+    title: "활동 기록",
+    url: "/activities",
+    icon: ClipboardList,
   },
   {
     title: "결과 대시보드",

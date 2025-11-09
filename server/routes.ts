@@ -6,6 +6,8 @@ import {
   insertAnimalTest1ResultSchema,
   insertAnimalTest2ResultSchema,
   insertLearningStyleResultSchema,
+  insertGroupActivitySchema,
+  insertActivityEvaluationSchema,
 } from "@shared/schema";
 
 export async function registerRoutes(app: Express): Promise<Server> {
@@ -339,6 +341,139 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error generating advanced groups:", error);
       res.status(500).json({ error: "Failed to generate groups" });
+    }
+  });
+
+  // Group Activities CRUD
+  app.get("/api/activities", async (req, res) => {
+    try {
+      const activities = await storage.getAllActivities();
+      res.json(activities);
+    } catch (error) {
+      console.error("Error fetching activities:", error);
+      res.status(500).json({ error: "Failed to fetch activities" });
+    }
+  });
+
+  app.get("/api/activities/:id", async (req, res) => {
+    try {
+      const activity = await storage.getActivity(req.params.id);
+      if (!activity) {
+        return res.status(404).json({ error: "Activity not found" });
+      }
+      res.json(activity);
+    } catch (error) {
+      console.error("Error fetching activity:", error);
+      res.status(500).json({ error: "Failed to fetch activity" });
+    }
+  });
+
+  app.get("/api/activities/group/:groupType/:groupNumber", async (req, res) => {
+    try {
+      const groupType = parseInt(req.params.groupType);
+      const groupNumber = parseInt(req.params.groupNumber);
+      const activities = await storage.getActivitiesByGroup(groupType, groupNumber);
+      res.json(activities);
+    } catch (error) {
+      console.error("Error fetching group activities:", error);
+      res.status(500).json({ error: "Failed to fetch group activities" });
+    }
+  });
+
+  app.post("/api/activities", async (req, res) => {
+    try {
+      const validated = insertGroupActivitySchema.parse(req.body);
+      const activity = await storage.createActivity(validated);
+      res.json(activity);
+    } catch (error) {
+      console.error("Error creating activity:", error);
+      res.status(400).json({ error: "Invalid activity data" });
+    }
+  });
+
+  app.patch("/api/activities/:id", async (req, res) => {
+    try {
+      const validated = insertGroupActivitySchema.partial().parse(req.body);
+      const activity = await storage.updateActivity(req.params.id, validated);
+      if (!activity) {
+        return res.status(404).json({ error: "Activity not found" });
+      }
+      res.json(activity);
+    } catch (error) {
+      console.error("Error updating activity:", error);
+      res.status(400).json({ error: "Failed to update activity" });
+    }
+  });
+
+  app.delete("/api/activities/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteActivity(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Activity not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting activity:", error);
+      res.status(500).json({ error: "Failed to delete activity" });
+    }
+  });
+
+  // Activity Evaluations CRUD
+  app.get("/api/evaluations/activity/:activityId", async (req, res) => {
+    try {
+      const evaluations = await storage.getEvaluationsByActivity(req.params.activityId);
+      res.json(evaluations);
+    } catch (error) {
+      console.error("Error fetching evaluations:", error);
+      res.status(500).json({ error: "Failed to fetch evaluations" });
+    }
+  });
+
+  app.get("/api/evaluations/student/:studentId", async (req, res) => {
+    try {
+      const evaluations = await storage.getEvaluationsByStudent(req.params.studentId);
+      res.json(evaluations);
+    } catch (error) {
+      console.error("Error fetching student evaluations:", error);
+      res.status(500).json({ error: "Failed to fetch student evaluations" });
+    }
+  });
+
+  app.post("/api/evaluations", async (req, res) => {
+    try {
+      const validated = insertActivityEvaluationSchema.parse(req.body);
+      const evaluation = await storage.createEvaluation(validated);
+      res.json(evaluation);
+    } catch (error) {
+      console.error("Error creating evaluation:", error);
+      res.status(400).json({ error: "Invalid evaluation data" });
+    }
+  });
+
+  app.patch("/api/evaluations/:id", async (req, res) => {
+    try {
+      const validated = insertActivityEvaluationSchema.partial().parse(req.body);
+      const evaluation = await storage.updateEvaluation(req.params.id, validated);
+      if (!evaluation) {
+        return res.status(404).json({ error: "Evaluation not found" });
+      }
+      res.json(evaluation);
+    } catch (error) {
+      console.error("Error updating evaluation:", error);
+      res.status(400).json({ error: "Failed to update evaluation" });
+    }
+  });
+
+  app.delete("/api/evaluations/:id", async (req, res) => {
+    try {
+      const deleted = await storage.deleteEvaluation(req.params.id);
+      if (!deleted) {
+        return res.status(404).json({ error: "Evaluation not found" });
+      }
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting evaluation:", error);
+      res.status(500).json({ error: "Failed to delete evaluation" });
     }
   });
 

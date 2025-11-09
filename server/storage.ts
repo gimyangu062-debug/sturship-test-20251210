@@ -7,14 +7,20 @@ import {
   type InsertAnimalTest2Result,
   type LearningStyleResult,
   type InsertLearningStyleResult,
+  type GroupActivity,
+  type InsertGroupActivity,
+  type ActivityEvaluation,
+  type InsertActivityEvaluation,
   students,
   animalTest1Results,
   animalTest2Results,
   learningStyleResults,
+  groupActivities,
+  activityEvaluations,
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
-import { eq } from "drizzle-orm";
+import { eq, and } from "drizzle-orm";
 
 export interface IStorage {
   // Students
@@ -36,6 +42,21 @@ export interface IStorage {
   // Learning Style Results
   createLearningStyleResult(result: InsertLearningStyleResult): Promise<LearningStyleResult>;
   getLearningStyleResultByStudent(studentId: string): Promise<LearningStyleResult | undefined>;
+
+  // Group Activities
+  getAllActivities(): Promise<GroupActivity[]>;
+  getActivity(id: string): Promise<GroupActivity | undefined>;
+  getActivitiesByGroup(groupType: number, groupNumber: number): Promise<GroupActivity[]>;
+  createActivity(activity: InsertGroupActivity): Promise<GroupActivity>;
+  updateActivity(id: string, data: Partial<GroupActivity>): Promise<GroupActivity | undefined>;
+  deleteActivity(id: string): Promise<boolean>;
+
+  // Activity Evaluations
+  getEvaluationsByActivity(activityId: string): Promise<ActivityEvaluation[]>;
+  getEvaluationsByStudent(studentId: string): Promise<ActivityEvaluation[]>;
+  createEvaluation(evaluation: InsertActivityEvaluation): Promise<ActivityEvaluation>;
+  updateEvaluation(id: string, data: Partial<ActivityEvaluation>): Promise<ActivityEvaluation | undefined>;
+  deleteEvaluation(id: string): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -43,12 +64,16 @@ export class MemStorage implements IStorage {
   private animalTest1Results: Map<string, AnimalTest1Result>;
   private animalTest2Results: Map<string, AnimalTest2Result>;
   private learningStyleResults: Map<string, LearningStyleResult>;
+  private groupActivities: Map<string, GroupActivity>;
+  private activityEvaluations: Map<string, ActivityEvaluation>;
 
   constructor() {
     this.students = new Map();
     this.animalTest1Results = new Map();
     this.animalTest2Results = new Map();
     this.learningStyleResults = new Map();
+    this.groupActivities = new Map();
+    this.activityEvaluations = new Map();
   }
 
   // Students
@@ -180,6 +205,81 @@ export class MemStorage implements IStorage {
     const results = Array.from(this.learningStyleResults.values());
     return results.find((r) => r.studentId === studentId);
   }
+
+  // Group Activities
+  async getAllActivities(): Promise<GroupActivity[]> {
+    return Array.from(this.groupActivities.values());
+  }
+
+  async getActivity(id: string): Promise<GroupActivity | undefined> {
+    return this.groupActivities.get(id);
+  }
+
+  async getActivitiesByGroup(groupType: number, groupNumber: number): Promise<GroupActivity[]> {
+    const activities = Array.from(this.groupActivities.values());
+    return activities.filter((a) => a.groupType === groupType && a.groupNumber === groupNumber);
+  }
+
+  async createActivity(insertActivity: InsertGroupActivity): Promise<GroupActivity> {
+    const id = randomUUID();
+    const activity: GroupActivity = {
+      ...insertActivity,
+      id,
+      createdAt: new Date().toISOString(),
+    };
+
+    this.groupActivities.set(id, activity);
+    return activity;
+  }
+
+  async updateActivity(id: string, data: Partial<GroupActivity>): Promise<GroupActivity | undefined> {
+    const activity = this.groupActivities.get(id);
+    if (!activity) return undefined;
+
+    const updated = { ...activity, ...data };
+    this.groupActivities.set(id, updated);
+    return updated;
+  }
+
+  async deleteActivity(id: string): Promise<boolean> {
+    return this.groupActivities.delete(id);
+  }
+
+  // Activity Evaluations
+  async getEvaluationsByActivity(activityId: string): Promise<ActivityEvaluation[]> {
+    const evaluations = Array.from(this.activityEvaluations.values());
+    return evaluations.filter((e) => e.activityId === activityId);
+  }
+
+  async getEvaluationsByStudent(studentId: string): Promise<ActivityEvaluation[]> {
+    const evaluations = Array.from(this.activityEvaluations.values());
+    return evaluations.filter((e) => e.studentId === studentId);
+  }
+
+  async createEvaluation(insertEvaluation: InsertActivityEvaluation): Promise<ActivityEvaluation> {
+    const id = randomUUID();
+    const evaluation: ActivityEvaluation = {
+      ...insertEvaluation,
+      id,
+      evaluatedAt: new Date().toISOString(),
+    };
+
+    this.activityEvaluations.set(id, evaluation);
+    return evaluation;
+  }
+
+  async updateEvaluation(id: string, data: Partial<ActivityEvaluation>): Promise<ActivityEvaluation | undefined> {
+    const evaluation = this.activityEvaluations.get(id);
+    if (!evaluation) return undefined;
+
+    const updated = { ...evaluation, ...data };
+    this.activityEvaluations.set(id, updated);
+    return updated;
+  }
+
+  async deleteEvaluation(id: string): Promise<boolean> {
+    return this.activityEvaluations.delete(id);
+  }
 }
 
 export class DbStorage implements IStorage {
@@ -308,6 +408,84 @@ export class DbStorage implements IStorage {
   async getLearningStyleResultByStudent(studentId: string): Promise<LearningStyleResult | undefined> {
     const result = await db.select().from(learningStyleResults).where(eq(learningStyleResults.studentId, studentId));
     return result[0];
+  }
+
+  // Group Activities
+  async getAllActivities(): Promise<GroupActivity[]> {
+    return await db.select().from(groupActivities);
+  }
+
+  async getActivity(id: string): Promise<GroupActivity | undefined> {
+    const result = await db.select().from(groupActivities).where(eq(groupActivities.id, id));
+    return result[0];
+  }
+
+  async getActivitiesByGroup(groupType: number, groupNumber: number): Promise<GroupActivity[]> {
+    const result = await db
+      .select()
+      .from(groupActivities)
+      .where(and(
+        eq(groupActivities.groupType, groupType),
+        eq(groupActivities.groupNumber, groupNumber)
+      ));
+    return result;
+  }
+
+  async createActivity(insertActivity: InsertGroupActivity): Promise<GroupActivity> {
+    const id = randomUUID();
+    const createdAt = new Date().toISOString();
+
+    const activity: GroupActivity = {
+      ...insertActivity,
+      id,
+      createdAt,
+    };
+
+    await db.insert(groupActivities).values(activity);
+    return activity;
+  }
+
+  async updateActivity(id: string, data: Partial<GroupActivity>): Promise<GroupActivity | undefined> {
+    const result = await db.update(groupActivities).set(data).where(eq(groupActivities.id, id)).returning();
+    return result[0];
+  }
+
+  async deleteActivity(id: string): Promise<boolean> {
+    const result = await db.delete(groupActivities).where(eq(groupActivities.id, id)).returning();
+    return result.length > 0;
+  }
+
+  // Activity Evaluations
+  async getEvaluationsByActivity(activityId: string): Promise<ActivityEvaluation[]> {
+    return await db.select().from(activityEvaluations).where(eq(activityEvaluations.activityId, activityId));
+  }
+
+  async getEvaluationsByStudent(studentId: string): Promise<ActivityEvaluation[]> {
+    return await db.select().from(activityEvaluations).where(eq(activityEvaluations.studentId, studentId));
+  }
+
+  async createEvaluation(insertEvaluation: InsertActivityEvaluation): Promise<ActivityEvaluation> {
+    const id = randomUUID();
+    const evaluatedAt = new Date().toISOString();
+
+    const evaluation: ActivityEvaluation = {
+      ...insertEvaluation,
+      id,
+      evaluatedAt,
+    };
+
+    await db.insert(activityEvaluations).values(evaluation);
+    return evaluation;
+  }
+
+  async updateEvaluation(id: string, data: Partial<ActivityEvaluation>): Promise<ActivityEvaluation | undefined> {
+    const result = await db.update(activityEvaluations).set(data).where(eq(activityEvaluations.id, id)).returning();
+    return result[0];
+  }
+
+  async deleteEvaluation(id: string): Promise<boolean> {
+    const result = await db.delete(activityEvaluations).where(eq(activityEvaluations.id, id)).returning();
+    return result.length > 0;
   }
 }
 

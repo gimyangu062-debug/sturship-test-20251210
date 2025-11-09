@@ -10,6 +10,7 @@ import Home from "@/pages/home";
 import Students from "@/pages/students";
 import Tests from "@/pages/tests";
 import Groups from "@/pages/groups";
+import Activities from "@/pages/activities";
 import Dashboard from "@/pages/dashboard";
 import AnimalTest1 from "@/pages/animal-test1";
 import AnimalTest2 from "@/pages/animal-test2";
@@ -22,6 +23,7 @@ function Router() {
       <Route path="/students" component={Students} />
       <Route path="/tests" component={Tests} />
       <Route path="/groups" component={Groups} />
+      <Route path="/activities" component={Activities} />
       <Route path="/dashboard" component={Dashboard} />
       <Route path="/test1/:linkId" component={AnimalTest1} />
       <Route path="/test2/:linkId" component={AnimalTest2} />

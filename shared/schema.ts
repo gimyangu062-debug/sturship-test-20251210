@@ -46,6 +46,27 @@ export const learningStyleResults = pgTable("learning_style_results", {
   completedAt: text("completed_at").notNull(),
 });
 
+// 모둠 활동 기록
+export const groupActivities = pgTable("group_activities", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  groupType: integer("group_type").notNull(), // 1 for group1, 2 for group2
+  groupNumber: integer("group_number").notNull(),
+  title: text("title").notNull(),
+  description: text("description"),
+  activityDate: text("activity_date").notNull(),
+  createdAt: text("created_at").notNull(),
+});
+
+// 모둠 활동 평가 (학생별)
+export const activityEvaluations = pgTable("activity_evaluations", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  activityId: varchar("activity_id").notNull(),
+  studentId: varchar("student_id").notNull(),
+  score: integer("score"), // 점수 (선택 사항)
+  comment: text("comment"), // 평가 코멘트
+  evaluatedAt: text("evaluated_at").notNull(),
+});
+
 // Insert Schemas
 export const insertStudentSchema = createInsertSchema(students).omit({
   id: true,
@@ -74,6 +95,16 @@ export const insertLearningStyleResultSchema = createInsertSchema(learningStyleR
   completedAt: true,
 });
 
+export const insertGroupActivitySchema = createInsertSchema(groupActivities).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertActivityEvaluationSchema = createInsertSchema(activityEvaluations).omit({
+  id: true,
+  evaluatedAt: true,
+});
+
 // Types
 export type Student = typeof students.$inferSelect;
 export type InsertStudent = z.infer<typeof insertStudentSchema>;
@@ -83,6 +114,10 @@ export type AnimalTest2Result = typeof animalTest2Results.$inferSelect;
 export type InsertAnimalTest2Result = z.infer<typeof insertAnimalTest2ResultSchema>;
 export type LearningStyleResult = typeof learningStyleResults.$inferSelect;
 export type InsertLearningStyleResult = z.infer<typeof insertLearningStyleResultSchema>;
+export type GroupActivity = typeof groupActivities.$inferSelect;
+export type InsertGroupActivity = z.infer<typeof insertGroupActivitySchema>;
+export type ActivityEvaluation = typeof activityEvaluations.$inferSelect;
+export type InsertActivityEvaluation = z.infer<typeof insertActivityEvaluationSchema>;
 
 // 동물 유형 정의
 export const animalTypes = [
