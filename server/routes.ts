@@ -9,6 +9,30 @@ import {
   insertGroupActivitySchema,
   insertActivityEvaluationSchema,
 } from "@shared/schema";
+import multer from "multer";
+import ExcelJS from "exceljs";
+import Papa from "papaparse";
+
+// Configure multer for file uploads
+const upload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: 5 * 1024 * 1024 }, // 5MB limit
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = /xlsx|xls|csv/;
+    const extname = allowedTypes.test(file.originalname.toLowerCase());
+    const mimetype = file.mimetype === 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+      || file.mimetype === 'application/vnd.ms-excel'
+      || file.mimetype === 'text/csv';
+    
+    if (mimetype && extname) {
+      cb(null, true);
+    } else {
+      const error = new Error('Excel 또는 CSV 파일만 업로드 가능합니다');
+      console.error(`File upload rejected - filename: ${file.originalname}, mimetype: ${file.mimetype}`);
+      cb(error);
+    }
+  }
+});
 
 export async function registerRoutes(app: Express): Promise<Server> {
   // Students CRUD
@@ -19,6 +43,143 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error fetching students:", error);
       res.status(500).json({ error: "Failed to fetch students" });
+    }
+  });
+
+  // Export Students as Excel or CSV
+  app.get("/api/students/export", async (req, res) => {
+    try {
+      const format = (req.query.format as string) || 'xlsx';
+      const students = await storage.getAllStudents();
+
+      if (format === 'csv') {
+        // Export as CSV
+        const csvData = students.map(s => ({
+          '이름': s.name,
+          '학번': s.studentNumber,
+          '동물유형1': s.animalType1 || '',
+          '동물유형2': s.animalType2 || '',
+          '학습유형': s.learningStyle || '',
+          '그룹1': s.group1 || '',
+          '그룹2': s.group2 || '',
+        }));
+
+        const csv = Papa.unparse(csvData, {
+          header: true,
+          delimiter: ','
+        });
+
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', 'attachment; filename=students.csv');
+        res.send('\ufeff' + csv); // Add BOM for Korean characters
+      } else {
+        // Export as Excel
+        const workbook = new ExcelJS.Workbook();
+        const worksheet = workbook.addWorksheet('학생 목록');
+
+        worksheet.columns = [
+          { header: '이름', key: 'name', width: 15 },
+          { header: '학번', key: 'studentNumber', width: 15 },
+          { header: '동물유형1', key: 'animalType1', width: 15 },
+          { header: '동물유형2', key: 'animalType2', width: 15 },
+          { header: '학습유형', key: 'learningStyle', width: 20 },
+          { header: '그룹1', key: 'group1', width: 10 },
+          { header: '그룹2', key: 'group2', width: 10 },
+        ];
+
+        students.forEach(s => {
+          worksheet.addRow({
+            name: s.name,
+            studentNumber: s.studentNumber,
+            animalType1: s.animalType1 || '',
+            animalType2: s.animalType2 || '',
+            learningStyle: s.learningStyle || '',
+            group1: s.group1 || '',
+            group2: s.group2 || '',
+          });
+        });
+
+        // Style header row
+        worksheet.getRow(1).font = { bold: true };
+        worksheet.getRow(1).fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: 'FFE0E0E0' }
+        };
+
+        res.setHeader(
+          'Content-Type',
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        );
+        res.setHeader(
+          'Content-Disposition',
+          'attachment; filename=students.xlsx'
+        );
+
+        await workbook.xlsx.write(res);
+        res.end();
+      }
+    } catch (error) {
+      console.error("Export error:", error);
+      res.status(500).json({ error: "파일 내보내기 실패" });
+    }
+  });
+
+  // Download Student Import Template
+  app.get("/api/students/template", async (req, res) => {
+    try {
+      const format = (req.query.format as string) || 'xlsx';
+
+      if (format === 'csv') {
+        // CSV template
+        const csv = Papa.unparse([
+          { '이름': '홍길동', '학번': '20250001' },
+          { '이름': '김철수', '학번': '20250002' },
+        ], {
+          header: true,
+          delimiter: ','
+        });
+
+        res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+        res.setHeader('Content-Disposition', 'attachment; filename=student-template.csv');
+        res.send('\ufeff' + csv); // Add BOM for Korean characters
+      } else {
+        // Excel template
+        const workbook = new ExcelJS.Workbook();
+        const worksheet = workbook.addWorksheet('학생 목록');
+
+        worksheet.columns = [
+          { header: '이름', key: 'name', width: 15 },
+          { header: '학번', key: 'studentNumber', width: 15 },
+        ];
+
+        // Add sample rows
+        worksheet.addRow({ name: '홍길동', studentNumber: '20250001' });
+        worksheet.addRow({ name: '김철수', studentNumber: '20250002' });
+
+        // Style header row
+        worksheet.getRow(1).font = { bold: true };
+        worksheet.getRow(1).fill = {
+          type: 'pattern',
+          pattern: 'solid',
+          fgColor: { argb: 'FFE0E0E0' }
+        };
+
+        res.setHeader(
+          'Content-Type',
+          'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        );
+        res.setHeader(
+          'Content-Disposition',
+          'attachment; filename=student-template.xlsx'
+        );
+
+        await workbook.xlsx.write(res);
+        res.end();
+      }
+    } catch (error) {
+      console.error("Template download error:", error);
+      res.status(500).json({ error: "템플릿 다운로드 실패" });
     }
   });
 
@@ -36,11 +197,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/students", async (req, res) => {
     try {
+      console.log("POST /api/students - Request body:", req.body);
       const validated = insertStudentSchema.parse(req.body);
       const student = await storage.createStudent(validated);
       res.json(student);
     } catch (error) {
-      res.status(400).json({ error: "Invalid student data" });
+      console.error("POST /api/students - Validation error:", error);
+      if (error instanceof Error) {
+        res.status(400).json({ error: "Invalid student data", details: error.message });
+      } else {
+        res.status(400).json({ error: "Invalid student data" });
+      }
     }
   });
 
@@ -66,6 +233,120 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ success: true });
     } catch (error) {
       res.status(500).json({ error: "Failed to delete student" });
+    }
+  });
+
+  // Bulk Student Import
+  app.post("/api/students/import", upload.single('file'), async (req, res) => {
+    try {
+      if (!req.file) {
+        return res.status(400).json({ error: "파일이 업로드되지 않았습니다" });
+      }
+
+      const fileExtension = req.file.originalname.toLowerCase().split('.').pop();
+      let students: any[] = [];
+
+      if (fileExtension === 'csv') {
+        // Parse CSV (remove BOM if present)
+        let csvText = req.file.buffer.toString('utf8');
+        if (csvText.charCodeAt(0) === 0xFEFF) {
+          csvText = csvText.slice(1);
+        }
+        
+        const parsed = Papa.parse(csvText, {
+          header: true,
+          skipEmptyLines: true,
+          dynamicTyping: false // Keep as strings for validation
+        });
+
+        if (parsed.errors.length > 0) {
+          return res.status(400).json({ 
+            error: "CSV 파싱 오류", 
+            details: parsed.errors 
+          });
+        }
+
+        // Normalize header names (support both Korean and English)
+        students = (parsed.data as any[])
+          .map(row => {
+            // Normalize keys by removing BOM and trimming whitespace
+            const normalizedRow: any = {};
+            Object.keys(row).forEach(key => {
+              // Remove BOM and trim whitespace from key
+              const cleanKey = key.replace(/^\ufeff/, '').trim();
+              if (cleanKey === '이름' || cleanKey === 'name') {
+                normalizedRow.name = row[key];
+              } else if (cleanKey === '학번' || cleanKey === 'studentNumber') {
+                normalizedRow.studentNumber = row[key];
+              }
+            });
+            return normalizedRow;
+          })
+          .filter(s => s.name && s.studentNumber); // Filter out empty rows
+      } else {
+        // Parse Excel
+        const workbook = new ExcelJS.Workbook();
+        await workbook.xlsx.load(req.file.buffer);
+        const worksheet = workbook.worksheets[0];
+
+        if (!worksheet) {
+          return res.status(400).json({ error: "워크시트를 찾을 수 없습니다" });
+        }
+
+        const headers = worksheet.getRow(1).values as any[];
+        const rows = worksheet.getRows(2, worksheet.rowCount - 1) || [];
+
+        // Normalize header names (support both Korean and English)
+        const headerMap: Record<string, string> = {};
+        headers.forEach((header, index) => {
+          if (header && index > 0) {
+            const normalized = 
+              header === '이름' || header === 'name' ? 'name' :
+              header === '학번' || header === 'studentNumber' ? 'studentNumber' :
+              header;
+            headerMap[index] = normalized;
+          }
+        });
+
+        students = rows.map(row => {
+          const student: any = {};
+          headers.forEach((header, index) => {
+            if (header && index > 0 && headerMap[index]) {
+              student[headerMap[index]] = row.getCell(index).value;
+            }
+          });
+          return student;
+        }).filter(s => s.name && s.studentNumber); // Filter out empty rows
+      }
+
+      // Validate and transform students
+      const insertStudents = students.map(s => {
+        try {
+          return insertStudentSchema.parse({
+            name: s.name,
+            studentNumber: String(s.studentNumber),
+          });
+        } catch (error) {
+          throw new Error(`유효하지 않은 학생 데이터: ${JSON.stringify(s)}`);
+        }
+      });
+
+      // Bulk create students
+      const result = await storage.bulkCreateStudents(insertStudents);
+
+      res.json({
+        success: true,
+        inserted: result.inserted.length,
+        duplicates: result.duplicates.length,
+        errors: result.errors.length,
+        details: result
+      });
+    } catch (error) {
+      console.error("Import error:", error);
+      res.status(500).json({ 
+        error: "파일 가져오기 실패", 
+        message: error instanceof Error ? error.message : "알 수 없는 오류" 
+      });
     }
   });
 

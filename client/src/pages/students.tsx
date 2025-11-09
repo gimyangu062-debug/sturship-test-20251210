@@ -10,7 +10,8 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, QrCode, Pencil, Trash2, Link as LinkIcon, Search } from "lucide-react";
+import { Plus, QrCode, Pencil, Trash2, Link as LinkIcon, Search, Upload, Download, FileDown } from "lucide-react";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { insertStudentSchema, type Student, type InsertStudent, animalTypes } from "@shared/schema";
 import { QRCodeSVG } from "qrcode.react";
@@ -22,6 +23,9 @@ export default function Students() {
   const [isQROpen, setIsQROpen] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState<Student | null>(null);
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const [isImportOpen, setIsImportOpen] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importResult, setImportResult] = useState<any>(null);
 
   const { data: students = [], isLoading } = useQuery<Student[]>({
     queryKey: ["/api/students"],
@@ -68,6 +72,46 @@ export default function Students() {
     },
   });
 
+  const importMutation = useMutation({
+    mutationFn: async (file: File) => {
+      const formData = new FormData();
+      formData.append('file', file);
+      
+      const response = await fetch('/api/students/import', {
+        method: 'POST',
+        body: formData,
+      });
+      
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.message || '파일 가져오기 실패');
+      }
+      
+      return response.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/students"] });
+      setImportResult(data);
+      setImportFile(null);
+      
+      const insertedCount = data.details?.inserted?.length || data.inserted || 0;
+      const duplicatesCount = data.details?.duplicates?.length || data.duplicates || 0;
+      const errorsCount = data.details?.errors?.length || data.errors || 0;
+      
+      toast({
+        title: "가져오기 완료",
+        description: `${insertedCount}명 등록, ${duplicatesCount}명 중복, ${errorsCount}명 오류`,
+      });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "가져오기 실패",
+        description: error.message,
+        variant: "destructive",
+      });
+    },
+  });
+
   const form = useForm<InsertStudent>({
     resolver: zodResolver(insertStudentSchema),
     defaultValues: {
@@ -108,6 +152,68 @@ export default function Students() {
     });
   };
 
+  const handleExport = async (format: 'xlsx' | 'csv') => {
+    try {
+      const response = await fetch(`/api/students/export?format=${format}`);
+      if (!response.ok) throw new Error('내보내기 실패');
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `students.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+      
+      toast({
+        title: "내보내기 완료",
+        description: `${students.length}명의 학생 데이터가 다운로드되었습니다.`,
+      });
+    } catch (error) {
+      toast({
+        title: "내보내기 실패",
+        description: "파일 다운로드에 실패했습니다.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleDownloadTemplate = async (format: 'xlsx' | 'csv') => {
+    try {
+      const response = await fetch(`/api/students/template?format=${format}`);
+      if (!response.ok) throw new Error('템플릿 다운로드 실패');
+      
+      const blob = await response.blob();
+      const url = window.URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `student-template.${format}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(url);
+      
+      toast({
+        title: "템플릿 다운로드 완료",
+        description: "학생 등록 템플릿이 다운로드되었습니다.",
+      });
+    } catch (error) {
+      toast({
+        title: "다운로드 실패",
+        description: "템플릿 다운로드에 실패했습니다.",
+        variant: "destructive",
+      });
+    }
+  };
+
+  const handleImportSubmit = () => {
+    if (importFile) {
+      importMutation.mutate(importFile);
+    }
+  };
+
   return (
     <div className="p-8 max-w-7xl mx-auto space-y-6">
       <div className="flex justify-between items-center">
@@ -119,72 +225,195 @@ export default function Students() {
             학생 정보를 등록하고 관리하세요
           </p>
         </div>
-        <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
-          <DialogTrigger asChild>
-            <Button data-testid="button-add-student">
-              <Plus className="h-4 w-4 mr-2" />
-              학생 추가
-            </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>학생 추가</DialogTitle>
-              <DialogDescription>
-                새로운 학생의 정보를 입력하세요
-              </DialogDescription>
-            </DialogHeader>
-            <Form {...form}>
-              <form
-                onSubmit={form.handleSubmit((data) => createMutation.mutate(data))}
-                className="space-y-4"
-              >
-                <FormField
-                  control={form.control}
-                  name="name"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>이름</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="홍길동"
-                          {...field}
-                          data-testid="input-student-name"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <FormField
-                  control={form.control}
-                  name="studentNumber"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>학번</FormLabel>
-                      <FormControl>
-                        <Input
-                          placeholder="20240101"
-                          {...field}
-                          data-testid="input-student-number"
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-                <DialogFooter>
-                  <Button
-                    type="submit"
-                    disabled={createMutation.isPending}
-                    data-testid="button-submit-student"
-                  >
-                    {createMutation.isPending ? "등록 중..." : "등록"}
-                  </Button>
-                </DialogFooter>
-              </form>
-            </Form>
-          </DialogContent>
-        </Dialog>
+        <div className="flex gap-2">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" data-testid="button-download-template">
+                <FileDown className="h-4 w-4 mr-2" />
+                템플릿 다운로드
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem onClick={() => handleDownloadTemplate('xlsx')} data-testid="menu-template-excel">
+                Excel 파일 (.xlsx)
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleDownloadTemplate('csv')} data-testid="menu-template-csv">
+                CSV 파일 (.csv)
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <Dialog open={isImportOpen} onOpenChange={setIsImportOpen}>
+            <DialogTrigger asChild>
+              <Button variant="outline" data-testid="button-import-students">
+                <Upload className="h-4 w-4 mr-2" />
+                가져오기
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>학생 가져오기</DialogTitle>
+                <DialogDescription>
+                  Excel 또는 CSV 파일로 여러 학생을 한 번에 등록하세요
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4">
+                <div>
+                  <Input
+                    type="file"
+                    accept=".xlsx,.xls,.csv"
+                    onChange={(e) => {
+                      const file = e.target.files?.[0];
+                      if (file) {
+                        setImportFile(file);
+                        setImportResult(null);
+                      }
+                    }}
+                    data-testid="input-import-file"
+                  />
+                </div>
+                {importResult && (
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="text-lg">가져오기 결과</CardTitle>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      <div className="flex justify-between">
+                        <span>성공:</span>
+                        <Badge variant="default">{importResult.details?.inserted?.length || importResult.inserted || 0}명</Badge>
+                      </div>
+                      <div className="flex justify-between">
+                        <span>중복:</span>
+                        <Badge variant="secondary">{importResult.details?.duplicates?.length || importResult.duplicates || 0}명</Badge>
+                      </div>
+                      {importResult.details?.duplicates?.length > 0 && (
+                        <div className="pl-4 space-y-1 text-sm text-muted-foreground">
+                          {importResult.details.duplicates.slice(0, 5).map((dup: any, idx: number) => (
+                            <div key={idx}>
+                              행 {dup.row}: {dup.studentNumber} - {dup.reason}
+                            </div>
+                          ))}
+                          {importResult.details.duplicates.length > 5 && (
+                            <div className="text-xs">...외 {importResult.details.duplicates.length - 5}건</div>
+                          )}
+                        </div>
+                      )}
+                      <div className="flex justify-between">
+                        <span>오류:</span>
+                        <Badge variant="destructive">{importResult.details?.errors?.length || importResult.errors || 0}명</Badge>
+                      </div>
+                      {importResult.details?.errors?.length > 0 && (
+                        <div className="pl-4 space-y-1 text-sm text-muted-foreground">
+                          {importResult.details.errors.slice(0, 5).map((err: any, idx: number) => (
+                            <div key={idx}>
+                              행 {err.row}: {err.reason}
+                            </div>
+                          ))}
+                          {importResult.details.errors.length > 5 && (
+                            <div className="text-xs">...외 {importResult.details.errors.length - 5}건</div>
+                          )}
+                        </div>
+                      )}
+                    </CardContent>
+                  </Card>
+                )}
+              </div>
+              <DialogFooter>
+                <Button
+                  onClick={handleImportSubmit}
+                  disabled={!importFile || importMutation.isPending}
+                  data-testid="button-submit-import"
+                >
+                  {importMutation.isPending ? "가져오는 중..." : "가져오기"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
+
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="outline" data-testid="button-export-students">
+                <Download className="h-4 w-4 mr-2" />
+                내보내기
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent>
+              <DropdownMenuItem onClick={() => handleExport('xlsx')} data-testid="menu-export-excel">
+                Excel 파일 (.xlsx)
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={() => handleExport('csv')} data-testid="menu-export-csv">
+                CSV 파일 (.csv)
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
+            <DialogTrigger asChild>
+              <Button data-testid="button-add-student">
+                <Plus className="h-4 w-4 mr-2" />
+                학생 추가
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>학생 추가</DialogTitle>
+                <DialogDescription>
+                  새로운 학생의 정보를 입력하세요
+                </DialogDescription>
+              </DialogHeader>
+              <Form {...form}>
+                <form
+                  onSubmit={form.handleSubmit((data) => createMutation.mutate(data))}
+                  className="space-y-4"
+                >
+                  <FormField
+                    control={form.control}
+                    name="name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>이름</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="홍길동"
+                            {...field}
+                            data-testid="input-student-name"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={form.control}
+                    name="studentNumber"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>학번</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="20240101"
+                            {...field}
+                            data-testid="input-student-number"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <DialogFooter>
+                    <Button
+                      type="submit"
+                      disabled={createMutation.isPending}
+                      data-testid="button-submit-student"
+                    >
+                      {createMutation.isPending ? "등록 중..." : "등록"}
+                    </Button>
+                  </DialogFooter>
+                </form>
+              </Form>
+            </DialogContent>
+          </Dialog>
+        </div>
       </div>
 
       <Card>

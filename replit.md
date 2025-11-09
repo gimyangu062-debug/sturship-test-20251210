@@ -8,6 +8,12 @@ Classmate Match is a Korean classroom management web application designed for te
 
 **Key Features**:
 - Student management with unique test links
+- **Bulk student import/export** (Excel & CSV)
+  - Excel/CSV template download with Korean/English headers
+  - Bulk import with duplicate detection and validation
+  - Export student data in Excel/CSV format
+  - BOM (Byte Order Mark) support for Korean characters
+  - Row-level error reporting with details
 - Two animal personality type assessments
 - Learning style analysis test
 - Basic and advanced automated group generation
@@ -64,6 +70,9 @@ Preferred communication style: Simple, everyday language.
 
 **API Design**: RESTful API endpoints
 - `/api/students` - CRUD operations for student management
+- `/api/students/import` - Bulk student import from Excel/CSV files
+- `/api/students/export` - Export student data to Excel/CSV
+- `/api/students/template` - Download Excel/CSV template files
 - `/api/test1/:linkId`, `/api/test2/:linkId`, `/api/learning-test/:linkId` - Test submission endpoints
 - `/api/groups/generate1`, `/api/groups/generate2` - Basic group generation endpoints
 - `/api/groups/generate-advanced` - Advanced group generation considering both animal type and learning style
@@ -130,6 +139,17 @@ Preferred communication style: Simple, everyday language.
 - Distributes students evenly across groups
 - Balances animal types within each group to ensure diversity
 - Separate algorithms for group1 (based on test1) and group2 (based on test2)
+
+## Recent Changes
+
+**November 9, 2025** - Bulk Import/Export Feature
+- Added Excel/CSV bulk student import with duplicate detection
+- Implemented student data export in Excel/CSV formats
+- Created template download functionality with sample data
+- Added support for both Korean ('이름', '학번') and English ('name', 'studentNumber') headers
+- Implemented BOM handling for Korean character encoding
+- Added row-level error reporting in UI with detailed feedback
+- Fixed Express route ordering to prevent path parameter conflicts
 
 ## External Dependencies
 
