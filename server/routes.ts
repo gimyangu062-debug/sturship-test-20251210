@@ -457,28 +457,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "No students have completed test 1" });
       }
 
-      // Group by animal type
-      const typeGroups = new Map<string, typeof students>();
-      studentsWithType.forEach((student) => {
-        const type = student.animalType1!;
-        if (!typeGroups.has(type)) {
-          typeGroups.set(type, []);
-        }
-        typeGroups.get(type)!.push(student);
+      const targetGroupSize = 4;
+      const numGroups = Math.ceil(studentsWithType.length / targetGroupSize);
+
+      // Initialize empty groups
+      const groups: typeof students[] = Array.from({ length: numGroups }, () => []);
+
+      // Count occurrences of each animal type
+      const animalTypeCounts = new Map<string, number>();
+      studentsWithType.forEach((s) => {
+        const type = s.animalType1!;
+        animalTypeCounts.set(type, (animalTypeCounts.get(type) || 0) + 1);
       });
 
-      // Distribute into balanced groups (aim for 4-5 students per group)
-      const targetGroupSize = 4;
-      let groupNumber = 1;
+      // Sort students by animal type rarity (prioritize less common types)
+      const sortedStudents = [...studentsWithType].sort((a, b) => {
+        const countA = animalTypeCounts.get(a.animalType1!) || 0;
+        const countB = animalTypeCounts.get(b.animalType1!) || 0;
+        return countA - countB;
+      });
 
-      // Create mixed groups from different animal types
-      const allStudents = [...studentsWithType];
-      const groupSize = Math.ceil(allStudents.length / Math.ceil(allStudents.length / targetGroupSize));
+      // Distribute students to groups with diversity optimization
+      sortedStudents.forEach((student) => {
+        let bestGroupIndex = 0;
+        let bestScore = -Infinity;
 
-      for (let i = 0; i < allStudents.length; i++) {
-        const student = allStudents[i];
-        const assignedGroup = Math.floor(i / groupSize) + 1;
-        await storage.updateStudent(student.id, { group1: assignedGroup });
+        for (let i = 0; i < groups.length; i++) {
+          const group = groups[i];
+          
+          if (group.length >= targetGroupSize) continue;
+
+          let diversityScore = 0;
+
+          // Check if this animal type is already in the group
+          const hasAnimalType = group.some((s) => s.animalType1 === student.animalType1);
+          if (!hasAnimalType) diversityScore += 3;
+
+          // Prefer groups with fewer members
+          diversityScore += (targetGroupSize - group.length);
+
+          if (diversityScore > bestScore) {
+            bestScore = diversityScore;
+            bestGroupIndex = i;
+          }
+        }
+
+        groups[bestGroupIndex].push(student);
+      });
+
+      // Assign group numbers to students
+      for (let groupIndex = 0; groupIndex < groups.length; groupIndex++) {
+        const group = groups[groupIndex];
+        for (const student of group) {
+          await storage.updateStudent(student.id, { group1: groupIndex + 1 });
+        }
       }
 
       const updatedStudents = await storage.getAllStudents();
@@ -498,15 +530,60 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "No students have completed test 2" });
       }
 
-      // Distribute into balanced groups
       const targetGroupSize = 4;
-      const allStudents = [...studentsWithType];
-      const groupSize = Math.ceil(allStudents.length / Math.ceil(allStudents.length / targetGroupSize));
+      const numGroups = Math.ceil(studentsWithType.length / targetGroupSize);
 
-      for (let i = 0; i < allStudents.length; i++) {
-        const student = allStudents[i];
-        const assignedGroup = Math.floor(i / groupSize) + 1;
-        await storage.updateStudent(student.id, { group2: assignedGroup });
+      // Initialize empty groups
+      const groups: typeof students[] = Array.from({ length: numGroups }, () => []);
+
+      // Count occurrences of each animal type
+      const animalTypeCounts = new Map<string, number>();
+      studentsWithType.forEach((s) => {
+        const type = s.animalType2!;
+        animalTypeCounts.set(type, (animalTypeCounts.get(type) || 0) + 1);
+      });
+
+      // Sort students by animal type rarity (prioritize less common types)
+      const sortedStudents = [...studentsWithType].sort((a, b) => {
+        const countA = animalTypeCounts.get(a.animalType2!) || 0;
+        const countB = animalTypeCounts.get(b.animalType2!) || 0;
+        return countA - countB;
+      });
+
+      // Distribute students to groups with diversity optimization
+      sortedStudents.forEach((student) => {
+        let bestGroupIndex = 0;
+        let bestScore = -Infinity;
+
+        for (let i = 0; i < groups.length; i++) {
+          const group = groups[i];
+          
+          if (group.length >= targetGroupSize) continue;
+
+          let diversityScore = 0;
+
+          // Check if this animal type is already in the group
+          const hasAnimalType = group.some((s) => s.animalType2 === student.animalType2);
+          if (!hasAnimalType) diversityScore += 3;
+
+          // Prefer groups with fewer members
+          diversityScore += (targetGroupSize - group.length);
+
+          if (diversityScore > bestScore) {
+            bestScore = diversityScore;
+            bestGroupIndex = i;
+          }
+        }
+
+        groups[bestGroupIndex].push(student);
+      });
+
+      // Assign group numbers to students
+      for (let groupIndex = 0; groupIndex < groups.length; groupIndex++) {
+        const group = groups[groupIndex];
+        for (const student of group) {
+          await storage.updateStudent(student.id, { group2: groupIndex + 1 });
+        }
       }
 
       const updatedStudents = await storage.getAllStudents();

@@ -14,11 +14,15 @@ Classmate Match is a Korean classroom management web application designed for te
   - Export student data in Excel/CSV format
   - BOM (Byte Order Mark) support for Korean characters
   - Row-level error reporting with details
-- Two animal personality type assessments
+- **Two animal personality type assessments**
+  - **Test 1**: Traditional 5-question multiple-choice format (4 animal types: Lion, Dolphin, Owl, Elephant)
+  - **Test 2**: PDF-based trait rating system (9 lines × 6 traits, 1-5 point slider scale)
+    - 9 animal types: Tiger, Elephant, Cow, Dog, Eagle, Peacock, Owl, Deer, Monkey
+    - Highest line score determines personality type
 - Learning style analysis test
-- Basic and advanced automated group generation
-  - Basic: Group generation based on single assessment results
-  - Advanced: Group generation considering both animal type and learning style for balanced diversity
+- **Diversity-based automated group generation**
+  - Basic (generate1/generate2): Balances animal types across groups for diversity
+  - Advanced: Considers both animal type and learning style for optimal group composition
 - Group activity tracking and student evaluation system
   - Activity creation with title, description, and date
   - Student-level scoring (0-100) and comments
@@ -135,12 +139,34 @@ Preferred communication style: Simple, everyday language.
 - Score-based system to determine dominant learning style
 - Results stored with full score breakdown
 
+**Animal Type Test 2 (New Format)**:
+- 9 trait lines, each with 6 characteristics rated 1-5 points using sliders
+- Each slider includes a synchronized hidden input for test automation compatibility
+- Line scores calculated by summing all 6 trait ratings
+- Highest-scoring line determines the student's animal type
+- Results map to 9 professional personality types with career guidance
+
 **Group Generation Algorithm**:
-- Distributes students evenly across groups
-- Balances animal types within each group to ensure diversity
-- Separate algorithms for group1 (based on test1) and group2 (based on test2)
+- **Basic (generate1/generate2)**: Diversity-optimized distribution
+  - Counts animal type occurrences across all students
+  - Prioritizes placing rare types first
+  - Maximizes diversity by avoiding duplicate types in same group
+  - Balances group sizes (target: 4 students per group)
+- **Advanced**: Multi-factor optimization
+  - Considers both animal type (test1 or test2) and learning style
+  - Calculates diversity scores for each potential placement
+  - Ensures groups have varied personalities and learning preferences
 
 ## Recent Changes
+
+**November 10, 2025** - Animal Type Test 2 Redesign (PDF-Based Format)
+- Completely redesigned Animal Test 2 from 5-question multiple-choice to PDF-based trait rating system
+- Implemented 9 trait lines × 6 characteristics slider evaluation (1-5 points)
+- Added 9 new animal types (tiger, elephant2, cow, dog, eagle, peacock, owl2, deer, monkey) with professional career mapping
+- Enhanced group generation algorithms (generate1/generate2) to use diversity optimization instead of sequential assignment
+- Added synchronized hidden inputs to sliders for Playwright automation compatibility
+- Updated schema.ts with animalTypes2 array containing all 9 animal personality profiles
+- Validated E2E functionality: slider input → score calculation → highest line selection → database persistence
 
 **November 9, 2025** - Bulk Import/Export Feature
 - Added Excel/CSV bulk student import with duplicate detection
