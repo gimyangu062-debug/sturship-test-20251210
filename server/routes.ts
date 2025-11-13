@@ -60,9 +60,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         const csvData = students.map(s => ({
           '이름': s.name,
           '학번': s.studentNumber,
+          '반': s.className || '',
           '동물유형1': s.animalType1 || '',
           '동물유형2': s.animalType2 || '',
           '학습유형': s.learningStyle || '',
+          'MBTI': s.mbti || '',
           '그룹1': s.group1 || '',
           '그룹2': s.group2 || '',
         }));
@@ -83,9 +85,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         worksheet.columns = [
           { header: '이름', key: 'name', width: 15 },
           { header: '학번', key: 'studentNumber', width: 15 },
+          { header: '반', key: 'className', width: 12 },
           { header: '동물유형1', key: 'animalType1', width: 15 },
           { header: '동물유형2', key: 'animalType2', width: 15 },
           { header: '학습유형', key: 'learningStyle', width: 20 },
+          { header: 'MBTI', key: 'mbti', width: 12 },
           { header: '그룹1', key: 'group1', width: 10 },
           { header: '그룹2', key: 'group2', width: 10 },
         ];
@@ -94,9 +98,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
           worksheet.addRow({
             name: s.name,
             studentNumber: s.studentNumber,
+            className: s.className || '',
             animalType1: s.animalType1 || '',
             animalType2: s.animalType2 || '',
             learningStyle: s.learningStyle || '',
+            mbti: s.mbti || '',
             group1: s.group1 || '',
             group2: s.group2 || '',
           });
@@ -136,8 +142,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (format === 'csv') {
         // CSV template
         const csv = Papa.unparse([
-          { '이름': '홍길동', '학번': '20250001' },
-          { '이름': '김철수', '학번': '20250002' },
+          { '이름': '홍길동', '학번': '20250001', '반': '1반' },
+          { '이름': '김철수', '학번': '20250002', '반': '1반' },
         ], {
           header: true,
           delimiter: ','
@@ -154,11 +160,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
         worksheet.columns = [
           { header: '이름', key: 'name', width: 15 },
           { header: '학번', key: 'studentNumber', width: 15 },
+          { header: '반', key: 'className', width: 12 },
         ];
 
         // Add sample rows
-        worksheet.addRow({ name: '홍길동', studentNumber: '20250001' });
-        worksheet.addRow({ name: '김철수', studentNumber: '20250002' });
+        worksheet.addRow({ name: '홍길동', studentNumber: '20250001', className: '1반' });
+        worksheet.addRow({ name: '김철수', studentNumber: '20250002', className: '1반' });
 
         // Style header row
         worksheet.getRow(1).font = { bold: true };
@@ -281,6 +288,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
                 normalizedRow.name = row[key];
               } else if (cleanKey === '학번' || cleanKey === 'studentNumber') {
                 normalizedRow.studentNumber = row[key];
+              } else if (cleanKey === '반' || cleanKey === 'className' || cleanKey === 'class') {
+                normalizedRow.className = row[key];
               }
             });
             return normalizedRow;
@@ -306,6 +315,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             const normalized = 
               header === '이름' || header === 'name' ? 'name' :
               header === '학번' || header === 'studentNumber' ? 'studentNumber' :
+              header === '반' || header === 'className' || header === 'class' ? 'className' :
               header;
             headerMap[index] = normalized;
           }
@@ -325,10 +335,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Validate and transform students
       const insertStudents = students.map(s => {
         try {
-          return insertStudentSchema.parse({
+          const studentData: any = {
             name: s.name,
             studentNumber: String(s.studentNumber),
-          });
+          };
+          // Add optional className if provided
+          if (s.className) {
+            studentData.className = String(s.className);
+          }
+          return insertStudentSchema.parse(studentData);
         } catch (error) {
           throw new Error(`유효하지 않은 학생 데이터: ${JSON.stringify(s)}`);
         }
