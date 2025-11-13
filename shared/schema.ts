@@ -11,11 +11,13 @@ export const students = pgTable("students", {
   animalType1: text("animal_type_1"),
   animalType2: text("animal_type_2"),
   learningStyle: text("learning_style"),
+  mbti: text("mbti"),
   group1: integer("group_1"),
   group2: integer("group_2"),
   testLink1: text("test_link_1").notNull(),
   testLink2: text("test_link_2").notNull(),
   learningTestLink: text("learning_test_link").notNull(),
+  mbtiTestLink: text("mbti_test_link"),
 });
 
 // 동물 유형 테스트1 결과
@@ -41,6 +43,16 @@ export const learningStyleResults = pgTable("learning_style_results", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   studentId: varchar("student_id").notNull(),
   learningStyle: text("learning_style").notNull(),
+  answers: jsonb("answers").notNull(),
+  scores: jsonb("scores").notNull(),
+  completedAt: text("completed_at").notNull(),
+});
+
+// MBTI 테스트 결과
+export const mbtiTestResults = pgTable("mbti_test_results", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  studentId: varchar("student_id").notNull(),
+  mbtiType: text("mbti_type").notNull(),
   answers: jsonb("answers").notNull(),
   scores: jsonb("scores").notNull(),
   completedAt: text("completed_at").notNull(),
@@ -73,9 +85,11 @@ export const insertStudentSchema = createInsertSchema(students).omit({
   testLink1: true,
   testLink2: true,
   learningTestLink: true,
+  mbtiTestLink: true,
   animalType1: true,
   animalType2: true,
   learningStyle: true,
+  mbti: true,
   group1: true,
   group2: true,
 });
@@ -91,6 +105,11 @@ export const insertAnimalTest2ResultSchema = createInsertSchema(animalTest2Resul
 });
 
 export const insertLearningStyleResultSchema = createInsertSchema(learningStyleResults).omit({
+  id: true,
+  completedAt: true,
+});
+
+export const insertMbtiTestResultSchema = createInsertSchema(mbtiTestResults).omit({
   id: true,
   completedAt: true,
 });
@@ -114,6 +133,8 @@ export type AnimalTest2Result = typeof animalTest2Results.$inferSelect;
 export type InsertAnimalTest2Result = z.infer<typeof insertAnimalTest2ResultSchema>;
 export type LearningStyleResult = typeof learningStyleResults.$inferSelect;
 export type InsertLearningStyleResult = z.infer<typeof insertLearningStyleResultSchema>;
+export type MbtiTestResult = typeof mbtiTestResults.$inferSelect;
+export type InsertMbtiTestResult = z.infer<typeof insertMbtiTestResultSchema>;
 export type GroupActivity = typeof groupActivities.$inferSelect;
 export type InsertGroupActivity = z.infer<typeof insertGroupActivitySchema>;
 export type ActivityEvaluation = typeof activityEvaluations.$inferSelect;
@@ -236,4 +257,120 @@ export const learningStyles = [
   { id: "auditory", name: "청각형", emoji: "👂", description: "듣고 말하며 학습하는 것을 선호해요" },
   { id: "kinesthetic", name: "실천형", emoji: "✋", description: "직접 해보고 경험하며 학습하는 것을 선호해요" },
   { id: "reading", name: "읽기/쓰기형", emoji: "📚", description: "읽고 쓰며 학습하는 것을 선호해요" },
+] as const;
+
+// MBTI 16가지 유형 정의
+export const mbtiTypes = [
+  { 
+    id: "INTJ", 
+    name: "전략가", 
+    description: "상상력이 풍부하고 전략적인 사고를 하는 유형",
+    strengths: "독립적, 창의적, 분석적",
+    weaknesses: "지나치게 비판적, 감정 표현 서툼"
+  },
+  { 
+    id: "INTP", 
+    name: "논리술사", 
+    description: "새로운 지식을 끊임없이 탐구하는 혁신가",
+    strengths: "논리적, 창의적, 열린 마음",
+    weaknesses: "소통 어려움, 현실성 부족"
+  },
+  { 
+    id: "ENTJ", 
+    name: "통솔자", 
+    description: "대담하고 상상력이 풍부한 강력한 리더",
+    strengths: "리더십, 전략적, 자신감",
+    weaknesses: "완고함, 참을성 부족"
+  },
+  { 
+    id: "ENTP", 
+    name: "변론가", 
+    description: "똑똑하고 호기심 많은 사색가",
+    strengths: "재치있음, 호기심, 에너지",
+    weaknesses: "논쟁적, 집중력 부족"
+  },
+  { 
+    id: "INFJ", 
+    name: "옹호자", 
+    description: "고요하고 신비로운 이상주의자",
+    strengths: "통찰력, 이타적, 창의적",
+    weaknesses: "완벽주의, 번아웃"
+  },
+  { 
+    id: "INFP", 
+    name: "중재자", 
+    description: "항상 선을 행할 준비가 되어있는 부드러운 이상주의자",
+    strengths: "창의적, 개방적, 이상주의",
+    weaknesses: "지나치게 이상적, 자기비판적"
+  },
+  { 
+    id: "ENFJ", 
+    name: "선도자", 
+    description: "카리스마 있고 영감을 주는 지도자",
+    strengths: "카리스마, 이타적, 리더십",
+    weaknesses: "지나친 희생, 지나치게 이상적"
+  },
+  { 
+    id: "ENFP", 
+    name: "활동가", 
+    description: "열정적이고 창의적인 사교적 자유로운 영혼",
+    strengths: "열정적, 창의적, 사교적",
+    weaknesses: "집중 어려움, 스트레스에 약함"
+  },
+  { 
+    id: "ISTJ", 
+    name: "현실주의자", 
+    description: "사실을 중시하고 신뢰할 수 있는 현실주의자",
+    strengths: "책임감, 꼼꼼함, 충실함",
+    weaknesses: "융통성 부족, 감정 표현 서툼"
+  },
+  { 
+    id: "ISFJ", 
+    name: "수호자", 
+    description: "헌신적이고 따뜻한 수호자",
+    strengths: "헌신적, 관찰력, 실용적",
+    weaknesses: "자기주장 약함, 변화 거부"
+  },
+  { 
+    id: "ESTJ", 
+    name: "경영자", 
+    description: "훌륭한 경영능력을 가진 관리자",
+    strengths: "조직력, 책임감, 실용적",
+    weaknesses: "융통성 부족, 감정 무시"
+  },
+  { 
+    id: "ESFJ", 
+    name: "집정관", 
+    description: "배려심 많고 사교적이며 인기 있는 유형",
+    strengths: "사교적, 충성심, 실용적",
+    weaknesses: "비판에 민감, 변화 어려움"
+  },
+  { 
+    id: "ISTP", 
+    name: "거장", 
+    description: "대담하고 실용적인 실험가",
+    strengths: "논리적, 실용적, 유연함",
+    weaknesses: "무뚝뚝함, 위험 추구"
+  },
+  { 
+    id: "ISFP", 
+    name: "모험가", 
+    description: "유연하고 매력적인 예술가",
+    strengths: "예술적, 호기심, 유연함",
+    weaknesses: "스트레스에 약함, 장기계획 어려움"
+  },
+  { 
+    id: "ESTP", 
+    name: "사업가", 
+    description: "똑똑하고 에너지 넘치는 지각있는 유형",
+    strengths: "에너지 넘침, 사교적, 행동력",
+    weaknesses: "충동적, 무모함"
+  },
+  { 
+    id: "ESFP", 
+    name: "연예인", 
+    description: "즉흥적이고 열정적이며 사교적인 유형",
+    strengths: "낙천적, 사교적, 관대함",
+    weaknesses: "집중 어려움, 계획성 부족"
+  },
 ] as const;
