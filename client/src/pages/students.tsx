@@ -207,6 +207,7 @@ export default function Students() {
     defaultValues: {
       name: "",
       studentNumber: "",
+      className: "",
     },
   });
 
@@ -225,6 +226,7 @@ export default function Students() {
     editForm.reset({
       name: student.name,
       studentNumber: student.studentNumber,
+      className: student.className || "",
     });
     setIsEditOpen(true);
   };
@@ -490,6 +492,24 @@ export default function Students() {
                       </FormItem>
                     )}
                   />
+                  <FormField
+                    control={form.control}
+                    name="className"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>반 (선택)</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="1반"
+                            {...field}
+                            value={field.value ?? ""}
+                            data-testid="input-student-class"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
                   <DialogFooter>
                     <Button
                       type="submit"
@@ -543,6 +563,7 @@ export default function Students() {
                   <TableRow>
                     <TableHead>이름</TableHead>
                     <TableHead>학번</TableHead>
+                    <TableHead>반</TableHead>
                     <TableHead>동물 유형1</TableHead>
                     <TableHead>동물 유형2</TableHead>
                     <TableHead>학습 유형</TableHead>
@@ -557,6 +578,13 @@ export default function Students() {
                     <TableRow key={student.id} data-testid={`row-student-${student.id}`}>
                       <TableCell className="font-medium">{student.name}</TableCell>
                       <TableCell>{student.studentNumber}</TableCell>
+                      <TableCell>
+                        {student.className ? (
+                          <Badge variant="outline">{student.className}</Badge>
+                        ) : (
+                          <span className="text-muted-foreground text-sm">-</span>
+                        )}
+                      </TableCell>
                       <TableCell>
                         {student.animalType1 ? (
                           <Button
@@ -899,6 +927,23 @@ export default function Students() {
                     <FormLabel>학번</FormLabel>
                     <FormControl>
                       <Input placeholder="20240101" {...field} />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+              <FormField
+                control={editForm.control}
+                name="className"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>반 (선택)</FormLabel>
+                    <FormControl>
+                      <Input 
+                        placeholder="1반" 
+                        {...field}
+                        value={field.value ?? ""}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
