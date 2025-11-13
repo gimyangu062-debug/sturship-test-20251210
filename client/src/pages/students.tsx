@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -10,8 +10,9 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, QrCode, Pencil, Trash2, Link as LinkIcon, Search, Upload, Download, FileDown, Eye, Users as UsersIcon, Heart, AlertTriangle } from "lucide-react";
+import { Plus, QrCode, Pencil, Trash2, Link as LinkIcon, Search, Upload, Download, FileDown, Eye, Users as UsersIcon, Heart, AlertTriangle, ArrowUpDown, Filter, X } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { normalizeTestResult } from "@/lib/jsonbUtils";
 import { 
@@ -59,6 +60,15 @@ export default function Students() {
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importResult, setImportResult] = useState<any>(null);
+  
+  // Sorting and filtering state
+  const [sortBy, setSortBy] = useState<'name' | 'studentNumber' | 'className'>('name');
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc');
+  const [filterClassName, setFilterClassName] = useState<string>('all');
+  const [filterAnimalType1, setFilterAnimalType1] = useState<string>('all');
+  const [filterAnimalType2, setFilterAnimalType2] = useState<string>('all');
+  const [filterLearningStyle, setFilterLearningStyle] = useState<string>('all');
+  const [filterMbti, setFilterMbti] = useState<string>('all');
   
   const [testResultDialog, setTestResultDialog] = useState<{
     isOpen: boolean;
@@ -215,11 +225,101 @@ export default function Students() {
     resolver: zodResolver(insertStudentSchema),
   });
 
-  const filteredStudents = students.filter(
-    (student) =>
-      student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      student.studentNumber.toLowerCase().includes(searchTerm.toLowerCase())
-  );
+  // Filtered and sorted students with useMemo for performance
+  const filteredStudents = useMemo(() => {
+    let result = students;
+    
+    // Apply search filter
+    if (searchTerm) {
+      result = result.filter(
+        (student) =>
+          student.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          student.studentNumber.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          (student.className?.toLowerCase().includes(searchTerm.toLowerCase()))
+      );
+    }
+    
+    // Apply className filter
+    if (filterClassName !== 'all') {
+      result = result.filter(student => student.className === filterClassName);
+    }
+    
+    // Apply animalType1 filter
+    if (filterAnimalType1 !== 'all') {
+      result = result.filter(student => student.animalType1 === filterAnimalType1);
+    }
+    
+    // Apply animalType2 filter
+    if (filterAnimalType2 !== 'all') {
+      result = result.filter(student => student.animalType2 === filterAnimalType2);
+    }
+    
+    // Apply learningStyle filter
+    if (filterLearningStyle !== 'all') {
+      result = result.filter(student => student.learningStyle === filterLearningStyle);
+    }
+    
+    // Apply MBTI filter
+    if (filterMbti !== 'all') {
+      result = result.filter(student => student.mbti === filterMbti);
+    }
+    
+    // Apply sorting
+    result = [...result].sort((a, b) => {
+      let aValue = a[sortBy] || '';
+      let bValue = b[sortBy] || '';
+      
+      // Convert to string for comparison
+      aValue = String(aValue).toLowerCase();
+      bValue = String(bValue).toLowerCase();
+      
+      if (sortOrder === 'asc') {
+        return aValue < bValue ? -1 : aValue > bValue ? 1 : 0;
+      } else {
+        return aValue > bValue ? -1 : aValue < bValue ? 1 : 0;
+      }
+    });
+    
+    return result;
+  }, [students, searchTerm, filterClassName, filterAnimalType1, filterAnimalType2, filterLearningStyle, filterMbti, sortBy, sortOrder]);
+
+  // Get unique values for filters
+  const uniqueClassNames = useMemo(() => {
+    const classes = students.map(s => s.className).filter(Boolean) as string[];
+    return Array.from(new Set(classes)).sort();
+  }, [students]);
+  
+  const uniqueAnimalTypes1 = useMemo(() => {
+    const types = students.map(s => s.animalType1).filter(Boolean) as string[];
+    return Array.from(new Set(types)).sort();
+  }, [students]);
+  
+  const uniqueAnimalTypes2 = useMemo(() => {
+    const types = students.map(s => s.animalType2).filter(Boolean) as string[];
+    return Array.from(new Set(types)).sort();
+  }, [students]);
+  
+  const uniqueLearningStyles = useMemo(() => {
+    const styles = students.map(s => s.learningStyle).filter(Boolean) as string[];
+    return Array.from(new Set(styles)).sort();
+  }, [students]);
+  
+  const uniqueMbtiTypes = useMemo(() => {
+    const types = students.map(s => s.mbti).filter(Boolean) as string[];
+    return Array.from(new Set(types)).sort();
+  }, [students]);
+  
+  // Check if any filter is active
+  const hasActiveFilters = filterClassName !== 'all' || filterAnimalType1 !== 'all' || filterAnimalType2 !== 'all' || filterLearningStyle !== 'all' || filterMbti !== 'all';
+  
+  // Clear all filters
+  const clearAllFilters = () => {
+    setFilterClassName('all');
+    setFilterAnimalType1('all');
+    setFilterAnimalType2('all');
+    setFilterLearningStyle('all');
+    setFilterMbti('all');
+  };
 
   const handleEdit = (student: Student) => {
     setSelectedStudent(student);
@@ -547,6 +647,159 @@ export default function Students() {
             </div>
           </div>
         </CardHeader>
+        
+        {/* Sorting and Filtering Toolbar */}
+        <div className="px-6 py-4 border-t space-y-4">
+          <div className="flex flex-wrap items-center gap-3">
+            {/* Sort Controls */}
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium text-muted-foreground">정렬:</span>
+              <Select value={sortBy} onValueChange={(value: any) => setSortBy(value)}>
+                <SelectTrigger className="w-32" data-testid="select-sort-by">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="name">이름</SelectItem>
+                  <SelectItem value="studentNumber">학번</SelectItem>
+                  <SelectItem value="className">반</SelectItem>
+                </SelectContent>
+              </Select>
+              <Button
+                variant="ghost"
+                size="icon"
+                onClick={() => setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')}
+                data-testid="button-toggle-sort-order"
+              >
+                <ArrowUpDown className="h-4 w-4" />
+              </Button>
+            </div>
+            
+            {/* Filter Controls */}
+            <div className="flex items-center gap-2">
+              <Filter className="h-4 w-4 text-muted-foreground" />
+              <span className="text-sm font-medium text-muted-foreground">필터:</span>
+            </div>
+            
+            {uniqueClassNames.length > 0 && (
+              <Select value={filterClassName} onValueChange={setFilterClassName}>
+                <SelectTrigger className="w-32" data-testid="select-filter-class">
+                  <SelectValue placeholder="반" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">전체 반</SelectItem>
+                  {uniqueClassNames.map(className => (
+                    <SelectItem key={className} value={className}>{className}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            
+            {uniqueAnimalTypes1.length > 0 && (
+              <Select value={filterAnimalType1} onValueChange={setFilterAnimalType1}>
+                <SelectTrigger className="w-40" data-testid="select-filter-animal1">
+                  <SelectValue placeholder="동물유형1" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">전체 유형1</SelectItem>
+                  {uniqueAnimalTypes1.map(type => (
+                    <SelectItem key={type} value={type}>{type}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            
+            {uniqueAnimalTypes2.length > 0 && (
+              <Select value={filterAnimalType2} onValueChange={setFilterAnimalType2}>
+                <SelectTrigger className="w-40" data-testid="select-filter-animal2">
+                  <SelectValue placeholder="동물유형2" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">전체 유형2</SelectItem>
+                  {uniqueAnimalTypes2.map(type => (
+                    <SelectItem key={type} value={type}>{type}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            
+            {uniqueLearningStyles.length > 0 && (
+              <Select value={filterLearningStyle} onValueChange={setFilterLearningStyle}>
+                <SelectTrigger className="w-36" data-testid="select-filter-learning">
+                  <SelectValue placeholder="학습유형" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">전체 학습유형</SelectItem>
+                  {uniqueLearningStyles.map(style => (
+                    <SelectItem key={style} value={style}>{style}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            
+            {uniqueMbtiTypes.length > 0 && (
+              <Select value={filterMbti} onValueChange={setFilterMbti}>
+                <SelectTrigger className="w-32" data-testid="select-filter-mbti">
+                  <SelectValue placeholder="MBTI" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">전체 MBTI</SelectItem>
+                  {uniqueMbtiTypes.map(type => (
+                    <SelectItem key={type} value={type}>{type}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            )}
+            
+            {hasActiveFilters && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={clearAllFilters}
+                data-testid="button-clear-filters"
+              >
+                <X className="h-4 w-4 mr-1" />
+                필터 초기화
+              </Button>
+            )}
+          </div>
+          
+          {/* Active Filters Display */}
+          {hasActiveFilters && (
+            <div className="flex flex-wrap gap-2">
+              {filterClassName !== 'all' && (
+                <Badge variant="secondary" className="gap-1">
+                  반: {filterClassName}
+                  <X className="h-3 w-3 cursor-pointer" onClick={() => setFilterClassName('all')} />
+                </Badge>
+              )}
+              {filterAnimalType1 !== 'all' && (
+                <Badge variant="secondary" className="gap-1">
+                  동물1: {filterAnimalType1}
+                  <X className="h-3 w-3 cursor-pointer" onClick={() => setFilterAnimalType1('all')} />
+                </Badge>
+              )}
+              {filterAnimalType2 !== 'all' && (
+                <Badge variant="secondary" className="gap-1">
+                  동물2: {filterAnimalType2}
+                  <X className="h-3 w-3 cursor-pointer" onClick={() => setFilterAnimalType2('all')} />
+                </Badge>
+              )}
+              {filterLearningStyle !== 'all' && (
+                <Badge variant="secondary" className="gap-1">
+                  학습: {filterLearningStyle}
+                  <X className="h-3 w-3 cursor-pointer" onClick={() => setFilterLearningStyle('all')} />
+                </Badge>
+              )}
+              {filterMbti !== 'all' && (
+                <Badge variant="secondary" className="gap-1">
+                  MBTI: {filterMbti}
+                  <X className="h-3 w-3 cursor-pointer" onClick={() => setFilterMbti('all')} />
+                </Badge>
+              )}
+            </div>
+          )}
+        </div>
+        
         <CardContent>
           {isLoading ? (
             <div className="text-center py-8 text-muted-foreground">
