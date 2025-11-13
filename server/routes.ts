@@ -905,6 +905,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Test Results APIs
+  app.get("/api/students/:studentId/animal-test1-result", async (req, res) => {
+    try {
+      const result = await storage.getAnimalTest1ResultByStudent(req.params.studentId);
+      if (!result) {
+        return res.status(404).json({ error: "Test result not found" });
+      }
+      res.json(result);
+    } catch (error) {
+      console.error("Error fetching animal test 1 result:", error);
+      res.status(500).json({ error: "Failed to fetch test result" });
+    }
+  });
+
+  app.get("/api/students/:studentId/animal-test2-result", async (req, res) => {
+    try {
+      const result = await storage.getAnimalTest2ResultByStudent(req.params.studentId);
+      if (!result) {
+        return res.status(404).json({ error: "Test result not found" });
+      }
+      res.json(result);
+    } catch (error) {
+      console.error("Error fetching animal test 2 result:", error);
+      res.status(500).json({ error: "Failed to fetch test result" });
+    }
+  });
+
+  app.get("/api/students/:studentId/learning-style-result", async (req, res) => {
+    try {
+      const result = await storage.getLearningStyleResultByStudent(req.params.studentId);
+      if (!result) {
+        return res.status(404).json({ error: "Test result not found" });
+      }
+      res.json(result);
+    } catch (error) {
+      console.error("Error fetching learning style result:", error);
+      res.status(500).json({ error: "Failed to fetch test result" });
+    }
+  });
+
+  app.get("/api/students/:studentId/mbti-result", async (req, res) => {
+    try {
+      const result = await storage.getMbtiTestResultByStudent(req.params.studentId);
+      if (!result) {
+        return res.status(404).json({ error: "Test result not found" });
+      }
+      res.json(result);
+    } catch (error) {
+      console.error("Error fetching MBTI result:", error);
+      res.status(500).json({ error: "Failed to fetch test result" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
