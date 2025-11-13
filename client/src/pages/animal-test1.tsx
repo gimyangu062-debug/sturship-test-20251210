@@ -13,7 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ChevronLeft, ChevronRight, Check } from "lucide-react";
+import { ChevronLeft, ChevronRight, Check, Heart, AlertTriangle } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { animalTypes } from "@shared/schema";
 
@@ -77,6 +77,7 @@ export default function AnimalTest1() {
   const [currentAnswer, setCurrentAnswer] = useState("");
   const [isComplete, setIsComplete] = useState(false);
   const [result, setResult] = useState<string | null>(null);
+  const [selectedAnimal, setSelectedAnimal] = useState<typeof animalTypes[number] | null>(null);
 
   const submitMutation = useMutation({
     mutationFn: async (data: { studentId: string; answers: Record<number, string>; animalType: string }) => {
@@ -173,6 +174,60 @@ export default function AnimalTest1() {
                 )}
               </div>
             </div>
+
+            {/* 궁합 정보 */}
+            <div className="bg-muted p-6 rounded-lg space-y-4">
+              <h3 className="font-semibold text-lg">궁합 정보</h3>
+              
+              {/* 좋은 궁합 */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <Heart className="h-4 w-4 text-green-600" />
+                  <p className="text-sm font-medium text-green-600">좋은 궁합</p>
+                </div>
+                <div className="flex gap-2 flex-wrap">
+                  {resultAnimal.goodWith.map((animalId) => {
+                    const animal = animalTypes.find((a) => a.id === animalId);
+                    return animal ? (
+                      <button
+                        key={animal.id}
+                        onClick={() => setSelectedAnimal(animal)}
+                        className="flex items-center gap-2 bg-background px-3 py-2 rounded-md hover-elevate active-elevate-2 cursor-pointer"
+                        data-testid={`button-compatible-${animal.id}`}
+                      >
+                        <span className="text-2xl">{animal.emoji}</span>
+                        <span className="text-sm font-medium">{animal.name}</span>
+                      </button>
+                    ) : null;
+                  })}
+                </div>
+              </div>
+
+              {/* 피해야 할 궁합 */}
+              <div className="space-y-2">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="h-4 w-4 text-orange-600" />
+                  <p className="text-sm font-medium text-orange-600">주의가 필요한 궁합</p>
+                </div>
+                <div className="flex gap-2 flex-wrap">
+                  {resultAnimal.avoidWith.map((animalId) => {
+                    const animal = animalTypes.find((a) => a.id === animalId);
+                    return animal ? (
+                      <button
+                        key={animal.id}
+                        onClick={() => setSelectedAnimal(animal)}
+                        className="flex items-center gap-2 bg-background px-3 py-2 rounded-md hover-elevate active-elevate-2 cursor-pointer"
+                        data-testid={`button-avoid-${animal.id}`}
+                      >
+                        <span className="text-2xl">{animal.emoji}</span>
+                        <span className="text-sm font-medium">{animal.name}</span>
+                      </button>
+                    ) : null;
+                  })}
+                </div>
+              </div>
+            </div>
+
             <div className="text-center space-y-4">
               <div className="flex items-center justify-center gap-2 text-muted-foreground">
                 <Check className="h-5 w-5 text-green-600" />
@@ -184,6 +239,58 @@ export default function AnimalTest1() {
             </div>
           </CardContent>
         </Card>
+
+        {/* 동물 상세 다이얼로그 */}
+        <Dialog open={!!selectedAnimal} onOpenChange={(open) => !open && setSelectedAnimal(null)}>
+          <DialogContent>
+            <DialogHeader>
+              <div className="text-center space-y-2">
+                <div className="text-5xl">{selectedAnimal?.emoji}</div>
+                <DialogTitle className="text-2xl">{selectedAnimal?.name} 유형</DialogTitle>
+                <DialogDescription className="text-base">
+                  {selectedAnimal?.description}
+                </DialogDescription>
+              </div>
+            </DialogHeader>
+            {selectedAnimal && (
+              <div className="space-y-4 mt-4">
+                <div className="bg-muted p-4 rounded-lg">
+                  <h4 className="font-semibold mb-2">주요 특징</h4>
+                  <div className="space-y-1 text-sm">
+                    {selectedAnimal.id === "lion" && (
+                      <>
+                        <p>✨ 강한 리더십과 결단력을 가지고 있어요</p>
+                        <p>✨ 목표를 정하면 적극적으로 실행해요</p>
+                        <p>✨ 새로운 도전을 두려워하지 않아요</p>
+                      </>
+                    )}
+                    {selectedAnimal.id === "dolphin" && (
+                      <>
+                        <p>✨ 친구들과 함께하는 것을 좋아해요</p>
+                        <p>✨ 밝고 긍정적인 에너지를 가지고 있어요</p>
+                        <p>✨ 소통과 협력을 중요하게 생각해요</p>
+                      </>
+                    )}
+                    {selectedAnimal.id === "owl" && (
+                      <>
+                        <p>✨ 신중하고 분석적으로 생각해요</p>
+                        <p>✨ 계획을 세우고 체계적으로 행동해요</p>
+                        <p>✨ 완벽함을 추구하는 성향이 있어요</p>
+                      </>
+                    )}
+                    {selectedAnimal.id === "elephant" && (
+                      <>
+                        <p>✨ 차분하고 침착한 성격이에요</p>
+                        <p>✨ 친구들을 배려하고 도와줘요</p>
+                        <p>✨ 안정적이고 믿음직스러워요</p>
+                      </>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
       </div>
     );
   }
