@@ -257,6 +257,36 @@ export default function AnimalTest2() {
               </div>
             </div>
 
+            {/* 팀 활동 가이드 */}
+            {'teamGuidelines' in resultAnimal && resultAnimal.teamGuidelines && (
+              <div className="bg-muted p-6 rounded-lg space-y-4">
+                <h3 className="font-semibold text-lg">팀에서 주의할 점</h3>
+                <ul className="space-y-2">
+                  {resultAnimal.teamGuidelines.map((guideline, idx) => (
+                    <li key={idx} className="text-sm flex gap-2">
+                      <span className="text-primary">•</span>
+                      <span>{guideline}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* 본인이 주의할 점 */}
+            {'personalTips' in resultAnimal && resultAnimal.personalTips && (
+              <div className="bg-muted p-6 rounded-lg space-y-4">
+                <h3 className="font-semibold text-lg">본인이 주의할 점</h3>
+                <ul className="space-y-2">
+                  {resultAnimal.personalTips.map((tip, idx) => (
+                    <li key={idx} className="text-sm flex gap-2">
+                      <span className="text-primary">•</span>
+                      <span>{tip}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             <div className="text-center space-y-4">
               <div className="flex items-center justify-center gap-2 text-muted-foreground">
                 <Check className="h-5 w-5 text-green-600" />
@@ -298,6 +328,36 @@ export default function AnimalTest2() {
                   <p className="text-sm"><strong>관련 직업:</strong> {selectedAnimal.jobs}</p>
                   <p className="text-sm text-muted-foreground"><strong>주의할 점:</strong> {selectedAnimal.warning}</p>
                 </div>
+                
+                {/* 팀 활동 가이드 */}
+                {'teamGuidelines' in selectedAnimal && selectedAnimal.teamGuidelines && (
+                  <div className="bg-muted p-4 rounded-lg space-y-3">
+                    <h4 className="font-semibold">팀에서 주의할 점</h4>
+                    <ul className="space-y-2">
+                      {selectedAnimal.teamGuidelines.map((guideline, idx) => (
+                        <li key={idx} className="text-sm flex gap-2">
+                          <span className="text-primary">•</span>
+                          <span>{guideline}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+
+                {/* 본인이 주의할 점 */}
+                {'personalTips' in selectedAnimal && selectedAnimal.personalTips && (
+                  <div className="bg-muted p-4 rounded-lg space-y-3">
+                    <h4 className="font-semibold">본인이 주의할 점</h4>
+                    <ul className="space-y-2">
+                      {selectedAnimal.personalTips.map((tip, idx) => (
+                        <li key={idx} className="text-sm flex gap-2">
+                          <span className="text-primary">•</span>
+                          <span>{tip}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
               </div>
             )}
           </DialogContent>

@@ -190,6 +190,14 @@ export const animalTypes2 = [
     warning: "다들 나같지는 않아요",
     goodWith: ["owl2", "deer"],
     avoidWith: ["tiger", "eagle"],
+    teamGuidelines: [
+      "호랑이끼리, 호랑이–공작새: 말투를 조금만 부드럽게, 통보보다 설명하기",
+      "호랑이–사슴/강아지: '빨리해'보다는 '어려운 점 있어?'라고 속도 조절"
+    ],
+    personalTips: [
+      "결정은 빠르게 하되, 일방적 통보가 되지 않도록 의견을 먼저 듣기",
+      "실수나 오해가 생겼을 때 먼저 풀어주기"
+    ],
   },
   { 
     id: "elephant2", 
@@ -203,6 +211,13 @@ export const animalTypes2 = [
     warning: "내 고민도 말해봐요",
     goodWith: ["dog", "deer"],
     avoidWith: ["elephant2", "peacock"],
+    teamGuidelines: [
+      "코끼리–원숭이: 즉흥 아이디어를 무시하지 말고, 언제까지 어떻게 할지 같이 정하기",
+      "코끼리–독수리/호랑이: 사람도 중요하지만, 마감과 목표도 함께 점검하기"
+    ],
+    personalTips: [
+      "갈등을 무조건 피하려 하지 말고, 필요할 때는 방향을 분명히 정해주기"
+    ],
   },
   { 
     id: "cow", 
@@ -216,6 +231,14 @@ export const animalTypes2 = [
     warning: "다른 사람들에 대해서 조금만 봐주세요",
     goodWith: ["deer", "owl2"],
     avoidWith: ["cow", "monkey"],
+    teamGuidelines: [
+      "소–원숭이/공작새: 규칙이 필요한 이유를 설명하고, 어느 정도 유연성도 허용하기",
+      "소–호랑이: 빠른 결정이 필요한 일과 검토가 필요한 일을 미리 구분해 두기"
+    ],
+    personalTips: [
+      "완벽주의에 매이지 말고, 80%라도 먼저 해보는 태도 갖기",
+      "기준을 절대화하지 말고, 다른 사람의 기준도 존중하기"
+    ],
   },
   { 
     id: "dog", 
@@ -229,6 +252,14 @@ export const animalTypes2 = [
     warning: "때론 일탈해도 됩니다. 할말 해도 되요",
     goodWith: ["elephant2", "peacock"],
     avoidWith: ["owl2", "tiger"],
+    teamGuidelines: [
+      "강아지–독수리/호랑이: 힘들어도 '괜찮아'할 수 있으니 표정을 보고 한 번 더 물어보기",
+      "강아지–공작새/원숭이: 분위기만 좋고 마감이 밀리지 않게 중간 점검하기"
+    ],
+    personalTips: [
+      "부탁을 다 떠안지 말고, 힘들면 '지금은 어렵다'고 말하는 연습하기",
+      "자신의 의견도 한 번은 분명하게 말해보기"
+    ],
   },
   { 
     id: "eagle", 
@@ -242,6 +273,14 @@ export const animalTypes2 = [
     warning: "약자를 배려해주세요",
     goodWith: ["monkey", "peacock"],
     avoidWith: ["tiger", "cow"],
+    teamGuidelines: [
+      "독수리–사람중심형(강아지/코끼리): 점수뿐 아니라 팀 분위기도 목표로 설정하기",
+      "독수리–원숭이/공작새: 아이디어를 바로 자르지 말고, 실현 가능한 안을 함께 고르기"
+    ],
+    personalTips: [
+      "성과만 보다가 사람 마음을 놓치지 않기",
+      "피드백할 때 노력 인정 + 개선점 제시를 함께 하기"
+    ],
   },
   { 
     id: "peacock", 
@@ -255,6 +294,14 @@ export const animalTypes2 = [
     warning: "규칙을 준수해 주세요",
     goodWith: ["dog", "eagle"],
     avoidWith: ["elephant2", "deer"],
+    teamGuidelines: [
+      "공작새–소/독수리: 서로를 무시한다고 느끼지 않도록 존중 표현을 의식적으로 하기",
+      "공작새–사슴: 공적인 자리에서는 감정 표현 강도를 조금 줄이기"
+    ],
+    personalTips: [
+      "아이디어만 내고 책임은 회피하지 않기",
+      "비판을 '나에 대한 공격'이 아니라 아이디어를 발전시키는 과정으로 받아들이기"
+    ],
   },
   { 
     id: "owl2", 
@@ -268,6 +315,14 @@ export const animalTypes2 = [
     warning: "농담을 해봅시다. 때론 놀아요",
     goodWith: ["tiger", "cow"],
     avoidWith: ["dog", "monkey"],
+    teamGuidelines: [
+      "부엉이–호랑이/독수리: 분석만 하다 결정이 늦어지지 않게, 기한을 정하고 결론 내기",
+      "부엉이–원숭이/공작새: 엉뚱한 아이디어도 먼저 듣고 장점/위험을 함께 분석해 보기"
+    ],
+    personalTips: [
+      "과도한 비판이 사람을 위축시킬 수 있음을 기억하기",
+      "완벽한 정보만 기다리지 말고 일정 수준에서 시작해 보기"
+    ],
   },
   { 
     id: "deer", 
@@ -281,6 +336,14 @@ export const animalTypes2 = [
     warning: "휴식이 필요해요",
     goodWith: ["cow", "elephant2"],
     avoidWith: ["peacock", "monkey"],
+    teamGuidelines: [
+      "사슴–호랑이/독수리: 강한 압박보다는 구체적인 도움과 지지를 함께 주기",
+      "사슴–원숭이: 사슴은 계획, 원숭이는 분위기와 실행을 맡는 등 역할을 명확히 나누기"
+    ],
+    personalTips: [
+      "작은 실수에도 과도하게 걱정하지 말기",
+      "불편할 때 초기에 부드럽게 표현하는 연습하기"
+    ],
   },
   { 
     id: "monkey", 
@@ -294,6 +357,14 @@ export const animalTypes2 = [
     warning: "공부도 좀 합시다",
     goodWith: ["eagle", "tiger"],
     avoidWith: ["cow", "deer", "owl2"],
+    teamGuidelines: [
+      "원숭이–소/부엉이: 최소한 마감 시간과 할 일을 함께 정해 놓기",
+      "원숭이–사슴/코끼리: 장난과 농담의 강도를 조절하고, 불편해 보이면 즉시 멈추기"
+    ],
+    personalTips: [
+      "재미만 추구하다 중요한 일을 미루지 않기",
+      "아이디어 중 하나는 끝까지 책임져 보는 경험 쌓기"
+    ],
   },
 ] as const;
 
