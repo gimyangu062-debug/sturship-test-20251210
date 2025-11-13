@@ -410,115 +410,275 @@ export const mbtiQuestions = [
 // MBTI 16가지 유형 정의
 export const mbtiTypes = [
   { 
-    id: "INTJ", 
-    name: "전략가", 
-    description: "상상력이 풍부하고 전략적인 사고를 하는 유형",
-    strengths: "독립적, 창의적, 분석적",
-    weaknesses: "지나치게 비판적, 감정 표현 서툼"
-  },
-  { 
-    id: "INTP", 
-    name: "논리술사", 
-    description: "새로운 지식을 끊임없이 탐구하는 혁신가",
-    strengths: "논리적, 창의적, 열린 마음",
-    weaknesses: "소통 어려움, 현실성 부족"
-  },
-  { 
-    id: "ENTJ", 
-    name: "통솔자", 
-    description: "대담하고 상상력이 풍부한 강력한 리더",
-    strengths: "리더십, 전략적, 자신감",
-    weaknesses: "완고함, 참을성 부족"
-  },
-  { 
-    id: "ENTP", 
-    name: "변론가", 
-    description: "똑똑하고 호기심 많은 사색가",
-    strengths: "재치있음, 호기심, 에너지",
-    weaknesses: "논쟁적, 집중력 부족"
-  },
-  { 
-    id: "INFJ", 
-    name: "옹호자", 
-    description: "고요하고 신비로운 이상주의자",
-    strengths: "통찰력, 이타적, 창의적",
-    weaknesses: "완벽주의, 번아웃"
-  },
-  { 
-    id: "INFP", 
-    name: "중재자", 
-    description: "항상 선을 행할 준비가 되어있는 부드러운 이상주의자",
-    strengths: "창의적, 개방적, 이상주의",
-    weaknesses: "지나치게 이상적, 자기비판적"
-  },
-  { 
-    id: "ENFJ", 
-    name: "선도자", 
-    description: "카리스마 있고 영감을 주는 지도자",
-    strengths: "카리스마, 이타적, 리더십",
-    weaknesses: "지나친 희생, 지나치게 이상적"
-  },
-  { 
-    id: "ENFP", 
-    name: "활동가", 
-    description: "열정적이고 창의적인 사교적 자유로운 영혼",
-    strengths: "열정적, 창의적, 사교적",
-    weaknesses: "집중 어려움, 스트레스에 약함"
-  },
-  { 
     id: "ISTJ", 
-    name: "현실주의자", 
+    name: "청렴 실무형", 
     description: "사실을 중시하고 신뢰할 수 있는 현실주의자",
     strengths: "책임감, 꼼꼼함, 충실함",
-    weaknesses: "융통성 부족, 감정 표현 서툼"
+    weaknesses: "융통성 부족, 감정 표현 서툼",
+    goodWith: ["ESTJ", "ISFJ", "INTJ", "ISTP"],
+    avoidWith: ["ENFP", "ENTP", "ESFP"],
+    teamGuidelines: [
+      "N/F형과는 근거와 이유를 함께 설명해 주기",
+      "E형과는 신중함이 '느림'이 아니라는 점을 이해하기"
+    ],
+    personalTips: [
+      "규칙과 원칙을 사람 비판으로 연결하지 않기",
+      "완벽하지 않아도 일단 진행해 보는 경험 쌓기"
+    ],
   },
   { 
     id: "ISFJ", 
-    name: "수호자", 
+    name: "배려 실무형", 
     description: "헌신적이고 따뜻한 수호자",
     strengths: "헌신적, 관찰력, 실용적",
-    weaknesses: "자기주장 약함, 변화 거부"
+    weaknesses: "자기주장 약함, 변화 거부",
+    goodWith: ["ESFJ", "ISTJ", "ISFP"],
+    avoidWith: ["ENTP", "ESTP", "ENTJ"],
+    teamGuidelines: [
+      "T형과는 비판이 공격이 아니라는 점을 설명하고 표현을 부드럽게 하기",
+      "E형과는 속으로만 참지 말고 의견을 꺼낼 기회를 주기"
+    ],
+    personalTips: [
+      "부탁을 모두 떠안지 말고 거절 연습하기",
+      "불편한 점을 초기에 부드럽게 표현하기"
+    ],
   },
   { 
-    id: "ESTJ", 
-    name: "경영자", 
-    description: "훌륭한 경영능력을 가진 관리자",
-    strengths: "조직력, 책임감, 실용적",
-    weaknesses: "융통성 부족, 감정 무시"
+    id: "INFJ", 
+    name: "통찰 조정형", 
+    description: "고요하고 신비로운 이상주의자",
+    strengths: "통찰력, 이타적, 창의적",
+    weaknesses: "완벽주의, 번아웃",
+    goodWith: ["ENFP", "ENFJ", "INFP", "INTJ"],
+    avoidWith: ["ESTP", "ESTJ", "ESFP"],
+    teamGuidelines: [
+      "T,J형과는 '왜 중요한지(가치)'를 공유해 주면 동기 상승",
+      "E형과는 혼자 생각 정리할 시간도 필요하다는 점 이해하기"
+    ],
+    personalTips: [
+      "머릿속 계획만 하다 실행이 늦어지지 않도록 주의",
+      "공감을 못 받았다고 너무 빨리 실망하지 않기"
+    ],
   },
   { 
-    id: "ESFJ", 
-    name: "집정관", 
-    description: "배려심 많고 사교적이며 인기 있는 유형",
-    strengths: "사교적, 충성심, 실용적",
-    weaknesses: "비판에 민감, 변화 어려움"
+    id: "INTJ", 
+    name: "전략 설계형", 
+    description: "상상력이 풍부하고 전략적인 사고를 하는 유형",
+    strengths: "독립적, 창의적, 분석적",
+    weaknesses: "지나치게 비판적, 감정 표현 서툼",
+    goodWith: ["ENFP", "ENTP", "ISTJ", "INTP"],
+    avoidWith: ["ESFP", "ENFP", "ESFJ"],
+    teamGuidelines: [
+      "F형의 감정도 중요한 데이터임을 인정하는 말 한 줄",
+      "E형과는 계획뿐 아니라 진행 상황도 공유하기"
+    ],
+    personalTips: [
+      "'내가 가장 논리적이다'라는 태도를 줄이고, 피드백을 부드럽게 하기",
+      "칭찬과 인정 + 개선점을 함께 전하는 연습하기"
+    ],
   },
   { 
     id: "ISTP", 
-    name: "거장", 
+    name: "문제 해결형", 
     description: "대담하고 실용적인 실험가",
     strengths: "논리적, 실용적, 유연함",
-    weaknesses: "무뚝뚝함, 위험 추구"
+    weaknesses: "무뚝뚝함, 위험 추구",
+    goodWith: ["ESTP", "ISTJ", "INTP"],
+    avoidWith: ["ENFJ", "ESFJ", "INFJ", "INFP"],
+    teamGuidelines: [
+      "F형과는 문제 해결 전에 감정 인정 멘트를 한 줄이라도 넣기",
+      "J형과는 마감과 계획 준수에 대해 미리 합의하기"
+    ],
+    personalTips: [
+      "무덤덤함이 '관심 없음'으로 보일 수 있음을 기억하기",
+      "말 없이 혼자 처리하지 말고 진행 상황을 공유하기"
+    ],
   },
   { 
     id: "ISFP", 
-    name: "모험가", 
+    name: "온화 예술형", 
     description: "유연하고 매력적인 예술가",
     strengths: "예술적, 호기심, 유연함",
-    weaknesses: "스트레스에 약함, 장기계획 어려움"
+    weaknesses: "스트레스에 약함, 장기계획 어려움",
+    goodWith: ["ESFP", "ISFJ", "INFP", "ENFP"],
+    avoidWith: ["ENTJ", "ESTJ", "INTJ"],
+    teamGuidelines: [
+      "J/T형과는 자유와 감각을 인정하되 최소 할 일 목록은 합의하기",
+      "I형과는 조용하다고 의견이 없는 건 아니라는 점을 기억하기"
+    ],
+    personalTips: [
+      "갈등을 피하다가 본인만 손해 보는 패턴 주의",
+      "나에게 편한 방식과 싫은 방식을 최소한 한 번은 말해주기"
+    ],
+  },
+  { 
+    id: "INFP", 
+    name: "이상주의 공감형", 
+    description: "항상 선을 행할 준비가 되어있는 부드러운 이상주의자",
+    strengths: "창의적, 개방적, 이상주의",
+    weaknesses: "지나치게 이상적, 자기비판적",
+    goodWith: ["ENFP", "INFJ", "ENFJ", "INTP"],
+    avoidWith: ["ESTJ", "ISTJ", "ESTP"],
+    teamGuidelines: [
+      "J/T형과는 '왜 이 일이 의미 있는지'를 설명해 주기",
+      "E형과는 생각 정리 시간을 조금 주고 재촉은 줄이기"
+    ],
+    personalTips: [
+      "이상과 현실 사이에서 회피·미루기가 생기지 않도록 주의",
+      "비판을 '나에 대한 거부'가 아니라 작업 개선 과정으로 보기"
+    ],
+  },
+  { 
+    id: "INTP", 
+    name: "논리 탐구형", 
+    description: "새로운 지식을 끊임없이 탐구하는 혁신가",
+    strengths: "논리적, 창의적, 열린 마음",
+    weaknesses: "소통 어려움, 현실성 부족",
+    goodWith: ["ENTP", "INTJ", "INFP", "INFJ"],
+    avoidWith: ["ESFJ", "ENFJ", "ESTJ"],
+    teamGuidelines: [
+      "F형과는 논리 토론 전에 감정 존중 표현을 해주기",
+      "J형과는 결과물 마감 시점을 명확히 정해 주기"
+    ],
+    personalTips: [
+      "생각만 많고 결과물은 늦어지는 패턴을 줄이기",
+      "모든 것을 논리 싸움으로 만들지 말고, 그냥 넘어가는 연습도 하기"
+    ],
   },
   { 
     id: "ESTP", 
-    name: "사업가", 
+    name: "현실 행동형", 
     description: "똑똑하고 에너지 넘치는 지각있는 유형",
     strengths: "에너지 넘침, 사교적, 행동력",
-    weaknesses: "충동적, 무모함"
+    weaknesses: "충동적, 무모함",
+    goodWith: ["ISTP", "ESFP", "ENTJ"],
+    avoidWith: ["INFJ", "INFP", "ISFJ"],
+    teamGuidelines: [
+      "F/N형과는 직설과 농담의 강도를 조절하기",
+      "J형과는 막판에 계획을 뒤집지 말고 미리 조율하기"
+    ],
+    personalTips: [
+      "단기 행동에는 강하지만 장기 계획·마감 관리는 약할 수 있음을 자각하기",
+      "책임 범위를 고려해 과제를 선택하고, 끝까지 완수하는 경험을 쌓기"
+    ],
   },
   { 
     id: "ESFP", 
-    name: "연예인", 
+    name: "분위기 메이커형", 
     description: "즉흥적이고 열정적이며 사교적인 유형",
     strengths: "낙천적, 사교적, 관대함",
-    weaknesses: "집중 어려움, 계획성 부족"
+    weaknesses: "집중 어려움, 계획성 부족",
+    goodWith: ["ISFP", "ESFJ", "ENFP", "ESTP"],
+    avoidWith: ["INTJ", "ISTJ", "INTP"],
+    teamGuidelines: [
+      "J/T형과는 즐거운 분위기도 팀 성과에 도움이 된다는 점을 이해하기",
+      "I형과는 혼자 쉬는 시간도 존중해 주기"
+    ],
+    personalTips: [
+      "분위기는 좋지만 결과물이 부족한 상황을 피하기",
+      "중요한 약속과 시간을 메모하고 지키는 습관 들이기"
+    ],
+  },
+  { 
+    id: "ENFP", 
+    name: "아이디어 촉진형", 
+    description: "열정적이고 창의적인 사교적 자유로운 영혼",
+    strengths: "열정적, 창의적, 사교적",
+    weaknesses: "집중 어려움, 스트레스에 약함",
+    goodWith: ["INFJ", "INTJ", "INFP", "ENFJ"],
+    avoidWith: ["ISTJ", "ESTJ", "ISTP"],
+    teamGuidelines: [
+      "J형과는 아이디어를 선택·집중하는 과정이 필요함을 인정하기",
+      "S형과는 추상적인 이야기뿐 아니라 구체적 계획도 함께 세우기"
+    ],
+    personalTips: [
+      "새로운 것만 찾다 기존 과제를 마무리하지 못하는 일 피하기",
+      "비판에 과도하게 방어적이 되지 말고 한 번 더 듣고 정리해 보기"
+    ],
+  },
+  { 
+    id: "ENTP", 
+    name: "논쟁 아이디어형", 
+    description: "똑똑하고 호기심 많은 사색가",
+    strengths: "재치있음, 호기심, 에너지",
+    weaknesses: "논쟁적, 집중력 부족",
+    goodWith: ["INTJ", "INTP", "ENFP", "ENTP"],
+    avoidWith: ["ISFJ", "ESFJ", "ISFP", "INFP"],
+    teamGuidelines: [
+      "F형과는 논쟁을 게임처럼 끌고 가지 말고 감정 한계를 존중하기",
+      "J형과는 한 번 결정된 계획은 자주 뒤집지 않기"
+    ],
+    personalTips: [
+      "논쟁에서 이기는 것보다 팀에 도움이 되는 방향을 기준으로 말 고르기",
+      "상대가 토론을 힘들어할 때는 멈추는 센스 갖기"
+    ],
+  },
+  { 
+    id: "ESTJ", 
+    name: "관리·조직형", 
+    description: "훌륭한 경영능력을 가진 관리자",
+    strengths: "조직력, 책임감, 실용적",
+    weaknesses: "융통성 부족, 감정 무시",
+    goodWith: ["ISTJ", "ESFJ", "ENTJ"],
+    avoidWith: ["INFP", "ISFP", "ENFP", "ENTP"],
+    teamGuidelines: [
+      "F형과는 결과뿐 아니라 과정의 감정도 인정하는 말을 곁들이기",
+      "P형과는 일정 유연성을 허용하되 최소 기준은 분명히 합의하기"
+    ],
+    personalTips: [
+      "내 방식이 가장 효율적이라는 생각이 독재처럼 보일 수 있음을 기억하기",
+      "공개적인 자리에서 꾸짖기보다 1:1로 피드백하기"
+    ],
+  },
+  { 
+    id: "ESFJ", 
+    name: "사교 조정형", 
+    description: "배려심 많고 사교적이며 인기 있는 유형",
+    strengths: "사교적, 충성심, 실용적",
+    weaknesses: "비판에 민감, 변화 어려움",
+    goodWith: ["ISFJ", "ESFP", "ENFJ", "ESTJ"],
+    avoidWith: ["INTP", "INTJ", "ISTP"],
+    teamGuidelines: [
+      "T/N형과는 감정 표현만이 아니라 논리 설명도 요청하기",
+      "I형과는 너무 자주 끌어내지 말고 혼자 있는 시간도 인정하기"
+    ],
+    personalTips: [
+      "모두의 비위를 맞추려다 자신의 부담만 커지지 않도록 주의",
+      "싫은 것은 싫다고 말하는 연습하기"
+    ],
+  },
+  { 
+    id: "ENFJ", 
+    name: "리더형 조정자", 
+    description: "카리스마 있고 영감을 주는 지도자",
+    strengths: "카리스마, 이타적, 리더십",
+    weaknesses: "지나친 희생, 지나치게 이상적",
+    goodWith: ["INFP", "INFJ", "ENFP", "ESFJ"],
+    avoidWith: ["ISTP", "INTP", "ESTP"],
+    teamGuidelines: [
+      "T형을 '공감 부족'으로 단정하지 말고 스타일 차이로 이해하기",
+      "P형과는 느슨함을 존중하되 마감과 목표는 분명히 요청하기"
+    ],
+    personalTips: [
+      "타인의 문제를 너무 대신 짊어지지 않도록 경계하기",
+      "사람을 바꾸려 하기보다 구조와 규칙을 바꾸는 방법도 고려하기"
+    ],
+  },
+  { 
+    id: "ENTJ", 
+    name: "비전 추진형", 
+    description: "대담하고 상상력이 풍부한 강력한 리더",
+    strengths: "리더십, 전략적, 자신감",
+    weaknesses: "완고함, 참을성 부족",
+    goodWith: ["INTJ", "ENTP", "ESTJ", "ESTP"],
+    avoidWith: ["ISFP", "INFP", "ISFJ", "ESFP"],
+    teamGuidelines: [
+      "F형과는 지시 전에 왜 중요한지 설명하고 공감을 표현하기",
+      "P형과는 자율성을 주되 결과와 마감은 분명히 설정하기"
+    ],
+    personalTips: [
+      "효율을 위해 사람을 도구처럼 대하지 않도록 주의하기",
+      "본인도 틀릴 수 있다는 전제를 마음속에 두고 의견을 듣기"
+    ],
   },
 ] as const;

@@ -117,6 +117,67 @@ export default function MbtiTest() {
               </div>
             </div>
 
+            {/* 궁합 정보 */}
+            {'goodWith' in resultMbti && resultMbti.goodWith && (
+              <div className="bg-muted p-6 rounded-lg space-y-4">
+                <h3 className="font-semibold text-lg">궁합 정보</h3>
+                <div className="grid gap-4">
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium text-green-600">잘 맞는 유형</p>
+                    <div className="flex gap-2 flex-wrap">
+                      {resultMbti.goodWith.map((mbtiId) => (
+                        <span key={mbtiId} className="px-3 py-1 bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300 rounded-full text-xs">
+                          {mbtiId}
+                        </span>
+                      ))}
+                    </div>
+                  </div>
+                  {'avoidWith' in resultMbti && resultMbti.avoidWith && (
+                    <div className="space-y-2">
+                      <p className="text-sm font-medium text-orange-600">주의가 필요한 유형</p>
+                      <div className="flex gap-2 flex-wrap">
+                        {resultMbti.avoidWith.map((mbtiId) => (
+                          <span key={mbtiId} className="px-3 py-1 bg-orange-100 dark:bg-orange-900/30 text-orange-700 dark:text-orange-300 rounded-full text-xs">
+                            {mbtiId}
+                          </span>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* 팀 활동 가이드 */}
+            {'teamGuidelines' in resultMbti && resultMbti.teamGuidelines && (
+              <div className="bg-muted p-6 rounded-lg space-y-4">
+                <h3 className="font-semibold text-lg">팀에서 주의할 점</h3>
+                <ul className="space-y-2">
+                  {resultMbti.teamGuidelines.map((guideline, idx) => (
+                    <li key={idx} className="text-sm flex gap-2">
+                      <span className="text-primary">•</span>
+                      <span>{guideline}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
+            {/* 본인이 주의할 점 */}
+            {'personalTips' in resultMbti && resultMbti.personalTips && (
+              <div className="bg-muted p-6 rounded-lg space-y-4">
+                <h3 className="font-semibold text-lg">본인이 주의할 점</h3>
+                <ul className="space-y-2">
+                  {resultMbti.personalTips.map((tip, idx) => (
+                    <li key={idx} className="text-sm flex gap-2">
+                      <span className="text-primary">•</span>
+                      <span>{tip}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             <p className="text-center text-sm text-muted-foreground">
               결과는 자동으로 저장되었습니다. 이 창을 닫아도 됩니다.
             </p>
