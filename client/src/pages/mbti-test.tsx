@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRoute } from "wouter";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -17,6 +17,21 @@ export default function MbtiTest() {
   const [currentAnswer, setCurrentAnswer] = useState("");
   const [isComplete, setIsComplete] = useState(false);
   const [result, setResult] = useState<string | null>(null);
+
+  // Fetch student data to check if test is already completed
+  const { data: students } = useQuery({
+    queryKey: ['/api/students'],
+  });
+
+  useEffect(() => {
+    if (students && params?.linkId) {
+      const student = students.find((s: any) => s.mbtiTestLink === params.linkId);
+      if (student?.mbti) {
+        setResult(student.mbti);
+        setIsComplete(true);
+      }
+    }
+  }, [students, params?.linkId]);
 
   const submitMutation = useMutation({
     mutationFn: async (data: { studentId: string; answers: Record<number, string>; mbtiType: string; scores: Record<string, number> }) => {

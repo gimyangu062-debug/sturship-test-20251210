@@ -9,6 +9,8 @@ import {
   insertMbtiTestResultSchema,
   insertGroupActivitySchema,
   insertActivityEvaluationSchema,
+  mbtiTypes,
+  animalTypes2,
 } from "@shared/schema";
 import multer from "multer";
 import ExcelJS from "exceljs";
@@ -627,7 +629,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // Advanced Group Generation - Using both animal type and learning style
+  // Advanced Group Generation - Using animal type, learning style, and MBTI
   app.post("/api/groups/generate-advanced", async (req, res) => {
     try {
       const students = await storage.getAllStudents();
@@ -676,10 +678,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return animalCountA - animalCountB;
       });
 
-      // Distribute students to groups with diversity optimization
+      // Distribute students to groups with diversity and compatibility optimization
       sortedStudents.forEach((student, index) => {
         const animalType = testType === "test1" ? student.animalType1! : student.animalType2!;
         const learningStyle = student.learningStyle!;
+        const mbtiType = student.mbti;
 
         // Find the group that would benefit most from this student
         let bestGroupIndex = 0;
@@ -704,6 +707,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
           // Check if this learning style is already in the group
           const hasLearningStyle = group.some((s) => s.learningStyle === learningStyle);
           if (!hasLearningStyle) diversityScore += 2;
+
+          // MBTI compatibility scoring
+          if (mbtiType) {
+            const currentMbtiInfo = mbtiTypes.find(m => m.id === mbtiType);
+            if (currentMbtiInfo && 'goodWith' in currentMbtiInfo && currentMbtiInfo.goodWith) {
+              group.forEach(groupMember => {
+                if (groupMember.mbti) {
+                  // Bonus for compatible MBTI types
+                  if ((currentMbtiInfo.goodWith as readonly string[]).includes(groupMember.mbti)) {
+                    diversityScore += 1;
+                  }
+                  // Penalty for incompatible MBTI types
+                  if ('avoidWith' in currentMbtiInfo && currentMbtiInfo.avoidWith && 
+                      (currentMbtiInfo.avoidWith as readonly string[]).includes(groupMember.mbti)) {
+                    diversityScore -= 2;
+                  }
+                }
+              });
+            }
+          }
 
           // Prefer groups with fewer members (balance group sizes)
           diversityScore += (targetGroupSize - group.length);
