@@ -708,24 +708,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
           const hasLearningStyle = group.some((s) => s.learningStyle === learningStyle);
           if (!hasLearningStyle) diversityScore += 2;
 
-          // MBTI compatibility scoring
+          // MBTI compatibility scoring (check both directions, score once per pair)
           if (mbtiType) {
             const currentMbtiInfo = mbtiTypes.find(m => m.id === mbtiType);
-            if (currentMbtiInfo && 'goodWith' in currentMbtiInfo && currentMbtiInfo.goodWith) {
-              group.forEach(groupMember => {
-                if (groupMember.mbti) {
-                  // Bonus for compatible MBTI types
-                  if ((currentMbtiInfo.goodWith as readonly string[]).includes(groupMember.mbti)) {
-                    diversityScore += 1;
-                  }
-                  // Penalty for incompatible MBTI types
-                  if ('avoidWith' in currentMbtiInfo && currentMbtiInfo.avoidWith && 
-                      (currentMbtiInfo.avoidWith as readonly string[]).includes(groupMember.mbti)) {
-                    diversityScore -= 2;
-                  }
+            
+            group.forEach(groupMember => {
+              if (groupMember.mbti) {
+                const groupMemberInfo = mbtiTypes.find(m => m.id === groupMember.mbti);
+                
+                // Check if either direction shows goodWith compatibility
+                const isGoodMatch = 
+                  (currentMbtiInfo && 'goodWith' in currentMbtiInfo && currentMbtiInfo.goodWith &&
+                   (currentMbtiInfo.goodWith as readonly string[]).includes(groupMember.mbti)) ||
+                  (groupMemberInfo && 'goodWith' in groupMemberInfo && groupMemberInfo.goodWith &&
+                   (groupMemberInfo.goodWith as readonly string[]).includes(mbtiType));
+                
+                // Check if either direction shows avoidWith incompatibility
+                const isBadMatch = 
+                  (currentMbtiInfo && 'avoidWith' in currentMbtiInfo && currentMbtiInfo.avoidWith &&
+                   (currentMbtiInfo.avoidWith as readonly string[]).includes(groupMember.mbti)) ||
+                  (groupMemberInfo && 'avoidWith' in groupMemberInfo && groupMemberInfo.avoidWith &&
+                   (groupMemberInfo.avoidWith as readonly string[]).includes(mbtiType));
+                
+                // Apply bonus/penalty once per pair
+                if (isGoodMatch) {
+                  diversityScore += 2;
                 }
-              });
-            }
+                if (isBadMatch) {
+                  diversityScore -= 1;
+                }
+              }
+            });
           }
 
           // Prefer groups with fewer members (balance group sizes)
