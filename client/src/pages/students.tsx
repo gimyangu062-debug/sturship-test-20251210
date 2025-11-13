@@ -456,6 +456,7 @@ export default function Students() {
                     <TableHead>동물 유형1</TableHead>
                     <TableHead>동물 유형2</TableHead>
                     <TableHead>학습 유형</TableHead>
+                    <TableHead>MBTI</TableHead>
                     <TableHead>모둠1</TableHead>
                     <TableHead>모둠2</TableHead>
                     <TableHead className="text-right">작업</TableHead>
@@ -487,6 +488,13 @@ export default function Students() {
                       <TableCell>
                         {student.learningStyle ? (
                           <Badge variant="secondary">{student.learningStyle}</Badge>
+                        ) : (
+                          <span className="text-muted-foreground text-sm">미완료</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        {student.mbti ? (
+                          <Badge variant="secondary">{student.mbti}</Badge>
                         ) : (
                           <span className="text-muted-foreground text-sm">미완료</span>
                         )}
@@ -664,6 +672,43 @@ export default function Students() {
                   </div>
                 </div>
               </div>
+
+              {/* MBTI Test */}
+              {selectedStudent.mbtiTestLink && (
+                <div className="space-y-3">
+                  <h3 className="font-semibold text-lg">MBTI 성격 유형 검사</h3>
+                  <div className="flex gap-4 items-start">
+                    <div className="bg-white p-4 rounded-lg border">
+                      <QRCodeSVG
+                        value={`${window.location.origin}/mbti-test/${selectedStudent.mbtiTestLink}`}
+                        size={120}
+                      />
+                    </div>
+                    <div className="flex-1 space-y-2">
+                      <div className="text-sm text-muted-foreground">링크 주소</div>
+                      <div className="flex gap-2">
+                        <Input
+                          value={`${window.location.origin}/mbti-test/${selectedStudent.mbtiTestLink}`}
+                          readOnly
+                          className="text-sm"
+                        />
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          onClick={() =>
+                            copyToClipboard(
+                              `${window.location.origin}/mbti-test/${selectedStudent.mbtiTestLink}`,
+                              "MBTI 테스트 링크"
+                            )
+                          }
+                        >
+                          <LinkIcon className="h-4 w-4" />
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           )}
         </DialogContent>
