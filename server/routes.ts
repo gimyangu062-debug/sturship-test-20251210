@@ -6,6 +6,7 @@ import {
   insertAnimalTest1ResultSchema,
   insertAnimalTest2ResultSchema,
   insertLearningStyleResultSchema,
+  insertMbtiTestResultSchema,
   insertGroupActivitySchema,
   insertActivityEvaluationSchema,
 } from "@shared/schema";
@@ -440,6 +441,39 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       const result = await storage.createLearningStyleResult(validated);
+
+      res.json(result);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to submit test" });
+    }
+  });
+
+  // MBTI Test Submission
+  app.post("/api/mbti-test/submit", async (req, res) => {
+    try {
+      const { studentId } = req.body;
+
+      // Find student by test link
+      const student = await storage.getStudentByTestLink(studentId, "mbti");
+      if (!student) {
+        return res.status(404).json({ error: "Student not found" });
+      }
+
+      // Check if already completed
+      const existing = await storage.getMbtiTestResultByStudent(student.id);
+      if (existing) {
+        return res.status(400).json({ error: "Test already completed" });
+      }
+
+      // Validate and save result
+      const validated = insertMbtiTestResultSchema.parse({
+        studentId: student.id,
+        answers: req.body.answers,
+        mbtiType: req.body.mbtiType,
+        scores: req.body.scores,
+      });
+
+      const result = await storage.createMbtiTestResult(validated);
 
       res.json(result);
     } catch (error) {

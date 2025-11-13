@@ -7,6 +7,8 @@ import {
   type InsertAnimalTest2Result,
   type LearningStyleResult,
   type InsertLearningStyleResult,
+  type MbtiTestResult,
+  type InsertMbtiTestResult,
   type GroupActivity,
   type InsertGroupActivity,
   type ActivityEvaluation,
@@ -15,6 +17,7 @@ import {
   animalTest1Results,
   animalTest2Results,
   learningStyleResults,
+  mbtiTestResults,
   groupActivities,
   activityEvaluations,
 } from "@shared/schema";
@@ -32,7 +35,7 @@ export interface IStorage {
   // Students
   getAllStudents(): Promise<Student[]>;
   getStudent(id: string): Promise<Student | undefined>;
-  getStudentByTestLink(linkId: string, testType: "test1" | "test2" | "learning"): Promise<Student | undefined>;
+  getStudentByTestLink(linkId: string, testType: "test1" | "test2" | "learning" | "mbti"): Promise<Student | undefined>;
   createStudent(student: InsertStudent): Promise<Student>;
   bulkCreateStudents(students: InsertStudent[]): Promise<BulkCreateResult>;
   updateStudent(id: string, data: Partial<Student>): Promise<Student | undefined>;
@@ -49,6 +52,10 @@ export interface IStorage {
   // Learning Style Results
   createLearningStyleResult(result: InsertLearningStyleResult): Promise<LearningStyleResult>;
   getLearningStyleResultByStudent(studentId: string): Promise<LearningStyleResult | undefined>;
+
+  // MBTI Test Results
+  createMbtiTestResult(result: InsertMbtiTestResult): Promise<MbtiTestResult>;
+  getMbtiTestResultByStudent(studentId: string): Promise<MbtiTestResult | undefined>;
 
   // Group Activities
   getAllActivities(): Promise<GroupActivity[]>;
@@ -71,6 +78,7 @@ export class MemStorage implements IStorage {
   private animalTest1Results: Map<string, AnimalTest1Result>;
   private animalTest2Results: Map<string, AnimalTest2Result>;
   private learningStyleResults: Map<string, LearningStyleResult>;
+  private mbtiTestResults: Map<string, MbtiTestResult>;
   private groupActivities: Map<string, GroupActivity>;
   private activityEvaluations: Map<string, ActivityEvaluation>;
 
@@ -79,6 +87,7 @@ export class MemStorage implements IStorage {
     this.animalTest1Results = new Map();
     this.animalTest2Results = new Map();
     this.learningStyleResults = new Map();
+    this.mbtiTestResults = new Map();
     this.groupActivities = new Map();
     this.activityEvaluations = new Map();
   }
@@ -92,12 +101,13 @@ export class MemStorage implements IStorage {
     return this.students.get(id);
   }
 
-  async getStudentByTestLink(linkId: string, testType: "test1" | "test2" | "learning"): Promise<Student | undefined> {
+  async getStudentByTestLink(linkId: string, testType: "test1" | "test2" | "learning" | "mbti"): Promise<Student | undefined> {
     const students = Array.from(this.students.values());
     return students.find((student) => {
       if (testType === "test1") return student.testLink1 === linkId;
       if (testType === "test2") return student.testLink2 === linkId;
       if (testType === "learning") return student.learningTestLink === linkId;
+      if (testType === "mbti") return student.mbtiTestLink === linkId;
       return false;
     });
   }
@@ -107,6 +117,7 @@ export class MemStorage implements IStorage {
     const testLink1 = randomUUID();
     const testLink2 = randomUUID();
     const learningTestLink = randomUUID();
+    const mbtiTestLink = randomUUID();
 
     const student: Student = {
       ...insertStudent,
@@ -114,9 +125,11 @@ export class MemStorage implements IStorage {
       testLink1,
       testLink2,
       learningTestLink,
+      mbtiTestLink,
       animalType1: null,
       animalType2: null,
       learningStyle: null,
+      mbti: null,
       group1: null,
       group2: null,
     };
@@ -250,6 +263,31 @@ export class MemStorage implements IStorage {
     return results.find((r) => r.studentId === studentId);
   }
 
+  // MBTI Test Results
+  async createMbtiTestResult(insertResult: InsertMbtiTestResult): Promise<MbtiTestResult> {
+    const id = randomUUID();
+    const result: MbtiTestResult = {
+      ...insertResult,
+      id,
+      completedAt: new Date().toISOString(),
+    };
+
+    this.mbtiTestResults.set(id, result);
+
+    // Update student's MBTI type
+    const student = await this.getStudent(insertResult.studentId);
+    if (student) {
+      await this.updateStudent(student.id, { mbti: insertResult.mbtiType });
+    }
+
+    return result;
+  }
+
+  async getMbtiTestResultByStudent(studentId: string): Promise<MbtiTestResult | undefined> {
+    const results = Array.from(this.mbtiTestResults.values());
+    return results.find((r) => r.studentId === studentId);
+  }
+
   // Group Activities
   async getAllActivities(): Promise<GroupActivity[]> {
     return Array.from(this.groupActivities.values());
@@ -340,7 +378,7 @@ export class DbStorage implements IStorage {
     return result[0];
   }
 
-  async getStudentByTestLink(linkId: string, testType: "test1" | "test2" | "learning"): Promise<Student | undefined> {
+  async getStudentByTestLink(linkId: string, testType: "test1" | "test2" | "learning" | "mbti"): Promise<Student | undefined> {
     let result;
     if (testType === "test1") {
       result = await db.select().from(students).where(eq(students.testLink1, linkId));
@@ -348,6 +386,8 @@ export class DbStorage implements IStorage {
       result = await db.select().from(students).where(eq(students.testLink2, linkId));
     } else if (testType === "learning") {
       result = await db.select().from(students).where(eq(students.learningTestLink, linkId));
+    } else if (testType === "mbti") {
+      result = await db.select().from(students).where(eq(students.mbtiTestLink, linkId));
     }
     return result?.[0];
   }
@@ -357,6 +397,7 @@ export class DbStorage implements IStorage {
     const testLink1 = randomUUID();
     const testLink2 = randomUUID();
     const learningTestLink = randomUUID();
+    const mbtiTestLink = randomUUID();
 
     const student: Student = {
       ...insertStudent,
@@ -364,9 +405,11 @@ export class DbStorage implements IStorage {
       testLink1,
       testLink2,
       learningTestLink,
+      mbtiTestLink,
       animalType1: null,
       animalType2: null,
       learningStyle: null,
+      mbti: null,
       group1: null,
       group2: null,
     };
@@ -491,6 +534,30 @@ export class DbStorage implements IStorage {
 
   async getLearningStyleResultByStudent(studentId: string): Promise<LearningStyleResult | undefined> {
     const result = await db.select().from(learningStyleResults).where(eq(learningStyleResults.studentId, studentId));
+    return result[0];
+  }
+
+  // MBTI Test Results
+  async createMbtiTestResult(insertResult: InsertMbtiTestResult): Promise<MbtiTestResult> {
+    const id = randomUUID();
+    const completedAt = new Date().toISOString();
+
+    const result: MbtiTestResult = {
+      ...insertResult,
+      id,
+      completedAt,
+    };
+
+    await db.insert(mbtiTestResults).values(result);
+
+    // Update student's MBTI type
+    await this.updateStudent(insertResult.studentId, { mbti: insertResult.mbtiType });
+
+    return result;
+  }
+
+  async getMbtiTestResultByStudent(studentId: string): Promise<MbtiTestResult | undefined> {
+    const result = await db.select().from(mbtiTestResults).where(eq(mbtiTestResults.studentId, studentId));
     return result[0];
   }
 
