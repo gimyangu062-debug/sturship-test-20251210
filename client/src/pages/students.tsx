@@ -32,6 +32,7 @@ import {
 import { QRCodeSVG } from "qrcode.react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { ScrollArea } from "@/components/ui/scroll-area";
+import { Textarea } from "@/components/ui/textarea";
 
 // Type guards for test results - defensive checks for jsonb fields
 function isAnimalTest1Result(data: any): data is AnimalTest1Result {
@@ -327,6 +328,14 @@ export default function Students() {
       name: student.name,
       studentNumber: student.studentNumber,
       className: student.className || "",
+      animalType1: student.animalType1 || "",
+      animalType2: student.animalType2 || "",
+      learningStyle: student.learningStyle || "",
+      mbti: student.mbti || "",
+      animalType1Notes: student.animalType1Notes || "",
+      animalType2Notes: student.animalType2Notes || "",
+      learningStyleNotes: student.learningStyleNotes || "",
+      mbtiNotes: student.mbtiNotes || "",
     });
     setIsEditOpen(true);
   };
@@ -1143,72 +1152,260 @@ export default function Students() {
 
       {/* Edit Dialog */}
       <Dialog open={isEditOpen} onOpenChange={setIsEditOpen}>
-        <DialogContent>
+        <DialogContent className="max-w-3xl max-h-[90vh]">
           <DialogHeader>
             <DialogTitle>학생 정보 수정</DialogTitle>
             <DialogDescription>
-              학생의 정보를 수정하세요
+              학생의 기본 정보와 성향 유형, 교사 메모를 수정하세요
             </DialogDescription>
           </DialogHeader>
-          <Form {...editForm}>
-            <form
-              onSubmit={editForm.handleSubmit((data) => {
-                if (selectedStudent) {
-                  updateMutation.mutate({ id: selectedStudent.id, data });
-                }
-              })}
-              className="space-y-4"
-            >
-              <FormField
-                control={editForm.control}
-                name="name"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>이름</FormLabel>
-                    <FormControl>
-                      <Input placeholder="홍길동" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={editForm.control}
-                name="studentNumber"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>학번</FormLabel>
-                    <FormControl>
-                      <Input placeholder="20240101" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <FormField
-                control={editForm.control}
-                name="className"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>반 (선택)</FormLabel>
-                    <FormControl>
-                      <Input 
-                        placeholder="1반" 
-                        {...field}
-                        value={field.value ?? ""}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-              <DialogFooter>
-                <Button type="submit" disabled={updateMutation.isPending}>
-                  {updateMutation.isPending ? "수정 중..." : "수정"}
-                </Button>
-              </DialogFooter>
-            </form>
-          </Form>
+          <ScrollArea className="max-h-[calc(90vh-12rem)] pr-4">
+            <Form {...editForm}>
+              <form
+                onSubmit={editForm.handleSubmit((data) => {
+                  if (selectedStudent) {
+                    updateMutation.mutate({ id: selectedStudent.id, data });
+                  }
+                })}
+                className="space-y-6"
+              >
+                {/* 기본 정보 */}
+                <div className="space-y-4">
+                  <h3 className="text-sm font-semibold text-muted-foreground">기본 정보</h3>
+                  <FormField
+                    control={editForm.control}
+                    name="name"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>이름</FormLabel>
+                        <FormControl>
+                          <Input placeholder="홍길동" {...field} data-testid="input-edit-name" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={editForm.control}
+                    name="studentNumber"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>학번</FormLabel>
+                        <FormControl>
+                          <Input placeholder="20240101" {...field} data-testid="input-edit-studentNumber" />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={editForm.control}
+                    name="className"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>반 (선택)</FormLabel>
+                        <FormControl>
+                          <Input 
+                            placeholder="1반" 
+                            {...field}
+                            value={field.value ?? ""}
+                            data-testid="input-edit-className"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                {/* 성향 유형 */}
+                <div className="space-y-4 pt-4 border-t">
+                  <h3 className="text-sm font-semibold text-muted-foreground">성향 유형 (수동 입력/수정)</h3>
+                  <FormField
+                    control={editForm.control}
+                    name="animalType1"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>동물 유형 1</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || ""}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-edit-animalType1">
+                              <SelectValue placeholder="유형 선택 (선택 사항)" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="">선택 안 함</SelectItem>
+                            <SelectItem value="lion">사자</SelectItem>
+                            <SelectItem value="dolphin">돌고래</SelectItem>
+                            <SelectItem value="owl">올빼미</SelectItem>
+                            <SelectItem value="elephant">코끼리</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={editForm.control}
+                    name="animalType2"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>동물 유형 2</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || ""}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-edit-animalType2">
+                              <SelectValue placeholder="유형 선택 (선택 사항)" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="">선택 안 함</SelectItem>
+                            {animalTypes2.map((type) => (
+                              <SelectItem key={type.id} value={type.id}>{type.name}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={editForm.control}
+                    name="learningStyle"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>학습 유형</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || ""}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-edit-learningStyle">
+                              <SelectValue placeholder="유형 선택 (선택 사항)" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="">선택 안 함</SelectItem>
+                            <SelectItem value="visual">시각</SelectItem>
+                            <SelectItem value="auditory">청각</SelectItem>
+                            <SelectItem value="kinesthetic">운동감각</SelectItem>
+                            <SelectItem value="reading">읽기/쓰기</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={editForm.control}
+                    name="mbti"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>MBTI</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || ""}>
+                          <FormControl>
+                            <SelectTrigger data-testid="select-edit-mbti">
+                              <SelectValue placeholder="유형 선택 (선택 사항)" />
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="">선택 안 함</SelectItem>
+                            {mbtiTypes.map((type) => (
+                              <SelectItem key={type.id} value={type.id}>{type.id}</SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                {/* 교사 메모 */}
+                <div className="space-y-4 pt-4 border-t">
+                  <h3 className="text-sm font-semibold text-muted-foreground">교사 메모 및 관찰 내용</h3>
+                  <FormField
+                    control={editForm.control}
+                    name="animalType1Notes"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>동물 유형 1 메모</FormLabel>
+                        <FormControl>
+                          <Textarea 
+                            placeholder="동물 유형 1에 대한 관찰 내용이나 메모를 입력하세요..."
+                            {...field}
+                            value={field.value ?? ""}
+                            rows={3}
+                            data-testid="textarea-edit-animalType1Notes"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={editForm.control}
+                    name="animalType2Notes"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>동물 유형 2 메모</FormLabel>
+                        <FormControl>
+                          <Textarea 
+                            placeholder="동물 유형 2에 대한 관찰 내용이나 메모를 입력하세요..."
+                            {...field}
+                            value={field.value ?? ""}
+                            rows={3}
+                            data-testid="textarea-edit-animalType2Notes"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={editForm.control}
+                    name="learningStyleNotes"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>학습 유형 메모</FormLabel>
+                        <FormControl>
+                          <Textarea 
+                            placeholder="학습 유형에 대한 관찰 내용이나 메모를 입력하세요..."
+                            {...field}
+                            value={field.value ?? ""}
+                            rows={3}
+                            data-testid="textarea-edit-learningStyleNotes"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                  <FormField
+                    control={editForm.control}
+                    name="mbtiNotes"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>MBTI 메모</FormLabel>
+                        <FormControl>
+                          <Textarea 
+                            placeholder="MBTI에 대한 관찰 내용이나 메모를 입력하세요..."
+                            {...field}
+                            value={field.value ?? ""}
+                            rows={3}
+                            data-testid="textarea-edit-mbtiNotes"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <DialogFooter className="pt-4">
+                  <Button type="submit" disabled={updateMutation.isPending} data-testid="button-submit-edit">
+                    {updateMutation.isPending ? "수정 중..." : "수정 완료"}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </Form>
+          </ScrollArea>
         </DialogContent>
       </Dialog>
 

@@ -227,7 +227,7 @@ export class MemStorage implements IStorage {
     if (!student) return undefined;
 
     const normalized = normalizeStudentData(data);
-    const updated = { ...student, ...normalized };
+    const updated = { ...student, ...data, ...normalized };
     this.students.set(id, updated);
     return updated;
   }
