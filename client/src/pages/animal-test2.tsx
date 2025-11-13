@@ -83,6 +83,13 @@ export default function AnimalTest2() {
     onSuccess: () => {
       setIsComplete(true);
     },
+    onError: (error: any) => {
+      // If test already completed, still show the result page
+      // Error format: "400: {"error":"Test already completed"}"
+      if (error?.message?.includes("already completed")) {
+        setIsComplete(true);
+      }
+    },
   });
 
   // 현재 라인이 변경될 때마다 기본값 1점을 자동으로 설정
