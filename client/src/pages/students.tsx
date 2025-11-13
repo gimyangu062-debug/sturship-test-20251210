@@ -13,6 +13,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Plus, QrCode, Pencil, Trash2, Link as LinkIcon, Search, Upload, Download, FileDown, Eye, Users as UsersIcon, Heart, AlertTriangle } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { normalizeTestResult } from "@/lib/jsonbUtils";
 import { 
   insertStudentSchema, 
   type Student, 
@@ -176,23 +177,10 @@ export default function Students() {
         // Parse response as JSON
         const data = await result.json();
         
-        // Normalize JSONB fields (handle stringified JSON from Postgres)
-        if (data && typeof data.answers === 'string') {
-          try {
-            data.answers = JSON.parse(data.answers);
-          } catch {
-            // If parsing fails, keep as string
-          }
-        }
-        if (data && typeof data.scores === 'string') {
-          try {
-            data.scores = JSON.parse(data.scores);
-          } catch {
-            // If parsing fails, keep as string
-          }
-        }
+        // Normalize JSONB fields using utility (handles stringified JSON and keyed objects)
+        const normalized = normalizeTestResult(data);
         
-        return data;
+        return normalized;
       } catch (error: any) {
         // Return null for 404 (no results found) to show "no data" UI instead of error
         // Check multiple possible error shapes:
@@ -966,7 +954,7 @@ export default function Students() {
                     {Array.isArray(testResultData.answers) && testResultData.answers.length > 0 ? (
                       <div className="space-y-3">
                         {mbtiQuestions.map((q, idx) => {
-                          const answer = testResultData.answers?.[idx];
+                          const answer = (testResultData.answers as any[])?.[idx];
                           if (answer === undefined || answer === null) {
                             return (
                               <Card key={q.id}>
