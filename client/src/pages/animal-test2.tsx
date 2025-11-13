@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRoute } from "wouter";
 import { useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Slider } from "@/components/ui/slider";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -84,12 +85,41 @@ export default function AnimalTest2() {
     },
   });
 
-  const handleScoreChange = (featureIndex: number, value: number[]) => {
+  // 현재 라인이 변경될 때마다 기본값 1점을 자동으로 설정
+  useEffect(() => {
+    const lineId = currentLine + 1;
+    const currentLineScores = scores[lineId] || {};
+    const line = lines[currentLine];
+    
+    // 현재 라인의 각 특성에 대해 점수가 없으면 기본값 1로 설정
+    const needsInitialization = line.features.some((_, idx) => currentLineScores[idx] === undefined);
+    
+    if (needsInitialization) {
+      const initialScores: Record<number, number> = {};
+      line.features.forEach((_, idx) => {
+        if (currentLineScores[idx] === undefined) {
+          initialScores[idx] = 1;
+        }
+      });
+      
+      if (Object.keys(initialScores).length > 0) {
+        setScores(prev => ({
+          ...prev,
+          [lineId]: {
+            ...currentLineScores,
+            ...initialScores
+          }
+        }));
+      }
+    }
+  }, [currentLine]);
+
+  const handleScoreChange = (featureIndex: number, value: number) => {
     setScores(prev => ({
       ...prev,
       [currentLine + 1]: {
         ...(prev[currentLine + 1] || {}),
-        [featureIndex]: value[0]
+        [featureIndex]: value
       }
     }));
   };
@@ -301,45 +331,79 @@ export default function AnimalTest2() {
               const score = currentLineScores[idx] || 1;
               return (
                 <div key={idx} className="space-y-2">
-                  <div className="flex justify-between items-center">
-                    <Label className="text-base">{feature}</Label>
-                    <span className="text-sm font-medium bg-primary/10 text-primary px-3 py-1 rounded-full">
-                      {score}점
-                    </span>
+                  <div className="flex justify-between items-center gap-4">
+                    <Label className="text-base flex-1">{feature}</Label>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="number"
+                        min={1}
+                        max={5}
+                        value={score}
+                        onChange={(e) => {
+                          const value = parseInt(e.target.value) || 1;
+                          if (value >= 1 && value <= 5) {
+                            handleScoreChange(idx, value);
+                          }
+                        }}
+                        className="w-16 text-center"
+                        data-testid={`input-feature-${idx}`}
+                        aria-label={feature}
+                      />
+                      <span className="text-sm text-muted-foreground">점</span>
+                    </div>
                   </div>
                   <div className="relative">
                     <Slider
                       value={[score]}
-                      onValueChange={(value) => handleScoreChange(idx, value)}
+                      onValueChange={(value) => handleScoreChange(idx, value[0])}
                       min={1}
                       max={5}
                       step={1}
                       className="w-full"
                       data-testid={`slider-feature-${idx}`}
                     />
-                    {/* Hidden input for Playwright automation */}
-                    <input
-                      type="number"
-                      min={1}
-                      max={5}
-                      value={score}
-                      onChange={(e) => {
-                        const value = parseInt(e.target.value) || 1;
-                        if (value >= 1 && value <= 5) {
-                          handleScoreChange(idx, [value]);
-                        }
-                      }}
-                      className="sr-only"
-                      data-testid={`input-feature-${idx}`}
-                      aria-label={feature}
-                    />
                   </div>
                   <div className="flex justify-between text-xs text-muted-foreground">
-                    <span>1점</span>
-                    <span>2점</span>
-                    <span>3점</span>
-                    <span>4점</span>
-                    <span>5점</span>
+                    <button
+                      type="button"
+                      onClick={() => handleScoreChange(idx, 1)}
+                      className="hover-elevate active-elevate-2 px-2 py-1 rounded"
+                      data-testid={`button-score-1-${idx}`}
+                    >
+                      1점
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleScoreChange(idx, 2)}
+                      className="hover-elevate active-elevate-2 px-2 py-1 rounded"
+                      data-testid={`button-score-2-${idx}`}
+                    >
+                      2점
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleScoreChange(idx, 3)}
+                      className="hover-elevate active-elevate-2 px-2 py-1 rounded"
+                      data-testid={`button-score-3-${idx}`}
+                    >
+                      3점
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleScoreChange(idx, 4)}
+                      className="hover-elevate active-elevate-2 px-2 py-1 rounded"
+                      data-testid={`button-score-4-${idx}`}
+                    >
+                      4점
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleScoreChange(idx, 5)}
+                      className="hover-elevate active-elevate-2 px-2 py-1 rounded"
+                      data-testid={`button-score-5-${idx}`}
+                    >
+                      5점
+                    </button>
                   </div>
                 </div>
               );
