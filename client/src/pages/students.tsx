@@ -10,14 +10,46 @@ import { Badge } from "@/components/ui/badge";
 import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Plus, QrCode, Pencil, Trash2, Link as LinkIcon, Search, Upload, Download, FileDown } from "lucide-react";
+import { Plus, QrCode, Pencil, Trash2, Link as LinkIcon, Search, Upload, Download, FileDown, Eye, Users as UsersIcon, Heart, AlertTriangle } from "lucide-react";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import { insertStudentSchema, type Student, type InsertStudent, animalTypes } from "@shared/schema";
+import { 
+  insertStudentSchema, 
+  type Student, 
+  type InsertStudent, 
+  type AnimalTest1Result,
+  type AnimalTest2Result,
+  type LearningStyleResult,
+  type MbtiTestResult,
+  animalTypes,
+  animalTypes2,
+  learningStyles,
+  mbtiTypes,
+  mbtiQuestions,
+} from "@shared/schema";
 import { QRCodeSVG } from "qrcode.react";
+import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { ScrollArea } from "@/components/ui/scroll-area";
+
+// Type guards for test results - defensive checks for jsonb fields
+function isAnimalTest1Result(data: any): data is AnimalTest1Result {
+  return data && typeof data.animalType === 'string' && data.answers !== undefined;
+}
+
+function isAnimalTest2Result(data: any): data is AnimalTest2Result {
+  return data && typeof data.animalType === 'string' && data.answers !== undefined;
+}
+
+function isLearningStyleResult(data: any): data is LearningStyleResult {
+  return data && typeof data.learningStyle === 'string' && data.scores !== undefined;
+}
+
+function isMbtiTestResult(data: any): data is MbtiTestResult {
+  return data && typeof data.mbtiType === 'string' && data.answers !== undefined;
+}
 
 export default function Students() {
-  const { toast } = useToast();
+  const { toast} = useToast();
   const [searchTerm, setSearchTerm] = useState("");
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [isQROpen, setIsQROpen] = useState(false);
@@ -26,6 +58,18 @@ export default function Students() {
   const [isImportOpen, setIsImportOpen] = useState(false);
   const [importFile, setImportFile] = useState<File | null>(null);
   const [importResult, setImportResult] = useState<any>(null);
+  
+  const [testResultDialog, setTestResultDialog] = useState<{
+    isOpen: boolean;
+    type: 'animal1' | 'animal2' | 'learning' | 'mbti' | null;
+    studentId: string | null;
+  }>({ isOpen: false, type: null, studentId: null });
+  
+  const [groupDetailDialog, setGroupDetailDialog] = useState<{
+    isOpen: boolean;
+    groupType: 'group1' | 'group2' | null;
+    groupNumber: number | null;
+  }>({ isOpen: false, groupType: null, groupNumber: null });
 
   const { data: students = [], isLoading } = useQuery<Student[]>({
     queryKey: ["/api/students"],
@@ -110,6 +154,64 @@ export default function Students() {
         variant: "destructive",
       });
     },
+  });
+
+  // Test result queries (lazy loaded) - using apiRequest for consistency
+  const { data: testResultData, isLoading: isTestResultLoading, error: testResultError } = useQuery<
+    AnimalTest1Result | AnimalTest2Result | LearningStyleResult | MbtiTestResult | null
+  >({
+    queryKey: ['/api/students', testResultDialog.studentId, testResultDialog.type, 'result'],
+    queryFn: async () => {
+      if (!testResultDialog.studentId || !testResultDialog.type) return null;
+      
+      const endpoints = {
+        animal1: `/api/students/${testResultDialog.studentId}/animal-test1-result`,
+        animal2: `/api/students/${testResultDialog.studentId}/animal-test2-result`,
+        learning: `/api/students/${testResultDialog.studentId}/learning-style-result`,
+        mbti: `/api/students/${testResultDialog.studentId}/mbti-result`,
+      };
+      
+      try {
+        const result = await apiRequest("GET", endpoints[testResultDialog.type]);
+        // Parse response as JSON
+        const data = await result.json();
+        
+        // Normalize JSONB fields (handle stringified JSON from Postgres)
+        if (data && typeof data.answers === 'string') {
+          try {
+            data.answers = JSON.parse(data.answers);
+          } catch {
+            // If parsing fails, keep as string
+          }
+        }
+        if (data && typeof data.scores === 'string') {
+          try {
+            data.scores = JSON.parse(data.scores);
+          } catch {
+            // If parsing fails, keep as string
+          }
+        }
+        
+        return data;
+      } catch (error: any) {
+        // Return null for 404 (no results found) to show "no data" UI instead of error
+        // Check multiple possible error shapes:
+        // 1. Error object with message like "404: Not Found"
+        // 2. Error object with status property
+        // 3. Response object with status property
+        const errorMessage = error?.message || String(error);
+        const errorStatus = error?.status || error?.response?.status;
+        
+        if (errorStatus === 404 || errorMessage.startsWith('404') || errorMessage.includes('404')) {
+          return null;
+        }
+        
+        // For other errors, rethrow the original error for better debugging
+        throw error;
+      }
+    },
+    enabled: testResultDialog.isOpen && !!testResultDialog.studentId && !!testResultDialog.type,
+    retry: false,
   });
 
   const form = useForm<InsertStudent>({
@@ -469,46 +571,102 @@ export default function Students() {
                       <TableCell>{student.studentNumber}</TableCell>
                       <TableCell>
                         {student.animalType1 ? (
-                          <Badge variant="secondary">
-                            {getAnimalEmoji(student.animalType1)} {student.animalType1}
-                          </Badge>
+                          <Button
+                            variant="ghost"
+                            className="h-auto p-0 hover-elevate"
+                            onClick={() => setTestResultDialog({ isOpen: true, type: 'animal1', studentId: student.id })}
+                            data-testid={`button-animal1-${student.id}`}
+                          >
+                            <Badge variant="secondary">
+                              <Eye className="h-3 w-3 mr-1" />
+                              {getAnimalEmoji(student.animalType1)} {student.animalType1}
+                            </Badge>
+                          </Button>
                         ) : (
                           <span className="text-muted-foreground text-sm">미완료</span>
                         )}
                       </TableCell>
                       <TableCell>
                         {student.animalType2 ? (
-                          <Badge variant="secondary">
-                            {getAnimalEmoji(student.animalType2)} {student.animalType2}
-                          </Badge>
+                          <Button
+                            variant="ghost"
+                            className="h-auto p-0 hover-elevate"
+                            onClick={() => setTestResultDialog({ isOpen: true, type: 'animal2', studentId: student.id })}
+                            data-testid={`button-animal2-${student.id}`}
+                          >
+                            <Badge variant="secondary">
+                              <Eye className="h-3 w-3 mr-1" />
+                              {getAnimalEmoji(student.animalType2)} {student.animalType2}
+                            </Badge>
+                          </Button>
                         ) : (
                           <span className="text-muted-foreground text-sm">미완료</span>
                         )}
                       </TableCell>
                       <TableCell>
                         {student.learningStyle ? (
-                          <Badge variant="secondary">{student.learningStyle}</Badge>
+                          <Button
+                            variant="ghost"
+                            className="h-auto p-0 hover-elevate"
+                            onClick={() => setTestResultDialog({ isOpen: true, type: 'learning', studentId: student.id })}
+                            data-testid={`button-learning-${student.id}`}
+                          >
+                            <Badge variant="secondary">
+                              <Eye className="h-3 w-3 mr-1" />
+                              {student.learningStyle}
+                            </Badge>
+                          </Button>
                         ) : (
                           <span className="text-muted-foreground text-sm">미완료</span>
                         )}
                       </TableCell>
                       <TableCell>
                         {student.mbti ? (
-                          <Badge variant="secondary">{student.mbti}</Badge>
+                          <Button
+                            variant="ghost"
+                            className="h-auto p-0 hover-elevate"
+                            onClick={() => setTestResultDialog({ isOpen: true, type: 'mbti', studentId: student.id })}
+                            data-testid={`button-mbti-${student.id}`}
+                          >
+                            <Badge variant="secondary">
+                              <Eye className="h-3 w-3 mr-1" />
+                              {student.mbti}
+                            </Badge>
+                          </Button>
                         ) : (
                           <span className="text-muted-foreground text-sm">미완료</span>
                         )}
                       </TableCell>
                       <TableCell>
                         {student.group1 ? (
-                          <Badge>{student.group1}조</Badge>
+                          <Button
+                            variant="ghost"
+                            className="h-auto p-0 hover-elevate"
+                            onClick={() => setGroupDetailDialog({ isOpen: true, groupType: 'group1', groupNumber: student.group1 })}
+                            data-testid={`button-group1-${student.id}`}
+                          >
+                            <Badge>
+                              <UsersIcon className="h-3 w-3 mr-1" />
+                              {student.group1}조
+                            </Badge>
+                          </Button>
                         ) : (
                           <span className="text-muted-foreground text-sm">-</span>
                         )}
                       </TableCell>
                       <TableCell>
                         {student.group2 ? (
-                          <Badge>{student.group2}조</Badge>
+                          <Button
+                            variant="ghost"
+                            className="h-auto p-0 hover-elevate"
+                            onClick={() => setGroupDetailDialog({ isOpen: true, groupType: 'group2', groupNumber: student.group2 })}
+                            data-testid={`button-group2-${student.id}`}
+                          >
+                            <Badge>
+                              <UsersIcon className="h-3 w-3 mr-1" />
+                              {student.group2}조
+                            </Badge>
+                          </Button>
                         ) : (
                           <span className="text-muted-foreground text-sm">-</span>
                         )}
@@ -765,6 +923,248 @@ export default function Students() {
               </DialogFooter>
             </form>
           </Form>
+        </DialogContent>
+      </Dialog>
+
+      {/* Test Result Dialog */}
+      <Dialog open={testResultDialog.isOpen} onOpenChange={(open) => setTestResultDialog({ isOpen: open, type: null, studentId: null })}>
+        <DialogContent className="max-w-3xl max-h-[80vh]">
+          <DialogHeader>
+            <DialogTitle>
+              {testResultDialog.type === 'animal1' && '동물 유형 테스트 1 결과'}
+              {testResultDialog.type === 'animal2' && '동물 유형 테스트 2 결과'}
+              {testResultDialog.type === 'learning' && '학습 유형 테스트 결과'}
+              {testResultDialog.type === 'mbti' && 'MBTI 테스트 결과'}
+            </DialogTitle>
+            <DialogDescription>
+              각 질문에 대한 답변과 결과를 확인하세요
+            </DialogDescription>
+          </DialogHeader>
+          <ScrollArea className="max-h-[60vh] pr-4">
+            {isTestResultLoading ? (
+              <div className="text-center py-8 text-muted-foreground">
+                데이터를 불러오는 중...
+              </div>
+            ) : testResultError ? (
+              <div className="text-center py-8 text-destructive">
+                {testResultError instanceof Error ? testResultError.message : '오류가 발생했습니다'}
+              </div>
+            ) : !testResultData ? (
+              <div className="text-center py-8 text-muted-foreground">
+                테스트 결과가 없습니다
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {testResultDialog.type === 'mbti' && isMbtiTestResult(testResultData) && (
+                  <div className="space-y-4">
+                    <div className="p-4 bg-primary/10 rounded-lg">
+                      <div className="text-lg font-semibold">결과: {testResultData.mbtiType || '알 수 없음'}</div>
+                      <div className="text-sm text-muted-foreground mt-1">
+                        {mbtiTypes.find(t => t.id === testResultData.mbtiType)?.name || ''}
+                      </div>
+                    </div>
+                    {Array.isArray(testResultData.answers) && testResultData.answers.length > 0 ? (
+                      <div className="space-y-3">
+                        {mbtiQuestions.map((q, idx) => {
+                          const answer = testResultData.answers?.[idx];
+                          if (answer === undefined || answer === null) {
+                            return (
+                              <Card key={q.id}>
+                                <CardHeader className="pb-3">
+                                  <CardTitle className="text-sm font-medium">
+                                    질문 {q.id}. {q.question}
+                                  </CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                  <div className="text-sm text-muted-foreground">답변 없음</div>
+                                </CardContent>
+                              </Card>
+                            );
+                          }
+                          const selectedOption = q.options[answer];
+                          return (
+                            <Card key={q.id}>
+                              <CardHeader className="pb-3">
+                                <CardTitle className="text-sm font-medium">
+                                  질문 {q.id}. {q.question}
+                                </CardTitle>
+                              </CardHeader>
+                              <CardContent>
+                                <div className="text-sm">
+                                  선택: {selectedOption?.text || '알 수 없음'} ({selectedOption?.type || '-'})
+                                </div>
+                              </CardContent>
+                            </Card>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="text-sm text-muted-foreground">질문별 답변 정보가 없습니다</div>
+                    )}
+                  </div>
+                )}
+                {testResultDialog.type === 'learning' && isLearningStyleResult(testResultData) && (
+                  <div className="space-y-4">
+                    <div className="p-4 bg-primary/10 rounded-lg">
+                      <div className="text-lg font-semibold">결과: {testResultData.learningStyle}</div>
+                      <div className="text-sm text-muted-foreground mt-1">
+                        {learningStyles.find(s => s.id.toLowerCase() === testResultData.learningStyle.toLowerCase())?.name}
+                      </div>
+                    </div>
+                    <div className="text-sm text-muted-foreground">
+                      각 질문별 답변이 저장되어 있습니다.
+                    </div>
+                  </div>
+                )}
+                {testResultDialog.type === 'animal1' && isAnimalTest1Result(testResultData) && (
+                  <div className="space-y-4">
+                    <div className="p-4 bg-primary/10 rounded-lg">
+                      <div className="text-lg font-semibold flex items-center gap-2">
+                        {getAnimalEmoji(testResultData.animalType)} {testResultData.animalType}
+                      </div>
+                      <div className="text-sm text-muted-foreground mt-1">
+                        {animalTypes.find(a => a.id === testResultData.animalType)?.description}
+                      </div>
+                    </div>
+                    <div className="text-sm text-muted-foreground">
+                      각 질문별 답변이 저장되어 있습니다.
+                    </div>
+                  </div>
+                )}
+                {testResultDialog.type === 'animal2' && isAnimalTest2Result(testResultData) && (
+                  <div className="space-y-4">
+                    <div className="p-4 bg-primary/10 rounded-lg">
+                      <div className="text-lg font-semibold flex items-center gap-2">
+                        {animalTypes2.find(a => a.id === testResultData.animalType)?.emoji} {testResultData.animalType}
+                      </div>
+                      <div className="text-sm text-muted-foreground mt-1">
+                        {animalTypes2.find(a => a.id === testResultData.animalType)?.type}
+                      </div>
+                    </div>
+                    <div className="text-sm text-muted-foreground">
+                      9개 라인별 특성 점수가 저장되어 있습니다.
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+          </ScrollArea>
+        </DialogContent>
+      </Dialog>
+
+      {/* Group Detail Dialog */}
+      <Dialog open={groupDetailDialog.isOpen} onOpenChange={(open) => setGroupDetailDialog({ isOpen: open, groupType: null, groupNumber: null })}>
+        <DialogContent className="max-w-3xl max-h-[80vh]">
+          <DialogHeader>
+            <DialogTitle>
+              {groupDetailDialog.groupType === 'group1' && `모둠1 - ${groupDetailDialog.groupNumber}조`}
+              {groupDetailDialog.groupType === 'group2' && `모둠2 - ${groupDetailDialog.groupNumber}조`}
+            </DialogTitle>
+            <DialogDescription>
+              모둠원 정보와 궁합 분석을 확인하세요
+            </DialogDescription>
+          </DialogHeader>
+          <ScrollArea className="max-h-[60vh] pr-4">
+            {(() => {
+              const groupMembers = students.filter(s => 
+                groupDetailDialog.groupType === 'group1' 
+                  ? s.group1 === groupDetailDialog.groupNumber 
+                  : s.group2 === groupDetailDialog.groupNumber
+              );
+              
+              if (groupMembers.length === 0) {
+                return <div className="text-center py-8 text-muted-foreground">모둠원이 없습니다</div>;
+              }
+
+              return (
+                <div className="space-y-6">
+                  <div>
+                    <h3 className="font-semibold mb-3">모둠원 목록 ({groupMembers.length}명)</h3>
+                    <div className="space-y-2">
+                      {groupMembers.map(member => (
+                        <Card key={member.id} className="hover-elevate">
+                          <CardContent className="p-4">
+                            <div className="flex items-center gap-4">
+                              <Avatar>
+                                <AvatarFallback className="bg-primary text-primary-foreground">
+                                  {member.name.substring(0, 2)}
+                                </AvatarFallback>
+                              </Avatar>
+                              <div className="flex-1">
+                                <div className="font-medium">{member.name}</div>
+                                <div className="text-sm text-muted-foreground">{member.studentNumber}</div>
+                              </div>
+                              <div className="flex gap-2">
+                                {groupDetailDialog.groupType === 'group2' && member.animalType2 && (
+                                  <Badge variant="secondary">
+                                    {animalTypes2.find(a => a.id === member.animalType2)?.emoji} {member.animalType2}
+                                  </Badge>
+                                )}
+                                {groupDetailDialog.groupType === 'group1' && member.animalType1 && (
+                                  <Badge variant="secondary">
+                                    {getAnimalEmoji(member.animalType1)} {member.animalType1}
+                                  </Badge>
+                                )}
+                                {member.mbti && (
+                                  <Badge variant="outline">{member.mbti}</Badge>
+                                )}
+                              </div>
+                            </div>
+                          </CardContent>
+                        </Card>
+                      ))}
+                    </div>
+                  </div>
+
+                  <div>
+                    <h3 className="font-semibold mb-3">MBTI 궁합 분석</h3>
+                    <div className="space-y-2">
+                      {groupMembers.map((member, idx) => {
+                        if (!member.mbti) return null;
+                        
+                        const memberInfo = mbtiTypes.find(t => t.id === member.mbti);
+                        const compatibleMembers = groupMembers.filter((other, otherIdx) => 
+                          otherIdx !== idx && other.mbti && memberInfo?.goodWith && (memberInfo.goodWith as readonly string[]).includes(other.mbti)
+                        );
+                        const incompatibleMembers = groupMembers.filter((other, otherIdx) => 
+                          otherIdx !== idx && other.mbti && memberInfo?.avoidWith && (memberInfo.avoidWith as readonly string[]).includes(other.mbti)
+                        );
+
+                        return (
+                          <Card key={member.id}>
+                            <CardContent className="p-4">
+                              <div className="space-y-2">
+                                <div className="font-medium">{member.name} ({member.mbti})</div>
+                                {compatibleMembers.length > 0 && (
+                                  <div className="flex items-start gap-2 text-sm">
+                                    <Heart className="h-4 w-4 text-green-600 mt-0.5" />
+                                    <div>
+                                      <span className="text-green-600">잘 맞음:</span> {compatibleMembers.map(m => m.name).join(', ')}
+                                    </div>
+                                  </div>
+                                )}
+                                {incompatibleMembers.length > 0 && (
+                                  <div className="flex items-start gap-2 text-sm">
+                                    <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5" />
+                                    <div>
+                                      <span className="text-amber-600">주의 필요:</span> {incompatibleMembers.map(m => m.name).join(', ')}
+                                    </div>
+                                  </div>
+                                )}
+                                {compatibleMembers.length === 0 && incompatibleMembers.length === 0 && (
+                                  <div className="text-sm text-muted-foreground">특별한 궁합 정보가 없습니다</div>
+                                )}
+                              </div>
+                            </CardContent>
+                          </Card>
+                        );
+                      })}
+                    </div>
+                  </div>
+                </div>
+              );
+            })()}
+          </ScrollArea>
         </DialogContent>
       </Dialog>
     </div>

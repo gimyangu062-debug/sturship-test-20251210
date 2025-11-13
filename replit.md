@@ -159,6 +159,43 @@ Preferred communication style: Simple, everyday language.
 
 ## Recent Changes
 
+**November 13, 2025** - Interactive Student Test Results & Group Details
+
+- Added clickable badge system in student management page
+  - All test result badges (Animal1, Animal2, Learning, MBTI) are now clickable buttons with Eye icon
+  - Group badges (Group1, Group2) are now clickable buttons with Users icon
+  - Click opens detailed dialog with full test results or group information
+  
+- Implemented Test Result Dialog with lazy loading
+  - Fetches test results only when dialog is opened (performance optimization)
+  - Type-safe rendering with discriminated type guards
+  - MBTI results show all 20 questions with selected answers
+  - Other test types show result summary with basic information
+  - Graceful error handling for missing/incomplete data
+  - Uses apiRequest for consistent error handling
+  
+- Implemented Group Detail Dialog
+  - Shows all group members with avatar, name, student number
+  - Displays animal type and MBTI badges for each member
+  - MBTI compatibility analysis section
+    - Highlights compatible members (goodWith) with Heart icon
+    - Highlights incompatible members (avoidWith) with AlertTriangle icon
+    - Shows "no special compatibility info" when appropriate
+  - Real-time data from cached student list
+  
+- Enhanced API endpoints
+  - GET /api/students/:studentId/animal-test1-result
+  - GET /api/students/:studentId/animal-test2-result
+  - GET /api/students/:studentId/learning-style-result
+  - GET /api/students/:studentId/mbti-result
+  - All return 404 with appropriate message when no result exists
+  
+- Type safety improvements
+  - Added defensive type guards for jsonb fields
+  - Handles undefined/null answers gracefully
+  - Fallback text for missing data ("알 수 없음", "답변 없음")
+  - Array.isArray checks before mapping
+
 **November 13, 2025** - Animal Test 2 UX Enhancements, Compatibility Features & Team Activity Guide
 - Enhanced Animal Test 2 score input with three synchronized methods: slider, direct input field, and quick-score buttons (1~5점)
 - Implemented automatic default score initialization (1 point per feature) via useEffect, enabling immediate progression
