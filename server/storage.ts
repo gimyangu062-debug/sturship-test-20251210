@@ -31,6 +31,44 @@ export type BulkCreateResult = {
   errors: { row: number; data: any; reason: string }[];
 };
 
+// Type for nullable/optional student fields that need normalization
+type NullableStudentFields = Pick<
+  Student,
+  | "className"
+  | "animalType1"
+  | "animalType2"
+  | "learningStyle"
+  | "mbti"
+  | "animalType1Notes"
+  | "animalType2Notes"
+  | "learningStyleNotes"
+  | "mbtiNotes"
+>;
+
+// Helper function to normalize student data, coercing undefined and empty strings to null
+// Only normalizes nullable/optional fields that are actually present in the input data
+function normalizeStudentData(data: Partial<InsertStudent> | Partial<Student>): Partial<NullableStudentFields> {
+  const toNull = (value: string | null | undefined): string | null => {
+    if (value === undefined || value === null || value === "") return null;
+    return value;
+  };
+
+  const result: Partial<NullableStudentFields> = {};
+  
+  // Only normalize fields that are explicitly provided
+  if ('className' in data) result.className = toNull(data.className);
+  if ('animalType1' in data) result.animalType1 = toNull(data.animalType1);
+  if ('animalType2' in data) result.animalType2 = toNull(data.animalType2);
+  if ('learningStyle' in data) result.learningStyle = toNull(data.learningStyle);
+  if ('mbti' in data) result.mbti = toNull(data.mbti);
+  if ('animalType1Notes' in data) result.animalType1Notes = toNull(data.animalType1Notes);
+  if ('animalType2Notes' in data) result.animalType2Notes = toNull(data.animalType2Notes);
+  if ('learningStyleNotes' in data) result.learningStyleNotes = toNull(data.learningStyleNotes);
+  if ('mbtiNotes' in data) result.mbtiNotes = toNull(data.mbtiNotes);
+  
+  return result;
+}
+
 export interface IStorage {
   // Students
   getAllStudents(): Promise<Student[]>;
@@ -119,20 +157,28 @@ export class MemStorage implements IStorage {
     const learningTestLink = randomUUID();
     const mbtiTestLink = randomUUID();
 
+    const normalized = normalizeStudentData(insertStudent);
+    
     const student: Student = {
-      ...insertStudent,
       id,
+      name: insertStudent.name,
+      studentNumber: insertStudent.studentNumber,
       testLink1,
       testLink2,
       learningTestLink,
       mbtiTestLink,
-      className: insertStudent.className ?? null,
-      animalType1: null,
-      animalType2: null,
-      learningStyle: null,
-      mbti: null,
       group1: null,
       group2: null,
+      // Spread normalized nullable fields with null defaults
+      className: normalized.className ?? null,
+      animalType1: normalized.animalType1 ?? null,
+      animalType2: normalized.animalType2 ?? null,
+      learningStyle: normalized.learningStyle ?? null,
+      mbti: normalized.mbti ?? null,
+      animalType1Notes: normalized.animalType1Notes ?? null,
+      animalType2Notes: normalized.animalType2Notes ?? null,
+      learningStyleNotes: normalized.learningStyleNotes ?? null,
+      mbtiNotes: normalized.mbtiNotes ?? null,
     };
 
     this.students.set(id, student);
@@ -180,7 +226,8 @@ export class MemStorage implements IStorage {
     const student = this.students.get(id);
     if (!student) return undefined;
 
-    const updated = { ...student, ...data };
+    const normalized = normalizeStudentData(data);
+    const updated = { ...student, ...normalized };
     this.students.set(id, updated);
     return updated;
   }
@@ -400,20 +447,28 @@ export class DbStorage implements IStorage {
     const learningTestLink = randomUUID();
     const mbtiTestLink = randomUUID();
 
+    const normalized = normalizeStudentData(insertStudent);
+    
     const student: Student = {
-      ...insertStudent,
       id,
+      name: insertStudent.name,
+      studentNumber: insertStudent.studentNumber,
       testLink1,
       testLink2,
       learningTestLink,
       mbtiTestLink,
-      className: insertStudent.className ?? null,
-      animalType1: null,
-      animalType2: null,
-      learningStyle: null,
-      mbti: null,
       group1: null,
       group2: null,
+      // Spread normalized nullable fields with null defaults
+      className: normalized.className ?? null,
+      animalType1: normalized.animalType1 ?? null,
+      animalType2: normalized.animalType2 ?? null,
+      learningStyle: normalized.learningStyle ?? null,
+      mbti: normalized.mbti ?? null,
+      animalType1Notes: normalized.animalType1Notes ?? null,
+      animalType2Notes: normalized.animalType2Notes ?? null,
+      learningStyleNotes: normalized.learningStyleNotes ?? null,
+      mbtiNotes: normalized.mbtiNotes ?? null,
     };
 
     await db.insert(students).values(student);
@@ -458,7 +513,9 @@ export class DbStorage implements IStorage {
   }
 
   async updateStudent(id: string, data: Partial<Student>): Promise<Student | undefined> {
-    const result = await db.update(students).set(data).where(eq(students.id, id)).returning();
+    const normalized = normalizeStudentData(data);
+    const updateData = { ...data, ...normalized };
+    const result = await db.update(students).set(updateData).where(eq(students.id, id)).returning();
     return result[0];
   }
 
