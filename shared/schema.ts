@@ -8,6 +8,7 @@ export const students = pgTable("students", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   name: text("name").notNull(),
   studentNumber: text("student_number").notNull().unique(),
+  className: text("class_name"),
   animalType1: text("animal_type_1"),
   animalType2: text("animal_type_2"),
   learningStyle: text("learning_style"),
