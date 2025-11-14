@@ -645,6 +645,311 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Unified Group Generation Endpoint
+  app.post("/api/groups/generate", async (req, res) => {
+    try {
+      const { testType, mode, options } = req.body;
+      
+      // Validate required parameters
+      if (!testType || !mode || !options || typeof options !== 'object' || Array.isArray(options) || options === null) {
+        return res.status(400).json({ 
+          error: "Missing required parameters: testType, mode, or options (must be a plain object)" 
+        });
+      }
+
+      // Validate testType and mode values
+      if (!["test1", "test2"].includes(testType)) {
+        return res.status(400).json({ error: "Invalid testType. Must be 'test1' or 'test2'" });
+      }
+      if (!["basic", "advanced"].includes(mode)) {
+        return res.status(400).json({ error: "Invalid mode. Must be 'basic' or 'advanced'" });
+      }
+
+      const students = await storage.getAllStudents();
+      const { 
+        targetGroupSize, 
+        groupCountMode,
+        targetGroupCount,
+        groupPurpose 
+      } = options;
+
+      // Require targetGroupSize
+      if (!targetGroupSize || !Number.isInteger(targetGroupSize)) {
+        return res.status(400).json({ error: "targetGroupSize is required and must be an integer" });
+      }
+
+      // Validate targetGroupSize
+      if (![3, 4, 5, 6].includes(targetGroupSize)) {
+        return res.status(400).json({ error: "Invalid targetGroupSize. Must be 3, 4, 5, or 6" });
+      }
+
+      // Require groupCountMode
+      if (!groupCountMode) {
+        return res.status(400).json({ error: "groupCountMode is required" });
+      }
+
+      // Validate groupCountMode
+      if (!["auto", "manual"].includes(groupCountMode)) {
+        return res.status(400).json({ error: "Invalid groupCountMode. Must be 'auto' or 'manual'" });
+      }
+
+      // Require groupPurpose for advanced mode
+      if (mode === "advanced" && (!groupPurpose || typeof groupPurpose !== 'string' || groupPurpose.trim() === '')) {
+        return res.status(400).json({ 
+          error: "groupPurpose is required for advanced mode and must be a non-empty string" 
+        });
+      }
+
+      // Validate groupPurpose for advanced mode
+      if (mode === "advanced" && groupPurpose && 
+          !["discussion", "project", "cooperative", "competitive"].includes(groupPurpose)) {
+        return res.status(400).json({ 
+          error: "Invalid groupPurpose. Must be 'discussion', 'project', 'cooperative', or 'competitive'" 
+        });
+      }
+
+      // Filter students based on mode
+      let studentsWithData;
+      if (mode === "basic") {
+        // Basic mode: only need animal type
+        studentsWithData = students.filter((s) => 
+          testType === "test1" ? s.animalType1 : s.animalType2
+        );
+      } else {
+        // Advanced mode: need both animal type and learning style
+        studentsWithData = students.filter((s) => {
+          const hasAnimalType = testType === "test1" ? s.animalType1 : s.animalType2;
+          const hasLearningStyle = s.learningStyle;
+          return hasAnimalType && hasLearningStyle;
+        });
+      }
+
+      if (studentsWithData.length === 0) {
+        const errorMsg = mode === "basic"
+          ? "No students have completed the animal type test"
+          : "No students have completed both animal type test and learning style test";
+        return res.status(400).json({ error: errorMsg });
+      }
+
+      // Calculate number of groups
+      let numGroups: number;
+      if (groupCountMode === "manual") {
+        if (!targetGroupCount || !Number.isInteger(targetGroupCount) || !Number.isFinite(targetGroupCount) || targetGroupCount < 1) {
+          return res.status(400).json({ 
+            error: "targetGroupCount is required for manual mode and must be a positive integer" 
+          });
+        }
+        
+        numGroups = targetGroupCount;
+        
+        // Stricter validation for manual mode
+        const maxCapacity = targetGroupCount * targetGroupSize;
+        const minGroupSize = Math.ceil(targetGroupSize * 0.5); // At least half full
+        const minCapacity = targetGroupCount * minGroupSize;
+        
+        if (studentsWithData.length > maxCapacity) {
+          return res.status(400).json({ 
+            error: `Too many students (${studentsWithData.length}) for ${targetGroupCount} groups of size ${targetGroupSize}. Maximum capacity: ${maxCapacity}` 
+          });
+        }
+        
+        if (studentsWithData.length < minCapacity) {
+          return res.status(400).json({ 
+            error: `Not enough students (${studentsWithData.length}) for ${targetGroupCount} groups. Need at least ${minCapacity} students (minimum ${minGroupSize} per group) for ${targetGroupCount} groups of size ${targetGroupSize}.` 
+          });
+        }
+      } else {
+        numGroups = Math.ceil(studentsWithData.length / targetGroupSize);
+      }
+
+      // Initialize empty groups
+      const groups: typeof students[] = Array.from({ length: numGroups }, () => []);
+
+      // Count occurrences for diversity calculation
+      const animalTypeCounts = new Map<string, number>();
+      const learningStyleCounts = new Map<string, number>();
+
+      studentsWithData.forEach((s) => {
+        const animalType = testType === "test1" ? s.animalType1! : s.animalType2!;
+        animalTypeCounts.set(animalType, (animalTypeCounts.get(animalType) || 0) + 1);
+        
+        if (s.learningStyle) {
+          learningStyleCounts.set(s.learningStyle, (learningStyleCounts.get(s.learningStyle) || 0) + 1);
+        }
+      });
+
+      // Sort students by rarity for better distribution
+      const sortedStudents = [...studentsWithData].sort((a, b) => {
+        const animalTypeA = testType === "test1" ? a.animalType1! : a.animalType2!;
+        const animalTypeB = testType === "test1" ? b.animalType1! : b.animalType2!;
+        const countA = animalTypeCounts.get(animalTypeA) || 0;
+        const countB = animalTypeCounts.get(animalTypeB) || 0;
+        return countA - countB;
+      });
+
+      // Configure scoring weights based on purpose (for advanced mode)
+      const scoringWeights = {
+        animalDiversity: 3,
+        learningDiversity: 2,
+        mbtiCompatibility: 2,
+        mbtiIncompatibility: -1,
+        sizeBalance: 1,
+      };
+
+      if (mode === "advanced" && groupPurpose) {
+        switch (groupPurpose) {
+          case "discussion":
+            // Emphasize animal type diversity for varied perspectives
+            scoringWeights.animalDiversity = 5;
+            scoringWeights.learningDiversity = 1;
+            break;
+          case "project":
+            // Balance both dimensions for role distribution
+            scoringWeights.animalDiversity = 3;
+            scoringWeights.learningDiversity = 3;
+            break;
+          case "cooperative":
+            // Emphasize learning style diversity for complementary approaches
+            scoringWeights.animalDiversity = 2;
+            scoringWeights.learningDiversity = 4;
+            break;
+          case "competitive":
+            // Equal distribution (lower diversity weights, higher balance)
+            scoringWeights.animalDiversity = 2;
+            scoringWeights.learningDiversity = 2;
+            scoringWeights.sizeBalance = 3;
+            break;
+        }
+      }
+
+      // Distribute students to groups
+      sortedStudents.forEach((student) => {
+        const animalType = testType === "test1" ? student.animalType1! : student.animalType2!;
+        const learningStyle = student.learningStyle;
+        const mbtiType = student.mbti;
+
+        let bestGroupIndex = 0;
+        let bestScore = -Infinity;
+
+        for (let i = 0; i < groups.length; i++) {
+          const group = groups[i];
+          
+          // Skip if group is already at capacity
+          if (group.length >= targetGroupSize) continue;
+
+          let diversityScore = 0;
+
+          // Animal type diversity
+          const hasAnimalType = group.some((s) => {
+            const groupAnimalType = testType === "test1" ? s.animalType1 : s.animalType2;
+            return groupAnimalType === animalType;
+          });
+          if (!hasAnimalType) diversityScore += scoringWeights.animalDiversity;
+
+          // Learning style diversity (advanced mode only)
+          if (mode === "advanced" && learningStyle) {
+            const hasLearningStyle = group.some((s) => s.learningStyle === learningStyle);
+            if (!hasLearningStyle) diversityScore += scoringWeights.learningDiversity;
+          }
+
+          // MBTI compatibility (advanced mode only)
+          if (mode === "advanced" && mbtiType) {
+            const currentMbtiInfo = mbtiTypes.find(m => m.id === mbtiType);
+            
+            group.forEach(groupMember => {
+              if (groupMember.mbti) {
+                const groupMemberInfo = mbtiTypes.find(m => m.id === groupMember.mbti);
+                
+                const isGoodMatch = 
+                  (currentMbtiInfo && 'goodWith' in currentMbtiInfo && currentMbtiInfo.goodWith &&
+                   (currentMbtiInfo.goodWith as readonly string[]).includes(groupMember.mbti)) ||
+                  (groupMemberInfo && 'goodWith' in groupMemberInfo && groupMemberInfo.goodWith &&
+                   (groupMemberInfo.goodWith as readonly string[]).includes(mbtiType));
+                
+                const isBadMatch = 
+                  (currentMbtiInfo && 'avoidWith' in currentMbtiInfo && currentMbtiInfo.avoidWith &&
+                   (currentMbtiInfo.avoidWith as readonly string[]).includes(groupMember.mbti)) ||
+                  (groupMemberInfo && 'avoidWith' in groupMemberInfo && groupMemberInfo.avoidWith &&
+                   (groupMemberInfo.avoidWith as readonly string[]).includes(mbtiType));
+                
+                if (isGoodMatch) diversityScore += scoringWeights.mbtiCompatibility;
+                if (isBadMatch) diversityScore += scoringWeights.mbtiIncompatibility;
+              }
+            });
+          }
+
+          // Prefer groups with fewer members (balance group sizes)
+          diversityScore += (targetGroupSize - group.length) * scoringWeights.sizeBalance;
+
+          if (diversityScore > bestScore) {
+            bestScore = diversityScore;
+            bestGroupIndex = i;
+          }
+        }
+
+        groups[bestGroupIndex].push(student);
+      });
+
+      // Rebalance very small groups (below minimum threshold) by redistributing to other groups
+      const minAcceptableSize = Math.max(2, Math.ceil(targetGroupSize * 0.5));
+      const smallGroupIndices = groups.map((g, i) => ({ group: g, index: i }))
+        .filter(({ group }) => group.length < minAcceptableSize && group.length > 0)
+        .map(({ index }) => index);
+
+      if (smallGroupIndices.length > 0 && groups.length > smallGroupIndices.length) {
+        // Collect students from small groups
+        const studentsToRedistribute: typeof students = [];
+        for (const index of smallGroupIndices.reverse()) { // reverse to avoid index shifting
+          studentsToRedistribute.push(...groups[index]);
+          groups.splice(index, 1); // Remove small group
+        }
+
+        // Redistribute students to remaining groups without exceeding targetGroupSize
+        for (const student of studentsToRedistribute) {
+          // Find group with most room that won't exceed targetGroupSize
+          let bestGroupIndex = 0;
+          let minSize = Infinity;
+          
+          for (let i = 0; i < groups.length; i++) {
+            if (groups[i].length < targetGroupSize && groups[i].length < minSize) {
+              minSize = groups[i].length;
+              bestGroupIndex = i;
+            }
+          }
+          
+          // If all groups are at capacity, add to the smallest group anyway (shouldn't happen with proper validation)
+          if (minSize === Infinity) {
+            const smallestGroup = groups.reduce((min, g, i) => 
+              g.length < groups[min].length ? i : min, 0);
+            groups[smallestGroup].push(student);
+          } else {
+            groups[bestGroupIndex].push(student);
+          }
+        }
+      }
+
+      // Remove any empty groups
+      const finalGroups = groups.filter(g => g.length > 0);
+
+      // Assign group numbers to students
+      for (let groupIndex = 0; groupIndex < finalGroups.length; groupIndex++) {
+        const group = finalGroups[groupIndex];
+        for (const student of group) {
+          const updateData = testType === "test1" 
+            ? { group1: groupIndex + 1 }
+            : { group2: groupIndex + 1 };
+          await storage.updateStudent(student.id, updateData);
+        }
+      }
+
+      const updatedStudents = await storage.getAllStudents();
+      res.json(updatedStudents);
+    } catch (error) {
+      console.error("Error generating groups:", error);
+      res.status(500).json({ error: "Failed to generate groups" });
+    }
+  });
+
   // Advanced Group Generation - Using animal type, learning style, and MBTI
   app.post("/api/groups/generate-advanced", async (req, res) => {
     try {
