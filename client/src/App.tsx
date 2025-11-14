@@ -17,6 +17,7 @@ import AnimalTest1 from "@/pages/animal-test1";
 import AnimalTest2 from "@/pages/animal-test2";
 import LearningTest from "@/pages/learning-test";
 import MbtiTest from "@/pages/mbti-test";
+import LearningStrategies from "@/pages/learning-strategies";
 
 function Router() {
   return (
@@ -32,6 +33,7 @@ function Router() {
       <Route path="/test2/:linkId" component={AnimalTest2} />
       <Route path="/learning-test/:linkId" component={LearningTest} />
       <Route path="/mbti-test/:linkId" component={MbtiTest} />
+      <Route path="/learning-strategies" component={LearningStrategies} />
       <Route component={NotFound} />
     </Switch>
   );

@@ -1,4 +1,4 @@
-import { Home, Users, FileText, UsersRound, ClipboardList, BarChart3 } from "lucide-react";
+import { Home, Users, FileText, UsersRound, ClipboardList, BarChart3, BookOpen } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import {
   Sidebar,
@@ -41,6 +41,11 @@ const menuItems = [
     title: "결과 대시보드",
     url: "/dashboard",
     icon: BarChart3,
+  },
+  {
+    title: "학습 전략 훈련",
+    url: "/learning-strategies",
+    icon: BookOpen,
   },
 ];
 
