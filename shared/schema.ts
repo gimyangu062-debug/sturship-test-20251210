@@ -376,6 +376,7 @@ export const learningStyles = [
   { id: "auditory", name: "청각형", emoji: "👂", description: "듣고 말하며 학습하는 것을 선호해요" },
   { id: "kinesthetic", name: "실천형", emoji: "✋", description: "직접 해보고 경험하며 학습하는 것을 선호해요" },
   { id: "reading", name: "읽기/쓰기형", emoji: "📚", description: "읽고 쓰며 학습하는 것을 선호해요" },
+  { id: "unknown", name: "미결정", emoji: "❓", description: "충분한 학습 습관이 형성되지 않아 스타일을 파악하기 어려워요" },
 ] as const;
 
 // MBTI 테스트 질문 (각 차원당 5문항, 총 20문항)
