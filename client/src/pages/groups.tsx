@@ -6,7 +6,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
-import { Shuffle, Users, ChevronDown } from "lucide-react";
+import { Shuffle, Users, ChevronDown, Settings } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import type { Student } from "@shared/schema";
 import {
@@ -17,54 +17,99 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Label } from "@/components/ui/label";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+
+type GroupMode = "basic" | "advanced";
+type GroupPurpose = "discussion" | "project" | "cooperative" | "competitive";
+type GroupCountMode = "auto" | "manual";
+
+interface GroupOptions {
+  targetGroupSize: number;
+  groupCountMode: GroupCountMode;
+  targetGroupCount?: number;
+  groupPurpose?: GroupPurpose;
+}
 
 export default function Groups() {
   const { toast } = useToast();
   const [activeTab, setActiveTab] = useState("group1");
+  const [configDialogOpen, setConfigDialogOpen] = useState(false);
+  const [selectedMode, setSelectedMode] = useState<GroupMode>("basic");
+  const [selectedTestType, setSelectedTestType] = useState<"test1" | "test2">("test1");
+  
+  // Group configuration options
+  const [groupSize, setGroupSize] = useState<number>(4);
+  const [groupCountMode, setGroupCountMode] = useState<GroupCountMode>("auto");
+  const [groupCount, setGroupCount] = useState<number>(6);
+  const [groupPurpose, setGroupPurpose] = useState<GroupPurpose>("discussion");
 
   const { data: students = [], isLoading } = useQuery<Student[]>({
     queryKey: ["/api/students"],
   });
 
-  const generateGroup1Mutation = useMutation({
-    mutationFn: async () => {
-      return await apiRequest("POST", "/api/groups/generate1", {});
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/students"] });
-      toast({
-        title: "모둠1 생성 완료",
-        description: "동물 유형1을 기반으로 모둠이 생성되었습니다.",
-      });
-    },
-  });
-
-  const generateGroup2Mutation = useMutation({
-    mutationFn: async () => {
-      return await apiRequest("POST", "/api/groups/generate2", {});
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/students"] });
-      toast({
-        title: "모둠2 생성 완료",
-        description: "동물 유형2를 기반으로 모둠이 생성되었습니다.",
-      });
-    },
-  });
-
-  const generateAdvancedMutation = useMutation({
-    mutationFn: async ({ testType }: { testType: "test1" | "test2" }) => {
-      return await apiRequest("POST", "/api/groups/generate-advanced", { testType });
+  const generateGroupMutation = useMutation({
+    mutationFn: async (params: {
+      testType: "test1" | "test2";
+      mode: GroupMode;
+      options: GroupOptions;
+    }) => {
+      return await apiRequest("POST", "/api/groups/generate", params);
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/students"] });
       const groupName = variables.testType === "test1" ? "모둠1" : "모둠2";
+      const modeText = variables.mode === "basic" ? "기본" : "고급";
       toast({
-        title: `${groupName} 고급 생성 완료`,
-        description: "동물 유형과 학습법을 모두 고려하여 모둠이 생성되었습니다.",
+        title: `${groupName} ${modeText} 생성 완료`,
+        description: "설정한 옵션에 따라 모둠이 생성되었습니다.",
+      });
+      setConfigDialogOpen(false);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "모둠 생성 실패",
+        description: error.message || "모둠 생성 중 오류가 발생했습니다.",
+        variant: "destructive",
       });
     },
   });
+
+  const openConfigDialog = (mode: GroupMode, testType: "test1" | "test2") => {
+    setSelectedMode(mode);
+    setSelectedTestType(testType);
+    setConfigDialogOpen(true);
+  };
+
+  const handleGenerateGroup = () => {
+    const options: GroupOptions = {
+      targetGroupSize: groupSize,
+      groupCountMode,
+      targetGroupCount: groupCountMode === "manual" ? groupCount : undefined,
+      groupPurpose: selectedMode === "advanced" ? groupPurpose : undefined,
+    };
+
+    generateGroupMutation.mutate({
+      testType: selectedTestType,
+      mode: selectedMode,
+      options,
+    });
+  };
 
   // Group students
   const group1Map = new Map<number, Student[]>();
@@ -192,25 +237,25 @@ export default function Groups() {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
-                    disabled={generateGroup1Mutation.isPending || generateAdvancedMutation.isPending || studentsWithTest1 === 0}
+                    disabled={generateGroupMutation.isPending || studentsWithTest1 === 0}
                     data-testid="button-generate-group1"
                   >
                     <Shuffle className="h-4 w-4 mr-2" />
-                    {generateGroup1Mutation.isPending || generateAdvancedMutation.isPending ? "생성 중..." : "모둠1 생성"}
+                    {generateGroupMutation.isPending ? "생성 중..." : "모둠1 생성"}
                     <ChevronDown className="h-4 w-4 ml-2" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuLabel>모둠 생성 방식</DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => generateGroup1Mutation.mutate()} data-testid="menu-basic-group1">
+                  <DropdownMenuItem onClick={() => openConfigDialog("basic", "test1")} data-testid="menu-basic-group1">
                     <div className="flex flex-col gap-1">
                       <div className="font-medium">기본 생성</div>
                       <div className="text-xs text-muted-foreground">동물 유형만 고려</div>
                     </div>
                   </DropdownMenuItem>
                   <DropdownMenuItem 
-                    onClick={() => generateAdvancedMutation.mutate({ testType: "test1" })}
+                    onClick={() => openConfigDialog("advanced", "test1")}
                     disabled={students.filter((s) => s.animalType1 && s.learningStyle).length === 0}
                     data-testid="menu-advanced-group1"
                   >
@@ -226,25 +271,25 @@ export default function Groups() {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
-                    disabled={generateGroup2Mutation.isPending || generateAdvancedMutation.isPending || studentsWithTest2 === 0}
+                    disabled={generateGroupMutation.isPending || studentsWithTest2 === 0}
                     data-testid="button-generate-group2"
                   >
                     <Shuffle className="h-4 w-4 mr-2" />
-                    {generateGroup2Mutation.isPending || generateAdvancedMutation.isPending ? "생성 중..." : "모둠2 생성"}
+                    {generateGroupMutation.isPending ? "생성 중..." : "모둠2 생성"}
                     <ChevronDown className="h-4 w-4 ml-2" />
                   </Button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuLabel>모둠 생성 방식</DropdownMenuLabel>
                   <DropdownMenuSeparator />
-                  <DropdownMenuItem onClick={() => generateGroup2Mutation.mutate()} data-testid="menu-basic-group2">
+                  <DropdownMenuItem onClick={() => openConfigDialog("basic", "test2")} data-testid="menu-basic-group2">
                     <div className="flex flex-col gap-1">
                       <div className="font-medium">기본 생성</div>
                       <div className="text-xs text-muted-foreground">동물 유형만 고려</div>
                     </div>
                   </DropdownMenuItem>
                   <DropdownMenuItem 
-                    onClick={() => generateAdvancedMutation.mutate({ testType: "test2" })}
+                    onClick={() => openConfigDialog("advanced", "test2")}
                     disabled={students.filter((s) => s.animalType2 && s.learningStyle).length === 0}
                     data-testid="menu-advanced-group2"
                   >
@@ -317,6 +362,159 @@ export default function Groups() {
           {renderGroupCards(group2Array)}
         </TabsContent>
       </Tabs>
+
+      <Dialog open={configDialogOpen} onOpenChange={setConfigDialogOpen}>
+        <DialogContent className="max-w-md" data-testid="dialog-group-config">
+          <DialogHeader>
+            <DialogTitle data-testid="text-dialog-title">
+              모둠 생성 설정
+            </DialogTitle>
+            <DialogDescription>
+              {selectedMode === "basic" ? "기본 생성" : "고급 생성"} 모드로 모둠을 구성합니다
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-6 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="group-size" className="text-sm font-medium">
+                모둠 인원
+              </Label>
+              <Select
+                value={groupSize.toString()}
+                onValueChange={(value) => setGroupSize(Number(value))}
+              >
+                <SelectTrigger id="group-size" data-testid="select-group-size">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="3">3명</SelectItem>
+                  <SelectItem value="4">4명</SelectItem>
+                  <SelectItem value="5">5명</SelectItem>
+                  <SelectItem value="6">6명</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-3">
+              <Label className="text-sm font-medium">모둠 수 설정</Label>
+              <RadioGroup
+                value={groupCountMode}
+                onValueChange={(value) => setGroupCountMode(value as GroupCountMode)}
+              >
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="auto" id="auto" data-testid="radio-auto" />
+                  <Label htmlFor="auto" className="font-normal cursor-pointer">
+                    자동 계산 (학생 수에 따라)
+                  </Label>
+                </div>
+                <div className="flex items-center space-x-2">
+                  <RadioGroupItem value="manual" id="manual" data-testid="radio-manual" />
+                  <Label htmlFor="manual" className="font-normal cursor-pointer">
+                    수동 지정
+                  </Label>
+                </div>
+              </RadioGroup>
+
+              {groupCountMode === "manual" && (
+                <div className="ml-6">
+                  <Select
+                    value={groupCount.toString()}
+                    onValueChange={(value) => setGroupCount(Number(value))}
+                  >
+                    <SelectTrigger data-testid="select-group-count">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[4, 5, 6, 7, 8, 9, 10].map((num) => (
+                        <SelectItem key={num} value={num.toString()}>
+                          {num}개 모둠
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+            </div>
+
+            {selectedMode === "advanced" && (
+              <div className="space-y-2">
+                <Label htmlFor="purpose" className="text-sm font-medium">
+                  모둠 수업 목적
+                </Label>
+                <Select
+                  value={groupPurpose}
+                  onValueChange={(value) => setGroupPurpose(value as GroupPurpose)}
+                >
+                  <SelectTrigger id="purpose" data-testid="select-purpose">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="discussion">
+                      <div className="flex flex-col gap-1">
+                        <div className="font-medium">토론</div>
+                        <div className="text-xs text-muted-foreground">
+                          다양한 성격 유형 혼합
+                        </div>
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="project">
+                      <div className="flex flex-col gap-1">
+                        <div className="font-medium">프로젝트</div>
+                        <div className="text-xs text-muted-foreground">
+                          역할 분담 가능한 조합
+                        </div>
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="cooperative">
+                      <div className="flex flex-col gap-1">
+                        <div className="font-medium">협동학습</div>
+                        <div className="text-xs text-muted-foreground">
+                          학습 스타일 다양성
+                        </div>
+                      </div>
+                    </SelectItem>
+                    <SelectItem value="competitive">
+                      <div className="flex flex-col gap-1">
+                        <div className="font-medium">경쟁학습</div>
+                        <div className="text-xs text-muted-foreground">
+                          균등한 실력 분배
+                        </div>
+                      </div>
+                    </SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setConfigDialogOpen(false)}
+              data-testid="button-cancel"
+            >
+              취소
+            </Button>
+            <Button
+              onClick={handleGenerateGroup}
+              disabled={generateGroupMutation.isPending}
+              data-testid="button-confirm-generate"
+            >
+              {generateGroupMutation.isPending ? (
+                <>
+                  <Settings className="h-4 w-4 mr-2 animate-spin" />
+                  생성 중...
+                </>
+              ) : (
+                <>
+                  <Shuffle className="h-4 w-4 mr-2" />
+                  모둠 생성
+                </>
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
