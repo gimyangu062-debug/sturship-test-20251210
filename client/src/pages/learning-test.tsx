@@ -306,6 +306,13 @@ export default function LearningTest() {
           learningStyle = validStyles[0][0];
         }
         
+        console.log('[Learning Test] Style calculation:', {
+          styleNoneCount,
+          newScores,
+          learningStyle,
+          threshold: styleQuestions.length / 2
+        });
+        
         setResult(learningStyle);
 
         // Calculate strategy scores (questions 7-18)
