@@ -4,6 +4,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger, DialogFooter } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AlertDialogTrigger } from "@/components/ui/alert-dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Badge } from "@/components/ui/badge";
@@ -124,6 +125,27 @@ export default function Students() {
       toast({
         title: "학생 삭제 완료",
         description: "학생이 성공적으로 삭제되었습니다.",
+      });
+    },
+  });
+
+  const generateTestDataMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/students/generate-test-data", {});
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/students"] });
+      const { results } = data;
+      toast({
+        title: "테스트 데이터 생성 완료",
+        description: `${results.studentsUpdated}명 업데이트, ${results.animal1Created + results.animal2Created + results.learningCreated + results.mbtiCreated}개 테스트 결과 생성`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "테스트 데이터 생성 실패",
+        description: "테스트 데이터 생성에 실패했습니다.",
+        variant: "destructive",
       });
     },
   });
@@ -547,6 +569,37 @@ export default function Students() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+
+          <AlertDialog>
+            <AlertDialogTrigger asChild>
+              <Button variant="outline" data-testid="button-generate-test-data">
+                <AlertTriangle className="h-4 w-4 mr-2" />
+                테스트 데이터 생성
+              </Button>
+            </AlertDialogTrigger>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>테스트 데이터 생성</AlertDialogTitle>
+                <AlertDialogDescription>
+                  모든 학생에게 랜덤 테스트 결과를 생성하고 반을 할당합니다.
+                  <br /><br />
+                  ⚠️ 이 작업은 기존 테스트 결과가 없는 학생에게만 데이터를 생성합니다.
+                  <br />
+                  계속하시겠습니까?
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel data-testid="button-cancel-generate">취소</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={() => generateTestDataMutation.mutate()}
+                  disabled={generateTestDataMutation.isPending}
+                  data-testid="button-confirm-generate"
+                >
+                  {generateTestDataMutation.isPending ? "생성 중..." : "생성"}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
 
           <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
             <DialogTrigger asChild>

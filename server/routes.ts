@@ -973,6 +973,138 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/students/generate-test-data", async (req, res) => {
+    try {
+      const students = await storage.getAllStudents();
+      
+      if (students.length === 0) {
+        return res.status(400).json({ error: "No students found" });
+      }
+
+      const animalTypes1 = ["lion", "dolphin", "owl", "elephant"];
+      const animalTypes2Ids = animalTypes2.map(t => t.id);
+      const learningStyleIds = ["visual", "auditory", "kinesthetic", "readingWriting"];
+      const mbtiTypeIds = mbtiTypes.map(t => t.id);
+      const classNames = ["1반", "2반", "3반"];
+
+      const results = {
+        studentsUpdated: 0,
+        animal1Created: 0,
+        animal2Created: 0,
+        learningCreated: 0,
+        mbtiCreated: 0,
+        skipped: 0,
+      };
+
+      for (let i = 0; i < students.length; i++) {
+        const student = students[i];
+        
+        const existingAnimal1 = await storage.getAnimalTest1ResultByStudent(student.id);
+        const existingAnimal2 = await storage.getAnimalTest2ResultByStudent(student.id);
+        const existingLearning = await storage.getLearningStyleResultByStudent(student.id);
+        const existingMbti = await storage.getMbtiTestResultByStudent(student.id);
+
+        if (existingAnimal1 && existingAnimal2 && existingLearning && existingMbti) {
+          results.skipped++;
+          continue;
+        }
+
+        const className = classNames[i % classNames.length];
+        
+        const animalType1 = existingAnimal1 
+          ? existingAnimal1.animalType 
+          : animalTypes1[Math.floor(Math.random() * animalTypes1.length)];
+        
+        const animalType2 = existingAnimal2 
+          ? existingAnimal2.animalType 
+          : animalTypes2Ids[Math.floor(Math.random() * animalTypes2Ids.length)];
+        
+        const learningStyle = existingLearning 
+          ? existingLearning.learningStyle 
+          : learningStyleIds[Math.floor(Math.random() * learningStyleIds.length)];
+        
+        const mbtiType = existingMbti 
+          ? existingMbti.mbtiType 
+          : mbtiTypeIds[Math.floor(Math.random() * mbtiTypeIds.length)];
+
+        await storage.updateStudent(student.id, {
+          className,
+          animalType1,
+          animalType2,
+          learningStyle,
+          mbti: mbtiType,
+        });
+        results.studentsUpdated++;
+
+        if (!existingAnimal1) {
+          const animalTest1Answers = Array.from({ length: 5 }, () => Math.floor(Math.random() * 4));
+          await storage.createAnimalTest1Result({
+            studentId: student.id,
+            animalType: animalType1,
+            answers: animalTest1Answers,
+          });
+          results.animal1Created++;
+        }
+
+        if (!existingAnimal2) {
+          const animalTest2Answers = Array.from({ length: 54 }, () => Math.floor(Math.random() * 5) + 1);
+          await storage.createAnimalTest2Result({
+            studentId: student.id,
+            animalType: animalType2,
+            answers: animalTest2Answers,
+          });
+          results.animal2Created++;
+        }
+
+        if (!existingLearning) {
+          const learningAnswers = Array.from({ length: 20 }, () => Math.floor(Math.random() * 4));
+          const learningScores = {
+            visual: Math.floor(Math.random() * 20),
+            auditory: Math.floor(Math.random() * 20),
+            kinesthetic: Math.floor(Math.random() * 20),
+            readingWriting: Math.floor(Math.random() * 20),
+          };
+          await storage.createLearningStyleResult({
+            studentId: student.id,
+            learningStyle,
+            answers: learningAnswers,
+            scores: learningScores,
+          });
+          results.learningCreated++;
+        }
+
+        if (!existingMbti) {
+          const mbtiAnswers = Array.from({ length: 20 }, () => Math.floor(Math.random() * 2));
+          const mbtiScores = {
+            E: Math.floor(Math.random() * 5),
+            I: Math.floor(Math.random() * 5),
+            S: Math.floor(Math.random() * 5),
+            N: Math.floor(Math.random() * 5),
+            T: Math.floor(Math.random() * 5),
+            F: Math.floor(Math.random() * 5),
+            J: Math.floor(Math.random() * 5),
+            P: Math.floor(Math.random() * 5),
+          };
+          await storage.createMbtiTestResult({
+            studentId: student.id,
+            mbtiType,
+            answers: mbtiAnswers,
+            scores: mbtiScores,
+          });
+          results.mbtiCreated++;
+        }
+      }
+
+      res.json({
+        message: "테스트 데이터 생성 완료",
+        results,
+      });
+    } catch (error) {
+      console.error("Error generating test data:", error);
+      res.status(500).json({ error: "Failed to generate test data" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
