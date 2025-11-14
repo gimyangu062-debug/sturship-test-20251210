@@ -455,6 +455,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         answers: req.body.answers,
         learningStyle: req.body.learningStyle,
         scores: req.body.scores,
+        strategyScores: req.body.strategyScores,
       });
 
       const result = await storage.createLearningStyleResult(validated);

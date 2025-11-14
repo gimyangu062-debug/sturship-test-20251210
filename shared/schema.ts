@@ -50,6 +50,7 @@ export const learningStyleResults = pgTable("learning_style_results", {
   learningStyle: text("learning_style").notNull(),
   answers: jsonb("answers").notNull(),
   scores: jsonb("scores").notNull(),
+  strategyScores: jsonb("strategy_scores"),
   completedAt: text("completed_at").notNull(),
 });
 

@@ -6,14 +6,18 @@ import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { ChevronLeft, ChevronRight, Check } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Badge } from "@/components/ui/badge";
+import { ChevronLeft, ChevronRight, Check, TrendingUp, TrendingDown, Brain, BookOpen, Clock, Lightbulb, Target, Users } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { learningStyles } from "@shared/schema";
 
-const questions = [
+// 학습 스타일 질문 (기존)
+const styleQuestions = [
   {
     id: 1,
     question: "새로운 내용을 공부할 때 가장 좋은 방법은?",
+    category: "style",
     options: [
       { value: "visual", label: "그림, 도표, 영상을 보면서 공부해요", type: "visual" },
       { value: "auditory", label: "설명을 듣거나 소리 내어 읽으면서 공부해요", type: "auditory" },
@@ -24,6 +28,7 @@ const questions = [
   {
     id: 2,
     question: "수업 시간에 가장 집중이 잘 될 때는?",
+    category: "style",
     options: [
       { value: "visual", label: "선생님이 칠판에 그림이나 표를 그릴 때", type: "visual" },
       { value: "auditory", label: "선생님의 설명을 들을 때", type: "auditory" },
@@ -34,6 +39,7 @@ const questions = [
   {
     id: 3,
     question: "중요한 내용을 기억하기 위해 나는?",
+    category: "style",
     options: [
       { value: "visual", label: "형광펜으로 표시하거나 그림을 그려요", type: "visual" },
       { value: "auditory", label: "소리 내어 읽거나 녹음해서 들어요", type: "auditory" },
@@ -44,6 +50,7 @@ const questions = [
   {
     id: 4,
     question: "시험 공부를 할 때 나는?",
+    category: "style",
     options: [
       { value: "visual", label: "마인드맵이나 도표를 만들어요", type: "visual" },
       { value: "auditory", label: "친구들과 서로 설명해줘요", type: "auditory" },
@@ -54,6 +61,7 @@ const questions = [
   {
     id: 5,
     question: "가장 재미있는 수업 방식은?",
+    category: "style",
     options: [
       { value: "visual", label: "영상이나 사진 자료를 보는 수업", type: "visual" },
       { value: "auditory", label: "토론하거나 발표하는 수업", type: "auditory" },
@@ -64,6 +72,7 @@ const questions = [
   {
     id: 6,
     question: "복습을 할 때 나는?",
+    category: "style",
     options: [
       { value: "visual", label: "그림이나 표를 다시 그려봐요", type: "visual" },
       { value: "auditory", label: "누군가에게 설명하듯이 말해봐요", type: "auditory" },
@@ -72,6 +81,137 @@ const questions = [
     ],
   },
 ];
+
+// 학습 전략 질문 (신규 - 5가지 효과적인 학습 전략)
+const strategyQuestions = [
+  // 분산학습 (Spaced Learning)
+  {
+    id: 7,
+    question: "시험 2주 전, 나의 공부 방법은?",
+    category: "strategy",
+    options: [
+      { value: "spaced", label: "지금부터 조금씩 매일 공부해요", type: "spaced", score: 3 },
+      { value: "neutral", label: "1주일 전부터 집중적으로 공부해요", type: "spaced", score: 1 },
+      { value: "cramming", label: "시험 1-2일 전에 몰아서 공부해요", type: "spaced", score: 0 },
+    ],
+  },
+  {
+    id: 8,
+    question: "배운 내용을 복습하는 방법은?",
+    category: "strategy",
+    options: [
+      { value: "spaced", label: "당일, 3일 후, 1주 후처럼 간격을 두고 여러 번 복습해요", type: "spaced", score: 3 },
+      { value: "neutral", label: "며칠 동안 집중적으로 여러 번 복습해요", type: "spaced", score: 1 },
+      { value: "cramming", label: "시험 직전에 한 번 복습해요", type: "spaced", score: 0 },
+    ],
+  },
+  // 인출연습 (Retrieval Practice)
+  {
+    id: 9,
+    question: "공부한 내용을 확인하는 방법은?",
+    category: "strategy",
+    options: [
+      { value: "retrieval", label: "책을 덮고 머릿속에서 기억해내요", type: "retrieval", score: 3 },
+      { value: "neutral", label: "중요한 부분을 다시 읽어봐요", type: "retrieval", score: 1 },
+      { value: "reread", label: "형광펜 친 부분을 여러 번 읽어요", type: "retrieval", score: 0 },
+    ],
+  },
+  {
+    id: 10,
+    question: "시험 준비를 할 때 나는?",
+    category: "strategy",
+    options: [
+      { value: "retrieval", label: "백지 테스트나 문제 풀이로 확인해요", type: "retrieval", score: 3 },
+      { value: "neutral", label: "노트를 보면서 문제를 풀어요", type: "retrieval", score: 1 },
+      { value: "reread", label: "교과서와 노트를 반복해서 읽어요", type: "retrieval", score: 0 },
+    ],
+  },
+  {
+    id: 11,
+    question: "새로 배운 용어를 외울 때 나는?",
+    category: "strategy",
+    options: [
+      { value: "retrieval", label: "플래시카드로 맞춰보면서 외워요", type: "retrieval", score: 3 },
+      { value: "neutral", label: "노트에 여러 번 써보면서 외워요", type: "retrieval", score: 1 },
+      { value: "reread", label: "계속 읽으면서 외워요", type: "retrieval", score: 0 },
+    ],
+  },
+  // 정교화 (Elaboration)
+  {
+    id: 12,
+    question: "새로운 개념을 배울 때 나는?",
+    category: "strategy",
+    options: [
+      { value: "elaboration", label: "'왜 그럴까?', '어떻게 연결될까?' 질문하며 이해해요", type: "elaboration", score: 3 },
+      { value: "neutral", label: "예시를 찾아보면서 이해해요", type: "elaboration", score: 1 },
+      { value: "memorize", label: "일단 외우고 나중에 이해해요", type: "elaboration", score: 0 },
+    ],
+  },
+  {
+    id: 13,
+    question: "여러 과목을 공부할 때 나는?",
+    category: "strategy",
+    options: [
+      { value: "elaboration", label: "과목 간 비슷한 점이나 차이점을 찾아봐요", type: "elaboration", score: 3 },
+      { value: "neutral", label: "가끔 연결되는 부분을 생각해봐요", type: "elaboration", score: 1 },
+      { value: "separate", label: "각 과목을 따로따로 공부해요", type: "elaboration", score: 0 },
+    ],
+  },
+  // 자기조절학습 (Self-Regulated Learning)
+  {
+    id: 14,
+    question: "공부를 시작하기 전에 나는?",
+    category: "strategy",
+    options: [
+      { value: "selfregulation", label: "오늘의 목표와 계획을 세워요", type: "selfregulation", score: 3 },
+      { value: "neutral", label: "대략적인 순서를 정해요", type: "selfregulation", score: 1 },
+      { value: "noplan", label: "바로 시작해요", type: "selfregulation", score: 0 },
+    ],
+  },
+  {
+    id: 15,
+    question: "공부하는 중에 나는?",
+    category: "strategy",
+    options: [
+      { value: "selfregulation", label: "이해되는지, 시간은 잘 지키는지 점검해요", type: "selfregulation", score: 3 },
+      { value: "neutral", label: "가끔 진도를 확인해요", type: "selfregulation", score: 1 },
+      { value: "nocheck", label: "계획 없이 끝까지 공부해요", type: "selfregulation", score: 0 },
+    ],
+  },
+  {
+    id: 16,
+    question: "공부가 끝난 후 나는?",
+    category: "strategy",
+    options: [
+      { value: "selfregulation", label: "무엇을 배웠는지, 다음엔 어떻게 할지 평가해요", type: "selfregulation", score: 3 },
+      { value: "neutral", label: "오늘 한 내용을 간단히 정리해요", type: "selfregulation", score: 1 },
+      { value: "noreflection", label: "그냥 끝내요", type: "selfregulation", score: 0 },
+    ],
+  },
+  // 능동학습 (Active Learning)
+  {
+    id: 17,
+    question: "수업 시간에 나는?",
+    category: "strategy",
+    options: [
+      { value: "active", label: "질문하고, 메모하고, 생각하며 참여해요", type: "active", score: 3 },
+      { value: "neutral", label: "중요한 부분만 메모해요", type: "active", score: 1 },
+      { value: "passive", label: "듣기만 해요", type: "active", score: 0 },
+    ],
+  },
+  {
+    id: 18,
+    question: "친구들과 공부할 때 나는?",
+    category: "strategy",
+    options: [
+      { value: "active", label: "서로 가르쳐주고 토론해요", type: "active", score: 3 },
+      { value: "neutral", label: "모르는 문제를 물어봐요", type: "active", score: 1 },
+      { value: "passive", label: "주로 듣기만 해요", type: "active", score: 0 },
+    ],
+  },
+];
+
+const questions = [...styleQuestions, ...strategyQuestions];
 
 export default function LearningTest() {
   const [, params] = useRoute("/learning-test/:linkId");
@@ -82,12 +222,15 @@ export default function LearningTest() {
   const [result, setResult] = useState<string | null>(null);
   const [scores, setScores] = useState<Record<string, number>>({});
 
+  const [strategyScores, setStrategyScores] = useState<Record<string, number>>({});
+
   const submitMutation = useMutation({
     mutationFn: async (data: { 
       studentId: string; 
       answers: Record<number, string>; 
       learningStyle: string;
       scores: Record<string, number>;
+      strategyScores: Record<string, number>;
     }) => {
       return await apiRequest("POST", "/api/learning-test/submit", data);
     },
@@ -102,7 +245,7 @@ export default function LearningTest() {
       setAnswers(newAnswers);
 
       if (currentQuestion === questions.length - 1) {
-        // Calculate scores
+        // Calculate learning style scores (questions 1-6)
         const newScores: Record<string, number> = {
           visual: 0,
           auditory: 0,
@@ -110,8 +253,11 @@ export default function LearningTest() {
           reading: 0,
         };
         
-        Object.values(newAnswers).forEach((answer) => {
-          newScores[answer] = (newScores[answer] || 0) + 1;
+        styleQuestions.forEach((q) => {
+          const answer = newAnswers[q.id - 1];
+          if (answer) {
+            newScores[answer] = (newScores[answer] || 0) + 1;
+          }
         });
         
         setScores(newScores);
@@ -121,6 +267,28 @@ export default function LearningTest() {
           .sort((a, b) => b[1] - a[1])[0][0];
         setResult(learningStyle);
 
+        // Calculate strategy scores (questions 7-18)
+        const newStrategyScores: Record<string, number> = {
+          spaced: 0,
+          retrieval: 0,
+          elaboration: 0,
+          selfregulation: 0,
+          active: 0,
+        };
+
+        strategyQuestions.forEach((q) => {
+          const answerIndex = newAnswers[q.id - 1];
+          if (answerIndex !== undefined) {
+            const selectedOption = q.options[parseInt(answerIndex)];
+            if (selectedOption && selectedOption.type) {
+              newStrategyScores[selectedOption.type] = 
+                (newStrategyScores[selectedOption.type] || 0) + (selectedOption.score || 0);
+            }
+          }
+        });
+
+        setStrategyScores(newStrategyScores);
+
         // Submit
         if (params?.linkId) {
           submitMutation.mutate({
@@ -128,6 +296,7 @@ export default function LearningTest() {
             answers: newAnswers,
             learningStyle,
             scores: newScores,
+            strategyScores: newStrategyScores,
           });
         }
       } else {
@@ -147,85 +316,383 @@ export default function LearningTest() {
   const progress = ((currentQuestion + 1) / questions.length) * 100;
   const resultStyle = result ? learningStyles.find((s) => s.id === result) : null;
 
+  // Define strategy information
+  const strategyInfo: Record<string, { name: string; icon: any; description: string; maxScore: number }> = {
+    spaced: { 
+      name: "분산학습", 
+      icon: Clock,
+      description: "시간을 두고 나누어 복습하는 능력",
+      maxScore: 6
+    },
+    retrieval: { 
+      name: "인출연습", 
+      icon: Brain,
+      description: "머릿속에서 기억을 꺼내는 능력",
+      maxScore: 9
+    },
+    elaboration: { 
+      name: "정교화", 
+      icon: Lightbulb,
+      description: "깊이 이해하고 연결하는 능력",
+      maxScore: 6
+    },
+    selfregulation: { 
+      name: "자기조절학습", 
+      icon: Target,
+      description: "계획하고 점검하는 능력",
+      maxScore: 9
+    },
+    active: { 
+      name: "능동학습", 
+      icon: Users,
+      description: "적극적으로 참여하는 능력",
+      maxScore: 6
+    },
+  };
+
+  // Generate personalized recommendations
+  const getRecommendations = () => {
+    const recommendations: { strategy: string; level: string; tips: string[] }[] = [];
+    
+    Object.entries(strategyScores).forEach(([strategy, score]) => {
+      const info = strategyInfo[strategy];
+      if (!info) return;
+      
+      const percentage = (score / info.maxScore) * 100;
+      let level = "";
+      let tips: string[] = [];
+      
+      if (percentage >= 67) {
+        level = "우수";
+        tips = [
+          `${info.name}을(를) 이미 잘 활용하고 있어요!`,
+          "현재의 좋은 습관을 계속 유지하세요.",
+          "다른 과목이나 다른 사람들에게도 이 방법을 공유해보세요."
+        ];
+      } else if (percentage >= 34) {
+        level = "보통";
+        tips = getImprovementTips(strategy, "moderate");
+      } else {
+        level = "개선 필요";
+        tips = getImprovementTips(strategy, "high");
+      }
+      
+      recommendations.push({ strategy, level, tips });
+    });
+    
+    return recommendations;
+  };
+
+  const getImprovementTips = (strategy: string, priority: "moderate" | "high") => {
+    const tips: Record<string, Record<string, string[]>> = {
+      spaced: {
+        moderate: [
+          "시험 1주일 전부터 매일 조금씩 복습 계획을 세워보세요",
+          "당일, 3일 후, 1주 후로 복습 일정을 달력에 표시해보세요",
+          "하루에 몰아하지 말고 30분씩 여러 날에 나누어 공부하세요"
+        ],
+        high: [
+          "벼락치기를 피하고, 최소 3일 이상 시간을 두고 공부하세요",
+          "배운 날 + 다음 날 + 1주 후 패턴으로 복습해보세요",
+          "플래너나 앱으로 복습 일정을 미리 정해두세요"
+        ]
+      },
+      retrieval: {
+        moderate: [
+          "책을 덮고 머릿속에서 기억해내는 연습을 더 자주 해보세요",
+          "공부 후 백지 테스트로 확인하는 습관을 만드세요",
+          "문제집을 풀 때 답을 보지 말고 먼저 풀어보세요"
+        ],
+        high: [
+          "다시 읽기보다 '백지에 써보기'로 바꾸세요",
+          "플래시카드를 만들어 맞춰보는 연습을 하세요",
+          "친구에게 설명해주거나 혼자 가르치는 시늉을 해보세요"
+        ]
+      },
+      elaboration: {
+        moderate: [
+          "'왜 이럴까?', '어떻게 연결될까?' 질문하는 습관을 기르세요",
+          "새로운 개념을 배우면 이전에 배운 것과 연결해보세요",
+          "마인드맵으로 개념 간 관계를 그려보세요"
+        ],
+        high: [
+          "단순 암기 대신 이해하고 내 말로 설명해보세요",
+          "예시를 찾고 '왜 그럴까?' 질문하며 공부하세요",
+          "과목 간 비슷한 점과 다른 점을 찾아보세요"
+        ]
+      },
+      selfregulation: {
+        moderate: [
+          "공부 전 오늘의 목표를 3가지 정도 적어보세요",
+          "중간중간 '지금 잘하고 있나?' 스스로 점검하세요",
+          "공부 후 '무엇을 배웠나?' 간단히 평가해보세요"
+        ],
+        high: [
+          "공부 시작 전 반드시 계획을 세우는 습관을 만드세요",
+          "타이머를 사용해 계획한 시간을 지키는 연습을 하세요",
+          "하루 공부 후 체크리스트로 달성도를 확인하세요"
+        ]
+      },
+      active: {
+        moderate: [
+          "수업 시간에 질문을 1개 이상 하려고 노력하세요",
+          "중요한 내용은 메모하면서 듣는 습관을 기르세요",
+          "친구들과 서로 문제를 내고 맞춰보세요"
+        ],
+        high: [
+          "수동적으로 듣기만 하지 말고 질문하며 참여하세요",
+          "친구에게 설명해주거나 토론하는 시간을 만드세요",
+          "노트 필기를 하고, 의문점을 표시하며 공부하세요"
+        ]
+      }
+    };
+    
+    return tips[strategy]?.[priority] || [];
+  };
+
   if (isComplete && resultStyle) {
+    const recommendations = getRecommendations();
+    
     return (
-      <div className="min-h-screen bg-background flex items-center justify-center p-4">
-        <Card className="max-w-2xl w-full">
-          <CardHeader className="text-center space-y-4">
-            <div className="text-6xl mx-auto" data-testid="text-result-emoji">{resultStyle.emoji}</div>
-            <CardTitle className="text-3xl" data-testid="text-result-title">
-              당신은 {resultStyle.name}이에요!
-            </CardTitle>
-            <CardDescription className="text-lg" data-testid="text-result-description">
-              {resultStyle.description}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="space-y-4">
-              <h3 className="font-semibold text-lg">학습 유형별 점수</h3>
-              <div className="space-y-3">
-                {Object.entries(scores).map(([type, score]) => {
-                  const style = learningStyles.find((s) => s.id === type);
-                  const percentage = (score / questions.length) * 100;
-                  return (
-                    <div key={type} className="space-y-1">
-                      <div className="flex justify-between text-sm">
-                        <span>
-                          {style?.emoji} {style?.name}
-                        </span>
-                        <span className="font-medium">{score}점</span>
-                      </div>
-                      <div className="h-2 bg-muted rounded-full overflow-hidden">
-                        <div
-                          className="h-full bg-primary transition-all"
-                          style={{ width: `${percentage}%` }}
-                        />
-                      </div>
+      <div className="min-h-screen bg-background flex items-center justify-center p-4 py-8">
+        <div className="max-w-4xl w-full space-y-4">
+          <Card>
+            <CardHeader className="text-center space-y-4">
+              <div className="flex items-center justify-center gap-3">
+                <Check className="h-12 w-12 text-green-600" />
+                <div className="text-left">
+                  <CardTitle className="text-2xl" data-testid="text-result-title">
+                    학습법 분석 완료
+                  </CardTitle>
+                  <CardDescription>
+                    학습 스타일과 전략을 분석했습니다
+                  </CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+          </Card>
+
+          <Tabs defaultValue="style" className="w-full">
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="style" data-testid="tab-style">학습 스타일</TabsTrigger>
+              <TabsTrigger value="strategies" data-testid="tab-strategies">학습 전략</TabsTrigger>
+              <TabsTrigger value="recommendations" data-testid="tab-recommendations">맞춤 추천</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="style" className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <div className="flex items-center gap-3">
+                    <BookOpen className="h-6 w-6 text-primary" />
+                    <div>
+                      <CardTitle>주요 학습 스타일: {resultStyle.name}</CardTitle>
+                      <CardDescription>{resultStyle.description}</CardDescription>
                     </div>
-                  );
-                })}
-              </div>
-            </div>
+                  </div>
+                </CardHeader>
+                <CardContent className="space-y-6">
+                  <div className="space-y-3">
+                    {Object.entries(scores).map(([type, score]) => {
+                      const style = learningStyles.find((s) => s.id === type);
+                      const percentage = (score / styleQuestions.length) * 100;
+                      return (
+                        <div key={type} className="space-y-1">
+                          <div className="flex justify-between text-sm">
+                            <span className="font-medium">{style?.name}</span>
+                            <span className="text-muted-foreground">{score}/{styleQuestions.length}</span>
+                          </div>
+                          <div className="h-3 bg-muted rounded-full overflow-hidden">
+                            <div
+                              className="h-full bg-primary transition-all"
+                              style={{ width: `${percentage}%` }}
+                              data-testid={`progress-${type}`}
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
 
-            <div className="bg-muted p-6 rounded-lg space-y-3">
-              <h3 className="font-semibold text-lg">{resultStyle.name} 학습 전략</h3>
-              <div className="space-y-2 text-sm">
-                {resultStyle.id === "visual" && (
-                  <>
-                    <p>📌 그림, 도표, 마인드맵을 활용하세요</p>
-                    <p>📌 색깔 펜으로 중요한 부분을 표시하세요</p>
-                    <p>📌 교육 영상이나 이미지 자료를 활용하세요</p>
-                    <p>📌 노트 정리를 시각적으로 예쁘게 하세요</p>
-                  </>
-                )}
-                {resultStyle.id === "auditory" && (
-                  <>
-                    <p>📌 소리 내어 읽으면서 공부하세요</p>
-                    <p>📌 친구들과 토론하고 설명해주세요</p>
-                    <p>📌 강의를 듣거나 녹음해서 복습하세요</p>
-                    <p>📌 중요한 내용을 노래나 리듬으로 만들어보세요</p>
-                  </>
-                )}
-                {resultStyle.id === "kinesthetic" && (
-                  <>
-                    <p>📌 직접 문제를 풀면서 공부하세요</p>
-                    <p>📌 실험이나 체험 활동에 적극 참여하세요</p>
-                    <p>📌 걸으면서 공부하거나 손으로 쓰면서 외우세요</p>
-                    <p>📌 모형을 만들거나 역할극을 해보세요</p>
-                  </>
-                )}
-                {resultStyle.id === "reading" && (
-                  <>
-                    <p>📌 책과 자료를 많이 읽으세요</p>
-                    <p>📌 노트 필기를 꼼꼼히 하세요</p>
-                    <p>📌 요약하고 정리하는 습관을 기르세요</p>
-                    <p>📌 참고 자료를 찾아 읽으며 깊이 있게 공부하세요</p>
-                  </>
-                )}
-              </div>
-            </div>
+                  <div className="bg-muted/50 p-4 rounded-lg space-y-2">
+                    <h4 className="font-semibold flex items-center gap-2">
+                      <Lightbulb className="h-4 w-4" />
+                      {resultStyle.name} 특성
+                    </h4>
+                    <ul className="space-y-1 text-sm">
+                      {resultStyle.id === "visual" && (
+                        <>
+                          <li className="flex items-start gap-2">
+                            <Check className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" />
+                            <span>그림, 도표, 마인드맵 등 시각 자료 활용</span>
+                          </li>
+                          <li className="flex items-start gap-2">
+                            <Check className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" />
+                            <span>색깔 펜으로 중요한 부분 표시</span>
+                          </li>
+                          <li className="flex items-start gap-2">
+                            <Check className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" />
+                            <span>교육 영상과 이미지 자료 선호</span>
+                          </li>
+                        </>
+                      )}
+                      {resultStyle.id === "auditory" && (
+                        <>
+                          <li className="flex items-start gap-2">
+                            <Check className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" />
+                            <span>소리 내어 읽거나 녹음해서 복습</span>
+                          </li>
+                          <li className="flex items-start gap-2">
+                            <Check className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" />
+                            <span>친구들과 토론하고 설명하기</span>
+                          </li>
+                          <li className="flex items-start gap-2">
+                            <Check className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" />
+                            <span>강의를 듣고 음성 자료 활용</span>
+                          </li>
+                        </>
+                      )}
+                      {resultStyle.id === "kinesthetic" && (
+                        <>
+                          <li className="flex items-start gap-2">
+                            <Check className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" />
+                            <span>직접 문제를 풀고 실험하기</span>
+                          </li>
+                          <li className="flex items-start gap-2">
+                            <Check className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" />
+                            <span>체험 활동과 실습 참여</span>
+                          </li>
+                          <li className="flex items-start gap-2">
+                            <Check className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" />
+                            <span>손으로 쓰고 몸으로 익히기</span>
+                          </li>
+                        </>
+                      )}
+                      {resultStyle.id === "reading" && (
+                        <>
+                          <li className="flex items-start gap-2">
+                            <Check className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" />
+                            <span>책과 자료를 읽으며 학습</span>
+                          </li>
+                          <li className="flex items-start gap-2">
+                            <Check className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" />
+                            <span>노트 필기를 꼼꼼히 작성</span>
+                          </li>
+                          <li className="flex items-start gap-2">
+                            <Check className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" />
+                            <span>요약하고 정리하는 습관</span>
+                          </li>
+                        </>
+                      )}
+                    </ul>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
 
-            <div className="text-center space-y-4">
+            <TabsContent value="strategies" className="space-y-4">
+              {Object.entries(strategyScores).map(([strategy, score]) => {
+                const info = strategyInfo[strategy];
+                if (!info) return null;
+                
+                const Icon = info.icon;
+                const percentage = (score / info.maxScore) * 100;
+                let level = "";
+                let variant: "default" | "secondary" | "destructive" = "default";
+                
+                if (percentage >= 67) {
+                  level = "우수";
+                  variant = "default";
+                } else if (percentage >= 34) {
+                  level = "보통";
+                  variant = "secondary";
+                } else {
+                  level = "개선 필요";
+                  variant = "destructive";
+                }
+                
+                return (
+                  <Card key={strategy}>
+                    <CardHeader>
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-3">
+                          <div className="p-2 rounded-lg bg-primary/10">
+                            <Icon className="h-5 w-5 text-primary" />
+                          </div>
+                          <div>
+                            <CardTitle className="text-lg">{info.name}</CardTitle>
+                            <CardDescription className="text-sm">{info.description}</CardDescription>
+                          </div>
+                        </div>
+                        <Badge variant={variant} data-testid={`badge-${strategy}`}>
+                          {level}
+                        </Badge>
+                      </div>
+                    </CardHeader>
+                    <CardContent>
+                      <div className="space-y-2">
+                        <div className="flex justify-between text-sm mb-1">
+                          <span className="text-muted-foreground">활용도</span>
+                          <span className="font-medium">{score}/{info.maxScore}</span>
+                        </div>
+                        <div className="h-3 bg-muted rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-primary transition-all"
+                            style={{ width: `${percentage}%` }}
+                            data-testid={`progress-${strategy}`}
+                          />
+                        </div>
+                      </div>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </TabsContent>
+
+            <TabsContent value="recommendations" className="space-y-4">
+              {recommendations.map(({ strategy, level, tips }) => {
+                const info = strategyInfo[strategy];
+                if (!info) return null;
+                
+                const Icon = info.icon;
+                const isStrong = level === "우수";
+                
+                return (
+                  <Card key={strategy}>
+                    <CardHeader>
+                      <div className="flex items-center gap-3">
+                        <div className={`p-2 rounded-lg ${isStrong ? "bg-green-100 dark:bg-green-900" : "bg-orange-100 dark:bg-orange-900"}`}>
+                          <Icon className={`h-5 w-5 ${isStrong ? "text-green-600 dark:text-green-400" : "text-orange-600 dark:text-orange-400"}`} />
+                        </div>
+                        <div>
+                          <CardTitle className="text-lg flex items-center gap-2">
+                            {info.name}
+                            {isStrong ? (
+                              <TrendingUp className="h-4 w-4 text-green-600" />
+                            ) : (
+                              <TrendingDown className="h-4 w-4 text-orange-600" />
+                            )}
+                          </CardTitle>
+                        </div>
+                      </div>
+                    </CardHeader>
+                    <CardContent>
+                      <ul className="space-y-2">
+                        {tips.map((tip, idx) => (
+                          <li key={idx} className="flex items-start gap-2 text-sm">
+                            <Check className="h-4 w-4 text-primary flex-shrink-0 mt-0.5" />
+                            <span>{tip}</span>
+                          </li>
+                        ))}
+                      </ul>
+                    </CardContent>
+                  </Card>
+                );
+              })}
+            </TabsContent>
+          </Tabs>
+
+          <Card>
+            <CardContent className="pt-6 text-center space-y-2">
               <div className="flex items-center justify-center gap-2 text-muted-foreground">
                 <Check className="h-5 w-5 text-green-600" />
                 <span>테스트 결과가 저장되었습니다</span>
@@ -233,9 +700,9 @@ export default function LearningTest() {
               <p className="text-sm text-muted-foreground">
                 이 창을 닫으셔도 됩니다
               </p>
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
+        </div>
       </div>
     );
   }
