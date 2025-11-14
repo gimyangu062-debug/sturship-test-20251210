@@ -1742,8 +1742,63 @@ export default function Students() {
                     </div>
                   </div>
 
+                  {groupDetailDialog.groupType === 'group2' && (
+                    <div>
+                      <h3 className="font-semibold mb-3">동물 유형별 모둠 활동 가이드</h3>
+                      <div className="space-y-2">
+                        {groupMembers.map((member) => {
+                          if (!member.animalType2) return null;
+                          
+                          const animalInfo = animalTypes2.find(a => a.id === member.animalType2);
+                          if (!animalInfo) return null;
+
+                          return (
+                            <Card key={member.id}>
+                              <CardContent className="p-4">
+                                <div className="space-y-3">
+                                  <div className="flex items-center gap-2 font-medium">
+                                    <span className="text-2xl">{animalInfo.emoji}</span>
+                                    <span>{member.name} ({animalInfo.type})</span>
+                                  </div>
+                                  
+                                  {animalInfo.teamGuidelines && animalInfo.teamGuidelines.length > 0 && (
+                                    <div>
+                                      <div className="text-sm font-medium text-muted-foreground mb-1">모둠 활동 팁</div>
+                                      <ul className="text-sm space-y-1">
+                                        {animalInfo.teamGuidelines.map((tip, idx) => (
+                                          <li key={idx} className="flex gap-2">
+                                            <span>•</span>
+                                            <span>{tip}</span>
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    </div>
+                                  )}
+                                  
+                                  {animalInfo.personalTips && animalInfo.personalTips.length > 0 && (
+                                    <div>
+                                      <div className="text-sm font-medium text-muted-foreground mb-1">개인 성장 팁</div>
+                                      <ul className="text-sm space-y-1">
+                                        {animalInfo.personalTips.map((tip, idx) => (
+                                          <li key={idx} className="flex gap-2">
+                                            <span>•</span>
+                                            <span>{tip}</span>
+                                          </li>
+                                        ))}
+                                      </ul>
+                                    </div>
+                                  )}
+                                </div>
+                              </CardContent>
+                            </Card>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+
                   <div>
-                    <h3 className="font-semibold mb-3">MBTI 궁합 분석</h3>
+                    <h3 className="font-semibold mb-3">MBTI 궁합 분석 및 행동 가이드</h3>
                     <div className="space-y-2">
                       {groupMembers.map((member, idx) => {
                         if (!member.mbti) return null;
@@ -1759,26 +1814,60 @@ export default function Students() {
                         return (
                           <Card key={member.id}>
                             <CardContent className="p-4">
-                              <div className="space-y-2">
-                                <div className="font-medium">{member.name} ({member.mbti})</div>
-                                {compatibleMembers.length > 0 && (
-                                  <div className="flex items-start gap-2 text-sm">
-                                    <Heart className="h-4 w-4 text-green-600 mt-0.5" />
-                                    <div>
-                                      <span className="text-green-600">잘 맞음:</span> {compatibleMembers.map(m => m.name).join(', ')}
+                              <div className="space-y-3">
+                                <div>
+                                  <div className="font-medium mb-2">{member.name} ({member.mbti})</div>
+                                  {compatibleMembers.length > 0 && (
+                                    <div className="flex items-start gap-2 text-sm mb-2">
+                                      <Heart className="h-4 w-4 text-green-600 mt-0.5" />
+                                      <div>
+                                        <span className="text-green-600">잘 맞음:</span> {compatibleMembers.map(m => m.name).join(', ')}
+                                      </div>
                                     </div>
-                                  </div>
-                                )}
-                                {incompatibleMembers.length > 0 && (
-                                  <div className="flex items-start gap-2 text-sm">
-                                    <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5" />
-                                    <div>
-                                      <span className="text-amber-600">주의 필요:</span> {incompatibleMembers.map(m => m.name).join(', ')}
+                                  )}
+                                  {incompatibleMembers.length > 0 && (
+                                    <div className="flex items-start gap-2 text-sm">
+                                      <AlertTriangle className="h-4 w-4 text-amber-600 mt-0.5" />
+                                      <div>
+                                        <span className="text-amber-600">주의 필요:</span> {incompatibleMembers.map(m => m.name).join(', ')}
+                                      </div>
                                     </div>
+                                  )}
+                                  {compatibleMembers.length === 0 && incompatibleMembers.length === 0 && (
+                                    <div className="text-sm text-muted-foreground">특별한 궁합 정보가 없습니다</div>
+                                  )}
+                                </div>
+
+                                {memberInfo && (
+                                  <div className="pt-2 border-t space-y-2">
+                                    {memberInfo.teamGuidelines && memberInfo.teamGuidelines.length > 0 && (
+                                      <div>
+                                        <div className="text-sm font-medium text-muted-foreground mb-1">모둠 활동 가이드</div>
+                                        <ul className="text-sm space-y-1">
+                                          {memberInfo.teamGuidelines.map((tip, idx) => (
+                                            <li key={idx} className="flex gap-2">
+                                              <span>•</span>
+                                              <span>{tip}</span>
+                                            </li>
+                                          ))}
+                                        </ul>
+                                      </div>
+                                    )}
+                                    
+                                    {memberInfo.personalTips && memberInfo.personalTips.length > 0 && (
+                                      <div>
+                                        <div className="text-sm font-medium text-muted-foreground mb-1">개인 성장 팁</div>
+                                        <ul className="text-sm space-y-1">
+                                          {memberInfo.personalTips.map((tip, idx) => (
+                                            <li key={idx} className="flex gap-2">
+                                              <span>•</span>
+                                              <span>{tip}</span>
+                                            </li>
+                                          ))}
+                                        </ul>
+                                      </div>
+                                    )}
                                   </div>
-                                )}
-                                {compatibleMembers.length === 0 && incompatibleMembers.length === 0 && (
-                                  <div className="text-sm text-muted-foreground">특별한 궁합 정보가 없습니다</div>
                                 )}
                               </div>
                             </CardContent>
