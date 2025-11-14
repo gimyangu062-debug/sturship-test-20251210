@@ -277,12 +277,12 @@ export default function LearningTest() {
         };
 
         strategyQuestions.forEach((q) => {
-          const answerIndex = newAnswers[q.id - 1];
-          if (answerIndex !== undefined) {
-            const selectedOption = q.options[parseInt(answerIndex)];
-            if (selectedOption && selectedOption.type) {
+          const answerValue = newAnswers[q.id - 1];
+          if (answerValue !== undefined) {
+            const selectedOption = q.options.find(opt => opt.value === answerValue);
+            if (selectedOption && selectedOption.type && selectedOption.score !== undefined) {
               newStrategyScores[selectedOption.type] = 
-                (newStrategyScores[selectedOption.type] || 0) + (selectedOption.score || 0);
+                (newStrategyScores[selectedOption.type] || 0) + selectedOption.score;
             }
           }
         });
