@@ -410,6 +410,124 @@ export const mbtiQuestions = [
   { id: 20, question: "마감 기한이 있을 때", options: [{ text: "여유 있게 미리 끝낸다", type: "J" }, { text: "마감 직전에 집중해서 한다", type: "P" }] },
 ] as const;
 
+// 동물 유형 테스트 1 질문 (5문항)
+export const animalTest1Questions = [
+  {
+    id: 1,
+    question: "친구들과 놀 때 나는?",
+    options: [
+      { value: "lion", label: "내가 게임이나 놀이를 정하고 주도해요" },
+      { value: "dolphin", label: "친구들과 함께 즐겁게 놀아요" },
+      { value: "owl", label: "어떤 놀이를 할지 신중하게 생각해요" },
+      { value: "elephant", label: "친구들이 하자는 대로 따라가요" },
+    ],
+  },
+  {
+    id: 2,
+    question: "새로운 것을 배울 때 나는?",
+    options: [
+      { value: "lion", label: "빨리 배워서 다른 사람에게 알려주고 싶어요" },
+      { value: "dolphin", label: "친구들과 함께 배우면 더 재미있어요" },
+      { value: "owl", label: "차근차근 완벽하게 이해하고 싶어요" },
+      { value: "elephant", label: "천천히 내 속도에 맞춰 배워요" },
+    ],
+  },
+  {
+    id: 3,
+    question: "문제가 생겼을 때 나는?",
+    options: [
+      { value: "lion", label: "빠르게 결정하고 해결해요" },
+      { value: "dolphin", label: "친구들과 이야기하며 해결 방법을 찾아요" },
+      { value: "owl", label: "여러 가지 방법을 생각해본 후 결정해요" },
+      { value: "elephant", label: "시간을 두고 천천히 생각해요" },
+    ],
+  },
+  {
+    id: 4,
+    question: "팀 프로젝트를 할 때 나는?",
+    options: [
+      { value: "lion", label: "리더가 되어 팀을 이끌고 싶어요" },
+      { value: "dolphin", label: "팀원들과 소통하며 함께 만들어가요" },
+      { value: "owl", label: "계획을 세우고 체계적으로 진행해요" },
+      { value: "elephant", label: "맡은 역할을 성실하게 수행해요" },
+    ],
+  },
+  {
+    id: 5,
+    question: "친구가 고민을 얘기할 때 나는?",
+    options: [
+      { value: "lion", label: "해결 방법을 바로 제시해요" },
+      { value: "dolphin", label: "공감하며 함께 이야기를 나눠요" },
+      { value: "owl", label: "상황을 분석하고 조언을 해줘요" },
+      { value: "elephant", label: "조용히 들어주고 위로해줘요" },
+    ],
+  },
+] as const;
+
+// 학습 스타일 테스트 질문 (6문항 - VARK 기본)
+export const learningStyleQuestions = [
+  {
+    id: 1,
+    question: "새로운 내용을 공부할 때 가장 좋은 방법은?",
+    options: [
+      { value: "visual", label: "그림, 도표, 영상을 보면서 공부해요" },
+      { value: "auditory", label: "설명을 듣거나 소리 내어 읽으면서 공부해요" },
+      { value: "kinesthetic", label: "직접 해보면서 공부해요" },
+      { value: "reading", label: "책이나 자료를 읽으면서 공부해요" },
+    ],
+  },
+  {
+    id: 2,
+    question: "수업 시간에 가장 집중이 잘 될 때는?",
+    options: [
+      { value: "visual", label: "선생님이 칠판에 그림이나 표를 그릴 때" },
+      { value: "auditory", label: "선생님의 설명을 들을 때" },
+      { value: "kinesthetic", label: "직접 실험이나 활동을 할 때" },
+      { value: "reading", label: "교과서나 프린트를 읽을 때" },
+    ],
+  },
+  {
+    id: 3,
+    question: "중요한 내용을 기억하기 위해 나는?",
+    options: [
+      { value: "visual", label: "형광펜으로 표시하거나 그림을 그려요" },
+      { value: "auditory", label: "소리 내어 읽거나 녹음해서 들어요" },
+      { value: "kinesthetic", label: "직접 써보거나 몸으로 표현해요" },
+      { value: "reading", label: "여러 번 읽고 요약해요" },
+    ],
+  },
+  {
+    id: 4,
+    question: "시험 공부를 할 때 나는?",
+    options: [
+      { value: "visual", label: "마인드맵이나 도표를 만들어요" },
+      { value: "auditory", label: "친구들과 서로 설명해줘요" },
+      { value: "kinesthetic", label: "문제를 직접 풀면서 공부해요" },
+      { value: "reading", label: "노트를 정리하고 반복해서 읽어요" },
+    ],
+  },
+  {
+    id: 5,
+    question: "가장 재미있는 수업 방식은?",
+    options: [
+      { value: "visual", label: "영상이나 사진 자료를 보는 수업" },
+      { value: "auditory", label: "토론하거나 발표하는 수업" },
+      { value: "kinesthetic", label: "실험이나 만들기 활동 수업" },
+      { value: "reading", label: "책이나 자료를 읽고 분석하는 수업" },
+    ],
+  },
+  {
+    id: 6,
+    question: "복습을 할 때 나는?",
+    options: [
+      { value: "visual", label: "그림이나 표를 다시 그려봐요" },
+      { value: "auditory", label: "누군가에게 설명하듯이 말해봐요" },
+      { value: "kinesthetic", label: "문제를 다시 풀어봐요" },
+      { value: "reading", label: "노트를 다시 읽어봐요" },
+    ],
+  },
+] as const;
+
 // MBTI 16가지 유형 정의
 export const mbtiTypes = [
   { 

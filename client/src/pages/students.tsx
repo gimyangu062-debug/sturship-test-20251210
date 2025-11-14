@@ -30,6 +30,8 @@ import {
   learningStyles,
   mbtiTypes,
   mbtiQuestions,
+  animalTest1Questions,
+  learningStyleQuestions,
 } from "@shared/schema";
 import { QRCodeSVG } from "qrcode.react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -1553,14 +1555,52 @@ export default function Students() {
                 {testResultDialog.type === 'learning' && isLearningStyleResult(testResultData) && (
                   <div className="space-y-4">
                     <div className="p-4 bg-primary/10 rounded-lg">
-                      <div className="text-lg font-semibold">결과: {testResultData.learningStyle}</div>
+                      <div className="text-lg font-semibold flex items-center gap-2">
+                        <span className="text-2xl">{learningStyles.find(s => s.id.toLowerCase() === testResultData.learningStyle.toLowerCase())?.emoji}</span>
+                        <span>{testResultData.learningStyle}</span>
+                      </div>
                       <div className="text-sm text-muted-foreground mt-1">
                         {learningStyles.find(s => s.id.toLowerCase() === testResultData.learningStyle.toLowerCase())?.name}
                       </div>
                     </div>
-                    <div className="text-sm text-muted-foreground">
-                      각 질문별 답변이 저장되어 있습니다.
-                    </div>
+                    {typeof testResultData.answers === 'object' && testResultData.answers !== null ? (
+                      <div className="space-y-3">
+                        {learningStyleQuestions.map((q) => {
+                          const answerValue = (testResultData.answers as Record<number, string>)?.[q.id - 1];
+                          if (!answerValue) {
+                            return (
+                              <Card key={q.id}>
+                                <CardHeader className="pb-3">
+                                  <CardTitle className="text-sm font-medium">
+                                    질문 {q.id}. {q.question}
+                                  </CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                  <div className="text-sm text-muted-foreground">답변 없음</div>
+                                </CardContent>
+                              </Card>
+                            );
+                          }
+                          const selectedOption = q.options.find(opt => opt.value === answerValue);
+                          return (
+                            <Card key={q.id}>
+                              <CardHeader className="pb-3">
+                                <CardTitle className="text-sm font-medium">
+                                  질문 {q.id}. {q.question}
+                                </CardTitle>
+                              </CardHeader>
+                              <CardContent>
+                                <div className="text-sm">
+                                  선택: {selectedOption?.label || '알 수 없음'}
+                                </div>
+                              </CardContent>
+                            </Card>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="text-sm text-muted-foreground">질문별 답변 정보가 없습니다</div>
+                    )}
                   </div>
                 )}
                 {testResultDialog.type === 'animal1' && isAnimalTest1Result(testResultData) && (
@@ -1573,9 +1613,48 @@ export default function Students() {
                         {animalTypes.find(a => a.id === testResultData.animalType)?.description}
                       </div>
                     </div>
-                    <div className="text-sm text-muted-foreground">
-                      각 질문별 답변이 저장되어 있습니다.
-                    </div>
+                    {typeof testResultData.answers === 'object' && testResultData.answers !== null ? (
+                      <div className="space-y-3">
+                        {animalTest1Questions.map((q) => {
+                          const answerValue = (testResultData.answers as Record<number, string>)?.[q.id - 1];
+                          if (!answerValue) {
+                            return (
+                              <Card key={q.id}>
+                                <CardHeader className="pb-3">
+                                  <CardTitle className="text-sm font-medium">
+                                    질문 {q.id}. {q.question}
+                                  </CardTitle>
+                                </CardHeader>
+                                <CardContent>
+                                  <div className="text-sm text-muted-foreground">답변 없음</div>
+                                </CardContent>
+                              </Card>
+                            );
+                          }
+                          const selectedOption = q.options.find(opt => opt.value === answerValue);
+                          const animalInfo = animalTypes.find(a => a.id === answerValue);
+                          return (
+                            <Card key={q.id}>
+                              <CardHeader className="pb-3">
+                                <CardTitle className="text-sm font-medium">
+                                  질문 {q.id}. {q.question}
+                                </CardTitle>
+                              </CardHeader>
+                              <CardContent>
+                                <div className="flex items-center gap-2">
+                                  <div className="text-xl">{animalInfo?.emoji}</div>
+                                  <div className="text-sm">
+                                    {selectedOption?.label || '알 수 없음'}
+                                  </div>
+                                </div>
+                              </CardContent>
+                            </Card>
+                          );
+                        })}
+                      </div>
+                    ) : (
+                      <div className="text-sm text-muted-foreground">질문별 답변 정보가 없습니다</div>
+                    )}
                   </div>
                 )}
                 {testResultDialog.type === 'animal2' && isAnimalTest2Result(testResultData) && (
