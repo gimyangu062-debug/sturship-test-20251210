@@ -8,6 +8,7 @@ import { AppSidebar } from "@/components/app-sidebar";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import Students from "@/pages/students";
+import StudentDetail from "@/pages/student-detail";
 import Tests from "@/pages/tests";
 import Groups from "@/pages/groups";
 import Activities from "@/pages/activities";
@@ -22,6 +23,7 @@ function Router() {
     <Switch>
       <Route path="/" component={Home} />
       <Route path="/students" component={Students} />
+      <Route path="/students/:id" component={StudentDetail} />
       <Route path="/tests" component={Tests} />
       <Route path="/groups" component={Groups} />
       <Route path="/activities" component={Activities} />
