@@ -44,6 +44,7 @@ interface GroupOptions {
   groupCountMode: GroupCountMode;
   targetGroupCount?: number;
   groupPurpose?: GroupPurpose;
+  className?: string;
 }
 
 export default function Groups() {
@@ -58,10 +59,14 @@ export default function Groups() {
   const [groupCountMode, setGroupCountMode] = useState<GroupCountMode>("auto");
   const [groupCount, setGroupCount] = useState<number>(6);
   const [groupPurpose, setGroupPurpose] = useState<GroupPurpose>("discussion");
+  const [selectedClass, setSelectedClass] = useState<string>("all");
 
   const { data: students = [], isLoading } = useQuery<Student[]>({
     queryKey: ["/api/students"],
   });
+
+  // Get unique class names
+  const classNames = Array.from(new Set(students.map(s => s.className).filter(Boolean))).sort();
 
   const generateGroupMutation = useMutation({
     mutationFn: async (params: {
@@ -102,6 +107,7 @@ export default function Groups() {
       groupCountMode,
       targetGroupCount: groupCountMode === "manual" ? groupCount : undefined,
       groupPurpose: selectedMode === "advanced" ? groupPurpose : undefined,
+      className: selectedClass === "all" ? undefined : selectedClass,
     };
 
     generateGroupMutation.mutate({
@@ -375,6 +381,28 @@ export default function Groups() {
           </DialogHeader>
 
           <div className="space-y-6 py-4">
+            <div className="space-y-2">
+              <Label htmlFor="class-filter" className="text-sm font-medium">
+                반 선택
+              </Label>
+              <Select
+                value={selectedClass}
+                onValueChange={setSelectedClass}
+              >
+                <SelectTrigger id="class-filter" data-testid="select-class">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">전체 반</SelectItem>
+                  {classNames.map((className) => (
+                    <SelectItem key={className} value={className!}>
+                      {className}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+
             <div className="space-y-2">
               <Label htmlFor="group-size" className="text-sm font-medium">
                 모둠 인원

@@ -665,13 +665,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.status(400).json({ error: "Invalid mode. Must be 'basic' or 'advanced'" });
       }
 
-      const students = await storage.getAllStudents();
+      let students = await storage.getAllStudents();
       const { 
         targetGroupSize, 
         groupCountMode,
         targetGroupCount,
-        groupPurpose 
+        groupPurpose,
+        className
       } = options;
+
+      // Filter by class if specified
+      if (className && className !== "all") {
+        students = students.filter(s => s.className === className);
+      }
 
       // Require targetGroupSize
       if (!targetGroupSize || !Number.isInteger(targetGroupSize)) {
