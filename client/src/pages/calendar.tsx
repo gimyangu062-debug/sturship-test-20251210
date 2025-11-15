@@ -1,4 +1,4 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -13,10 +13,11 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { insertCalendarTaskSchema, type CalendarTask } from "@shared/schema";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, ChevronLeft, ChevronRight } from "lucide-react";
+import { Plus, ChevronLeft, ChevronRight, RefreshCw, Link as LinkIcon, Unlink } from "lucide-react";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, startOfWeek, endOfWeek, addMonths, subMonths, isSameMonth, isSameDay } from "date-fns";
 import { ko } from "date-fns/locale";
 import type { z } from "zod";
+import { useLocation } from "wouter";
 
 type InsertCalendarTask = z.infer<typeof insertCalendarTaskSchema>;
 
@@ -26,8 +27,48 @@ export default function CalendarPage() {
   const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
   const [isDetailDialogOpen, setIsDetailDialogOpen] = useState(false);
   const { toast } = useToast();
+  const [location] = useLocation();
 
   const yearMonth = format(currentMonth, "yyyy-MM");
+
+  // URL 파라미터 확인 (OAuth 콜백 처리)
+  useEffect(() => {
+    const params = new URLSearchParams(location.split('?')[1] || '');
+    const connected = params.get('connected');
+    const error = params.get('error');
+
+    if (connected === 'true') {
+      toast({
+        title: "Google Calendar 연결 완료",
+        description: "이제 일정을 동기화할 수 있습니다.",
+      });
+      // URL 파라미터 제거
+      window.history.replaceState({}, '', '/calendar');
+      // 연결 상태 다시 확인
+      queryClient.invalidateQueries({ queryKey: ["/api/google/status"] });
+    }
+
+    if (error === 'auth_failed') {
+      toast({
+        title: "Google Calendar 연결 실패",
+        description: "인증에 실패했습니다. 다시 시도해주세요.",
+        variant: "destructive",
+      });
+      window.history.replaceState({}, '', '/calendar');
+    }
+  }, [location, toast]);
+
+  // Google 연동 상태 확인
+  const { data: googleStatus } = useQuery<{ connected: boolean; expiryDate?: string }>({
+    queryKey: ["/api/google/status"],
+    queryFn: async () => {
+      const res = await fetch("/api/google/status", {
+        credentials: "include",
+      });
+      if (!res.ok) throw new Error("Failed to fetch Google status");
+      return await res.json();
+    },
+  });
 
   // 월별 태스크 가져오기
   const { data: monthTasks = [], isLoading } = useQuery<CalendarTask[]>({
@@ -98,6 +139,48 @@ export default function CalendarPage() {
     createMutation.mutate(data);
   };
 
+  // Google Calendar 동기화
+  const syncMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/google/sync", {});
+    },
+    onSuccess: (data: any) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/calendar-tasks"] });
+      toast({
+        title: "동기화 완료",
+        description: `${data.syncedCount}개의 일정을 가져왔습니다.`,
+      });
+    },
+    onError: () => {
+      toast({
+        title: "동기화 실패",
+        description: "Google Calendar와의 동기화에 실패했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  // Google Calendar 연결 해제
+  const disconnectMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/google/disconnect", {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/google/status"] });
+      toast({
+        title: "연결 해제 완료",
+        description: "Google Calendar 연결이 해제되었습니다.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "연결 해제 실패",
+        description: "오류가 발생했습니다. 다시 시도해주세요.",
+        variant: "destructive",
+      });
+    },
+  });
+
   // 캘린더 그리드를 위한 날짜 배열 생성
   const monthStart = startOfMonth(currentMonth);
   const monthEnd = endOfMonth(currentMonth);
@@ -120,14 +203,50 @@ export default function CalendarPage() {
           </p>
         </div>
 
-        <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
-          <DialogTrigger asChild>
-            <Button data-testid="button-add-task">
-              <Plus className="h-4 w-4 mr-2" />
-              기한추가
+        <div className="flex items-center gap-2">
+          {googleStatus?.connected ? (
+            <>
+              <Button
+                variant="outline"
+                size="default"
+                onClick={() => syncMutation.mutate()}
+                disabled={syncMutation.isPending}
+                data-testid="button-sync-google"
+              >
+                <RefreshCw className={`h-4 w-4 mr-2 ${syncMutation.isPending ? 'animate-spin' : ''}`} />
+                {syncMutation.isPending ? "동기화 중..." : "Google 동기화"}
+              </Button>
+              <Button
+                variant="outline"
+                size="default"
+                onClick={() => disconnectMutation.mutate()}
+                disabled={disconnectMutation.isPending}
+                data-testid="button-disconnect-google"
+              >
+                <Unlink className="h-4 w-4 mr-2" />
+                연결 해제
+              </Button>
+            </>
+          ) : (
+            <Button
+              variant="outline"
+              size="default"
+              onClick={() => window.location.href = '/auth/google'}
+              data-testid="button-connect-google"
+            >
+              <LinkIcon className="h-4 w-4 mr-2" />
+              Google Calendar 연결
             </Button>
-          </DialogTrigger>
-          <DialogContent data-testid="dialog-add-task">
+          )}
+
+          <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
+            <DialogTrigger asChild>
+              <Button data-testid="button-add-task">
+                <Plus className="h-4 w-4 mr-2" />
+                기한추가
+              </Button>
+            </DialogTrigger>
+            <DialogContent data-testid="dialog-add-task">
             <DialogHeader>
               <DialogTitle>새 일정 추가</DialogTitle>
             </DialogHeader>
@@ -209,6 +328,7 @@ export default function CalendarPage() {
             </Form>
           </DialogContent>
         </Dialog>
+        </div>
       </div>
 
       <Card>
