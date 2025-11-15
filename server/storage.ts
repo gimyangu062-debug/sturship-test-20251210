@@ -314,6 +314,7 @@ export class MemStorage implements IStorage {
     const id = randomUUID();
     const result: LearningStyleResult = {
       ...insertResult,
+      strategyScores: insertResult.strategyScores ?? null,
       id,
       completedAt: new Date().toISOString(),
     };
@@ -672,6 +673,7 @@ export class DbStorage implements IStorage {
 
     const result: LearningStyleResult = {
       ...insertResult,
+      strategyScores: insertResult.strategyScores ?? null,
       id,
       completedAt,
     };
