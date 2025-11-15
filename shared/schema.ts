@@ -97,6 +97,15 @@ export const activityEvaluations = pgTable("activity_evaluations", {
   evaluatedAt: text("evaluated_at").notNull(),
 });
 
+// 캘린더 태스크
+export const calendarTasks = pgTable("calendar_tasks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  title: text("title").notNull(),
+  description: text("description"),
+  dueDate: text("due_date").notNull(),
+  createdAt: text("created_at").notNull(),
+});
+
 // Insert Schemas
 export const insertStudentSchema = createInsertSchema(students).omit({
   id: true,
@@ -143,6 +152,11 @@ export const insertActivityEvaluationSchema = createInsertSchema(activityEvaluat
   evaluatedAt: true,
 });
 
+export const insertCalendarTaskSchema = createInsertSchema(calendarTasks).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type Student = typeof students.$inferSelect;
 export type InsertStudent = z.infer<typeof insertStudentSchema>;
@@ -160,6 +174,8 @@ export type GroupActivity = typeof groupActivities.$inferSelect;
 export type InsertGroupActivity = z.infer<typeof insertGroupActivitySchema>;
 export type ActivityEvaluation = typeof activityEvaluations.$inferSelect;
 export type InsertActivityEvaluation = z.infer<typeof insertActivityEvaluationSchema>;
+export type CalendarTask = typeof calendarTasks.$inferSelect;
+export type InsertCalendarTask = z.infer<typeof insertCalendarTaskSchema>;
 
 // 동물 유형 정의 (테스트1)
 export const animalTypes = [
