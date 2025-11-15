@@ -1,4 +1,4 @@
-import { Home, BookOpen, Brain, Sparkles } from "lucide-react";
+import { Home, Calendar, ClipboardList, User } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import {
   Sidebar,
@@ -18,19 +18,19 @@ const menuItems = [
     icon: Home,
   },
   {
-    title: "학습 전략 훈련",
-    url: "/learning-strategies",
-    icon: BookOpen,
+    title: "캘린더",
+    url: "/calendar",
+    icon: Calendar,
   },
   {
-    title: "MBTI 학습법",
-    url: "/mbti-recommendations",
-    icon: Brain,
+    title: "플래너",
+    url: "/planner",
+    icon: ClipboardList,
   },
   {
-    title: "동물 유형 가이드",
-    url: "/animal-type-guide",
-    icon: Sparkles,
+    title: "마이페이지",
+    url: "/my-page",
+    icon: User,
   },
 ];
 
