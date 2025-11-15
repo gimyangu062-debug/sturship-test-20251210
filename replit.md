@@ -5,7 +5,10 @@ Classmate Match is a Korean classroom management web application designed for te
 
 Key capabilities include:
 - Student management with unique test links and bulk import/export.
-- Two distinct animal personality type assessments and a learning style analysis test.
+- Two distinct animal personality type assessments, MBTI test, and a learning style analysis test (VARK).
+- Comprehensive learning resources with video links for learning strategies and style-specific materials.
+- Detailed animal type guides with personality traits, team collaboration tips, and personal growth advice.
+- MBTI-based learning recommendations and personalized study strategies.
 - Diversity-based automated group generation, including an advanced algorithm considering both animal type and learning style.
 - Group activity tracking and student evaluation.
 - A dashboard with statistical visualizations for insights into classroom dynamics.
@@ -42,10 +45,22 @@ Preferred communication style: Simple, everyday language.
 - **Animal Type Tests**:
     - **Test 1**: 5-question multiple-choice, mapping to 4 animal types (Lion, Dolphin, Owl, Elephant).
     - **Test 2**: PDF-based trait rating system (9 lines x 6 traits, 1-5 slider scale), mapping to 9 animal types (Tiger, Elephant, Cow, Dog, Eagle, Peacock, Owl, Deer, Monkey) with career guidance and compatibility data.
-- **Learning Style Test**: Scores based system for Visual, Auditory, Kinesthetic, Reading/Writing styles.
+- **MBTI Test**: 12-question assessment determining 4 personality dimensions (E/I, S/N, T/F, J/P) with 16 possible types.
+- **Learning Style Test**: Scores based system for Visual, Auditory, Kinesthetic, Reading/Writing styles (VARK).
 - **Group Generation Algorithms**:
     - **Basic**: Diversity-optimized distribution balancing animal types and group sizes.
     - **Advanced**: Multi-factor optimization considering both animal type and learning style for optimal group composition.
+
+### Educational Resources
+- **Learning Strategy Videos**: Curated resources for 5 evidence-based learning strategies (분산학습, 인출연습, 정교화, 교차학습, 구체적 예시) with YouTube search keywords and educational links.
+- **Learning Style Resources**: Style-specific materials for Visual, Auditory, Kinesthetic, and Reading/Writing learners.
+- **Animal Type Guide**: Comprehensive personality guide for all animal types with:
+    - Detailed personality traits and characteristics
+    - Compatible and conflicting personality types
+    - Team collaboration guidelines
+    - Personal growth tips and warnings
+    - Career recommendations
+- **MBTI Learning Strategies**: Type-specific study recommendations, strengths, challenges, and collaborative tips for all 16 MBTI types.
 
 ## External Dependencies
 
@@ -83,3 +98,11 @@ Preferred communication style: Simple, everyday language.
 - **date-fns**: Date manipulation.
 - **clsx**, **tailwind-merge**, **class-variance-authority**: CSS class utilities.
 - **nanoid**: Unique ID generation.
+
+## Recent Changes (November 15, 2025)
+- Added learning resources section to learning test results page with accordion-based organization
+- Created comprehensive animal type guide page with both test types (4 types and 9 types)
+- Integrated educational video resources for learning strategies and styles
+- Added MBTI learning recommendations page with personalized study strategies
+- Enhanced navigation with new sidebar menu items for educational resources
+- Implemented proper data-testid coverage for all interactive elements for testing support
