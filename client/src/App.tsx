@@ -19,6 +19,7 @@ import LearningTest from "@/pages/learning-test";
 import MbtiTest from "@/pages/mbti-test";
 import LearningStrategies from "@/pages/learning-strategies";
 import MbtiRecommendations from "@/pages/mbti-recommendations";
+import AnimalTypeGuide from "@/pages/animal-type-guide";
 
 function Router() {
   return (
@@ -36,6 +37,7 @@ function Router() {
       <Route path="/mbti-test/:linkId" component={MbtiTest} />
       <Route path="/learning-strategies" component={LearningStrategies} />
       <Route path="/mbti-recommendations" component={MbtiRecommendations} />
+      <Route path="/animal-type-guide" component={AnimalTypeGuide} />
       <Route component={NotFound} />
     </Switch>
   );

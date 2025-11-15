@@ -8,9 +8,11 @@ import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
-import { ChevronLeft, ChevronRight, Check, TrendingUp, TrendingDown, Brain, BookOpen, Clock, Lightbulb, Target, Users } from "lucide-react";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { ChevronLeft, ChevronRight, Check, TrendingUp, TrendingDown, Brain, BookOpen, Clock, Lightbulb, Target, Users, ExternalLink, Video } from "lucide-react";
 import { apiRequest } from "@/lib/queryClient";
 import { learningStyles } from "@shared/schema";
+import { learningStrategyVideos, learningStyleVideos } from "@shared/learningVideos";
 
 // 학습 스타일 질문 (기존)
 const styleQuestions = [
@@ -795,6 +797,113 @@ export default function LearningTest() {
               })}
             </TabsContent>
           </Tabs>
+
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-3">
+                <Video className="h-6 w-6 text-primary" />
+                <div>
+                  <CardTitle>학습 자료 및 훈련 동영상</CardTitle>
+                  <CardDescription>학습 전략과 스타일별 추천 자료를 확인하세요</CardDescription>
+                </div>
+              </div>
+            </CardHeader>
+            <CardContent>
+              <Accordion type="multiple" className="w-full">
+                <AccordionItem value="strategies" data-testid="accordion-strategies">
+                  <AccordionTrigger className="text-lg font-semibold" data-testid="trigger-strategies">
+                    <div className="flex items-center gap-2">
+                      <Target className="h-5 w-5 text-primary" />
+                      <span>학습 전략 훈련 자료</span>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-4 pt-4">
+                    {Object.entries(learningStrategyVideos).map(([key, strategy]) => (
+                      <div key={key} className="border-l-4 border-primary pl-4 space-y-3" data-testid={`strategy-${key}`}>
+                        <div>
+                          <h4 className="font-semibold text-base">{strategy.title}</h4>
+                          <p className="text-sm text-muted-foreground">{strategy.description}</p>
+                        </div>
+                        <div className="space-y-2">
+                          {strategy.resources.map((resource, idx) => (
+                            <a
+                              key={idx}
+                              href={resource.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-start gap-3 p-3 rounded-lg border hover-elevate active-elevate-2 group"
+                              data-testid={`link-strategy-${key}-${idx}`}
+                            >
+                              <Badge variant={resource.type === "concept" ? "default" : "secondary"} className="text-xs px-2 py-0.5 no-default-active-elevate">
+                                {resource.type === "concept" ? "개념" : "실습"}
+                              </Badge>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-medium text-sm">{resource.title}</span>
+                                  <ExternalLink className="h-3 w-3 text-muted-foreground group-hover:text-primary" />
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-1">{resource.description}</p>
+                              </div>
+                            </a>
+                          ))}
+                        </div>
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                          <Video className="h-4 w-4" />
+                          <span>YouTube 검색: {strategy.youtubeSearch}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </AccordionContent>
+                </AccordionItem>
+
+                <AccordionItem value="styles" data-testid="accordion-styles">
+                  <AccordionTrigger className="text-lg font-semibold" data-testid="trigger-styles">
+                    <div className="flex items-center gap-2">
+                      <Brain className="h-5 w-5 text-primary" />
+                      <span>학습 스타일별 자료</span>
+                    </div>
+                  </AccordionTrigger>
+                  <AccordionContent className="space-y-4 pt-4">
+                    {Object.entries(learningStyleVideos).map(([key, style]) => (
+                      <div key={key} className="border-l-4 border-secondary pl-4 space-y-3" data-testid={`style-${key}`}>
+                        <div>
+                          <h4 className="font-semibold text-base">{style.title}</h4>
+                          <p className="text-sm text-muted-foreground">{style.description}</p>
+                        </div>
+                        <div className="space-y-2">
+                          {style.resources.map((resource, idx) => (
+                            <a
+                              key={idx}
+                              href={resource.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="flex items-start gap-3 p-3 rounded-lg border hover-elevate active-elevate-2 group"
+                              data-testid={`link-style-${key}-${idx}`}
+                            >
+                              <Badge variant={resource.type === "strategy" ? "default" : "secondary"} className="text-xs px-2 py-0.5 no-default-active-elevate">
+                                {resource.type === "strategy" ? "전략" : "실습"}
+                              </Badge>
+                              <div className="flex-1 min-w-0">
+                                <div className="flex items-center gap-2">
+                                  <span className="font-medium text-sm">{resource.title}</span>
+                                  <ExternalLink className="h-3 w-3 text-muted-foreground group-hover:text-primary" />
+                                </div>
+                                <p className="text-xs text-muted-foreground mt-1">{resource.description}</p>
+                              </div>
+                            </a>
+                          ))}
+                        </div>
+                        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                          <Video className="h-4 w-4" />
+                          <span>YouTube 검색: {style.youtubeSearch}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </AccordionContent>
+                </AccordionItem>
+              </Accordion>
+            </CardContent>
+          </Card>
 
           <Card>
             <CardContent className="pt-6 text-center space-y-2">

@@ -1,4 +1,4 @@
-import { Home, Users, FileText, UsersRound, ClipboardList, BarChart3, BookOpen, Brain } from "lucide-react";
+import { Home, Users, FileText, UsersRound, ClipboardList, BarChart3, BookOpen, Brain, Sparkles } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import {
   Sidebar,
@@ -51,6 +51,11 @@ const menuItems = [
     title: "MBTI 학습법",
     url: "/mbti-recommendations",
     icon: Brain,
+  },
+  {
+    title: "동물 유형 가이드",
+    url: "/animal-type-guide",
+    icon: Sparkles,
   },
 ];
 
