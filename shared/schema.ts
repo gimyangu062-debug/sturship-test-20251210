@@ -104,6 +104,17 @@ export const calendarTasks = pgTable("calendar_tasks", {
   description: text("description"),
   dueDate: text("due_date").notNull(),
   createdAt: text("created_at").notNull(),
+  source: text("source").default("manual"),
+  googleEventId: text("google_event_id"),
+});
+
+// Google 연동 토큰
+export const googleTokens = pgTable("google_tokens", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  accessToken: text("access_token").notNull(),
+  refreshToken: text("refresh_token"),
+  expiryDate: text("expiry_date").notNull(),
+  updatedAt: text("updated_at").notNull(),
 });
 
 // Insert Schemas
@@ -155,6 +166,13 @@ export const insertActivityEvaluationSchema = createInsertSchema(activityEvaluat
 export const insertCalendarTaskSchema = createInsertSchema(calendarTasks).omit({
   id: true,
   createdAt: true,
+  source: true,
+  googleEventId: true,
+});
+
+export const insertGoogleTokenSchema = createInsertSchema(googleTokens).omit({
+  id: true,
+  updatedAt: true,
 });
 
 // Types
@@ -176,6 +194,8 @@ export type ActivityEvaluation = typeof activityEvaluations.$inferSelect;
 export type InsertActivityEvaluation = z.infer<typeof insertActivityEvaluationSchema>;
 export type CalendarTask = typeof calendarTasks.$inferSelect;
 export type InsertCalendarTask = z.infer<typeof insertCalendarTaskSchema>;
+export type GoogleToken = typeof googleTokens.$inferSelect;
+export type InsertGoogleToken = z.infer<typeof insertGoogleTokenSchema>;
 
 // 동물 유형 정의 (테스트1)
 export const animalTypes = [

@@ -99,6 +99,9 @@ Preferred communication style: Simple, everyday language.
 - **clsx**, **tailwind-merge**, **class-variance-authority**: CSS class utilities.
 - **nanoid**: Unique ID generation.
 
+## Integration Notes
+- **Google Calendar Integration**: User declined to use Replit's built-in Google Calendar connector. Manual OAuth2 integration with googleapis package will be implemented instead using user-provided credentials stored as secrets.
+
 ## Recent Changes (November 15, 2025)
 - Added learning resources section to learning test results page with accordion-based organization
 - Created comprehensive animal type guide page with both test types (4 types and 9 types)
@@ -106,3 +109,6 @@ Preferred communication style: Simple, everyday language.
 - Added MBTI learning recommendations page with personalized study strategies
 - Enhanced navigation with new sidebar menu items for educational resources
 - Implemented proper data-testid coverage for all interactive elements for testing support
+- Implemented calendar functionality with month/year selection, task display in grid, and popup dialogs
+- Fixed backend month filtering with proper range queries and input validation
+- Resolved timezone issues in date filtering using deterministic string-based ranges

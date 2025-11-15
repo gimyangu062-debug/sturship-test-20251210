@@ -17,6 +17,8 @@ import {
   type InsertActivityEvaluation,
   type CalendarTask,
   type InsertCalendarTask,
+  type GoogleToken,
+  type InsertGoogleToken,
   students,
   animalTest1Results,
   animalTest2Results,
@@ -26,6 +28,7 @@ import {
   groupActivities,
   activityEvaluations,
   calendarTasks,
+  googleTokens,
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
@@ -128,6 +131,11 @@ export interface IStorage {
   getCalendarTasksByDate(date: string): Promise<CalendarTask[]>;
   getCalendarTasksByMonth(yearMonth: string): Promise<CalendarTask[]>;
   createCalendarTask(task: InsertCalendarTask): Promise<CalendarTask>;
+  
+  // Google Tokens
+  getGoogleToken(): Promise<GoogleToken | undefined>;
+  saveGoogleToken(token: InsertGoogleToken): Promise<GoogleToken>;
+  deleteGoogleToken(): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -140,6 +148,7 @@ export class MemStorage implements IStorage {
   private groupActivities: Map<string, GroupActivity>;
   private activityEvaluations: Map<string, ActivityEvaluation>;
   private calendarTasks: Map<string, CalendarTask>;
+  private googleToken: GoogleToken | undefined;
 
   constructor() {
     this.students = new Map();
@@ -151,6 +160,7 @@ export class MemStorage implements IStorage {
     this.groupActivities = new Map();
     this.activityEvaluations = new Map();
     this.calendarTasks = new Map();
+    this.googleToken = undefined;
   }
 
   // Students
@@ -509,10 +519,35 @@ export class MemStorage implements IStorage {
       description: insertTask.description ?? null,
       id,
       createdAt: new Date().toISOString(),
+      source: "manual",
+      googleEventId: null,
     };
 
     this.calendarTasks.set(id, task);
     return task;
+  }
+
+  // Google Tokens
+  async getGoogleToken(): Promise<GoogleToken | undefined> {
+    return this.googleToken;
+  }
+
+  async saveGoogleToken(insertToken: InsertGoogleToken): Promise<GoogleToken> {
+    const id = randomUUID();
+    const token: GoogleToken = {
+      ...insertToken,
+      refreshToken: insertToken.refreshToken ?? null,
+      id,
+      updatedAt: new Date().toISOString(),
+    };
+    
+    this.googleToken = token;
+    return token;
+  }
+
+  async deleteGoogleToken(): Promise<boolean> {
+    this.googleToken = undefined;
+    return true;
   }
 }
 
@@ -882,10 +917,41 @@ export class DbStorage implements IStorage {
       description: insertTask.description ?? null,
       id,
       createdAt,
+      source: "manual",
+      googleEventId: null,
     };
 
     await db.insert(calendarTasks).values(task);
     return task;
+  }
+
+  // Google Tokens
+  async getGoogleToken(): Promise<GoogleToken | undefined> {
+    const result = await db.select().from(googleTokens).limit(1);
+    return result[0];
+  }
+
+  async saveGoogleToken(insertToken: InsertGoogleToken): Promise<GoogleToken> {
+    // Delete existing tokens first (we only keep one)
+    await db.delete(googleTokens);
+    
+    const id = randomUUID();
+    const updatedAt = new Date().toISOString();
+    
+    const token: GoogleToken = {
+      ...insertToken,
+      refreshToken: insertToken.refreshToken ?? null,
+      id,
+      updatedAt,
+    };
+    
+    await db.insert(googleTokens).values(token);
+    return token;
+  }
+
+  async deleteGoogleToken(): Promise<boolean> {
+    const result = await db.delete(googleTokens);
+    return true;
   }
 }
 
