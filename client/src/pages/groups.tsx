@@ -106,6 +106,7 @@ export default function Groups() {
   const openConfigDialog = (mode: GroupMode, testType: "test1" | "test2") => {
     setSelectedMode(mode);
     setSelectedTestType(testType);
+    setSelectedClass(viewFilter); // Initialize dialog class selection from page filter
     setConfigDialogOpen(true);
   };
 
