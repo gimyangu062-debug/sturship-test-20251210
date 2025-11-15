@@ -1,4 +1,4 @@
-import { Home, Users, FileText, UsersRound, ClipboardList, BarChart3, BookOpen, Brain, Sparkles } from "lucide-react";
+import { Home, BookOpen, Brain, Sparkles } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import {
   Sidebar,
@@ -16,31 +16,6 @@ const menuItems = [
     title: "홈",
     url: "/",
     icon: Home,
-  },
-  {
-    title: "학생 관리",
-    url: "/students",
-    icon: Users,
-  },
-  {
-    title: "테스트 관리",
-    url: "/tests",
-    icon: FileText,
-  },
-  {
-    title: "모둠 관리",
-    url: "/groups",
-    icon: UsersRound,
-  },
-  {
-    title: "활동 기록",
-    url: "/activities",
-    icon: ClipboardList,
-  },
-  {
-    title: "결과 대시보드",
-    url: "/dashboard",
-    icon: BarChart3,
   },
   {
     title: "학습 전략 훈련",

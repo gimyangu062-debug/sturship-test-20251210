@@ -7,12 +7,6 @@ import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
-import Students from "@/pages/students";
-import StudentDetail from "@/pages/student-detail";
-import Tests from "@/pages/tests";
-import Groups from "@/pages/groups";
-import Activities from "@/pages/activities";
-import Dashboard from "@/pages/dashboard";
 import AnimalTest1 from "@/pages/animal-test1";
 import AnimalTest2 from "@/pages/animal-test2";
 import LearningTest from "@/pages/learning-test";
@@ -25,12 +19,6 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
-      <Route path="/students" component={Students} />
-      <Route path="/students/:id" component={StudentDetail} />
-      <Route path="/tests" component={Tests} />
-      <Route path="/groups" component={Groups} />
-      <Route path="/activities" component={Activities} />
-      <Route path="/dashboard" component={Dashboard} />
       <Route path="/test1/:linkId" component={AnimalTest1} />
       <Route path="/test2/:linkId" component={AnimalTest2} />
       <Route path="/learning-test/:linkId" component={LearningTest} />
