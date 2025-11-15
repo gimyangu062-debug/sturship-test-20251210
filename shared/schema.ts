@@ -19,9 +19,9 @@ export const students = pgTable("students", {
   mbtiNotes: text("mbti_notes"),
   group1: integer("group_1"),
   group2: integer("group_2"),
-  testLink1: text("test_link_1").notNull(),
-  testLink2: text("test_link_2").notNull(),
-  learningTestLink: text("learning_test_link").notNull(),
+  testLink1: text("test_link_1"),
+  testLink2: text("test_link_2"),
+  learningTestLink: text("learning_test_link"),
   mbtiTestLink: text("mbti_test_link"),
 });
 
