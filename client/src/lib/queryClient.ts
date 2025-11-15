@@ -1,9 +1,26 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
 
+class ApiError extends Error {
+  response: { status: number; data: any };
+  
+  constructor(status: number, data: any) {
+    super(`${status}: ${typeof data === 'string' ? data : JSON.stringify(data)}`);
+    this.response = { status, data };
+  }
+}
+
 async function throwIfResNotOk(res: Response) {
   if (!res.ok) {
-    const text = (await res.text()) || res.statusText;
-    throw new Error(`${res.status}: ${text}`);
+    let data: any;
+    const contentType = res.headers.get('content-type');
+    
+    if (contentType?.includes('application/json')) {
+      data = await res.json();
+    } else {
+      data = await res.text() || res.statusText;
+    }
+    
+    throw new ApiError(res.status, data);
   }
 }
 

@@ -16,6 +16,57 @@ const SCOPES = [
   'https://www.googleapis.com/auth/calendar.events.readonly'
 ];
 
+// Helper function to ensure fresh access token with auto-refresh
+async function getAuthenticatedOAuth2Client() {
+  const token = await storage.getGoogleToken();
+  
+  if (!token) {
+    throw new Error('NOT_CONNECTED');
+  }
+
+  oauth2Client.setCredentials({
+    access_token: token.accessToken,
+    refresh_token: token.refreshToken ?? undefined,
+    expiry_date: new Date(token.expiryDate).getTime(),
+  });
+
+  // Check if token is expired or about to expire (within 5 minutes)
+  const expiryTime = new Date(token.expiryDate).getTime();
+  const now = Date.now();
+  const fiveMinutes = 5 * 60 * 1000;
+
+  if (expiryTime - now < fiveMinutes) {
+    if (!token.refreshToken) {
+      throw new Error('TOKEN_EXPIRED_NO_REFRESH');
+    }
+
+    try {
+      const { credentials } = await oauth2Client.refreshAccessToken();
+      
+      // Update token in storage
+      await storage.updateGoogleToken({
+        accessToken: credentials.access_token!,
+        expiryDate: new Date(credentials.expiry_date!).toISOString(),
+      });
+
+      oauth2Client.setCredentials(credentials);
+    } catch (error) {
+      console.error('Failed to refresh token:', error);
+      
+      // Clear refresh token and expire access token immediately
+      // so requiresReauth and isExpired both become true
+      await storage.updateGoogleToken({
+        refreshToken: null,
+        expiryDate: new Date().toISOString(),
+      });
+      
+      throw new Error('TOKEN_REFRESH_FAILED');
+    }
+  }
+
+  return oauth2Client;
+}
+
 export async function registerRoutes(app: Express): Promise<Server> {
   // Google OAuth Routes
   app.get("/auth/google", (req, res) => {
@@ -56,9 +107,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/google/status", async (req, res) => {
     try {
       const token = await storage.getGoogleToken();
+      
+      // Disable caching and ETag to ensure fresh requiresReauth state
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+      res.removeHeader('ETag');
+      
+      if (!token) {
+        return res.json({ 
+          connected: false,
+          requiresReauth: false
+        });
+      }
+
+      // Check if token is expired
+      const expiryTime = new Date(token.expiryDate).getTime();
+      const now = Date.now();
+      const isExpired = expiryTime <= now;
+      const hasRefreshToken = !!token.refreshToken;
+
+      // Require reauth if:
+      // 1. Token is expired and no refresh token exists
+      // 2. No refresh token exists (regardless of expiry, since refresh will fail)
+      const requiresReauth = !hasRefreshToken;
+
       res.json({ 
-        connected: !!token,
-        expiryDate: token?.expiryDate
+        connected: true,
+        expiryDate: token.expiryDate,
+        isExpired,
+        requiresReauth
       });
     } catch (error) {
       res.status(500).json({ error: "Failed to check status" });
@@ -67,21 +145,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/google/sync", async (req, res) => {
     try {
-      const token = await storage.getGoogleToken();
+      const authenticatedClient = await getAuthenticatedOAuth2Client();
       
-      if (!token) {
-        return res.status(401).json({ error: "Not connected to Google Calendar" });
-      }
-
-      // 토큰 설정
-      oauth2Client.setCredentials({
-        access_token: token.accessToken,
-        refresh_token: token.refreshToken ?? undefined,
-        expiry_date: new Date(token.expiryDate).getTime(),
-      });
-
       // Calendar API 클라이언트
-      const calendar = google.calendar({ version: 'v3', auth: oauth2Client });
+      const calendar = google.calendar({ version: 'v3', auth: authenticatedClient });
 
       // 현재 날짜부터 30일 후까지 이벤트 가져오기
       const now = new Date();
@@ -98,31 +165,71 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       const events = response.data.items || [];
       
-      // Google Calendar 이벤트를 캘린더 태스크로 변환
-      const syncedTasks = [];
+      // Google Calendar 이벤트를 캘린더 태스크로 변환 (중복 방지)
+      let syncedCount = 0;
+      let updatedCount = 0;
+      
       for (const event of events) {
-        if (!event.start || !event.summary) continue;
+        if (!event.start || !event.summary || !event.id) continue;
         
         const dueDate = event.start.date || event.start.dateTime?.split('T')[0];
         if (!dueDate) continue;
 
-        const task = await storage.createCalendarTask({
-          title: event.summary,
-          description: event.description || null,
-          dueDate: dueDate,
-        });
+        // 이미 동기화된 이벤트인지 확인
+        const existingTask = await storage.getCalendarTaskByGoogleEventId(event.id);
         
-        // source와 googleEventId 업데이트 필요 (별도 메서드 추가 필요)
-        syncedTasks.push(task);
+        if (existingTask) {
+          // 기존 태스크 업데이트
+          await storage.updateCalendarTask(existingTask.id, {
+            title: event.summary,
+            description: event.description || null,
+            dueDate: dueDate,
+          });
+          updatedCount++;
+        } else {
+          // 새 태스크 생성
+          const newTask = await storage.createCalendarTask({
+            title: event.summary,
+            description: event.description || null,
+            dueDate: dueDate,
+          });
+          
+          // source와 googleEventId 업데이트
+          await storage.updateCalendarTask(newTask.id, {
+            source: "google",
+            googleEventId: event.id,
+          });
+          syncedCount++;
+        }
       }
 
       res.json({ 
         message: "Sync completed",
-        syncedCount: syncedTasks.length,
-        tasks: syncedTasks
+        syncedCount,
+        updatedCount,
+        totalEvents: events.length
       });
-    } catch (error) {
+    } catch (error: any) {
       console.error('Error syncing calendar:', error);
+      
+      if (error.message === 'NOT_CONNECTED') {
+        return res.status(401).json({ error: "Not connected to Google Calendar" });
+      }
+      
+      if (error.message === 'TOKEN_EXPIRED_NO_REFRESH') {
+        return res.status(401).json({ 
+          error: "Token expired and no refresh token available. Please reconnect.",
+          requiresReauth: true
+        });
+      }
+      
+      if (error.message === 'TOKEN_REFRESH_FAILED') {
+        return res.status(401).json({ 
+          error: "Failed to refresh access token. Please reconnect.",
+          requiresReauth: true
+        });
+      }
+      
       res.status(500).json({ error: "Failed to sync calendar" });
     }
   });

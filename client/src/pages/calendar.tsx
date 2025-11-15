@@ -13,7 +13,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { insertCalendarTaskSchema, type CalendarTask } from "@shared/schema";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, ChevronLeft, ChevronRight, RefreshCw, Link as LinkIcon, Unlink } from "lucide-react";
+import { Plus, ChevronLeft, ChevronRight, RefreshCw, Link as LinkIcon, Unlink, AlertCircle } from "lucide-react";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, startOfWeek, endOfWeek, addMonths, subMonths, isSameMonth, isSameDay } from "date-fns";
 import { ko } from "date-fns/locale";
 import type { z } from "zod";
@@ -59,7 +59,12 @@ export default function CalendarPage() {
   }, [location, toast]);
 
   // Google 연동 상태 확인
-  const { data: googleStatus } = useQuery<{ connected: boolean; expiryDate?: string }>({
+  const { data: googleStatus } = useQuery<{ 
+    connected: boolean; 
+    expiryDate?: string;
+    isExpired?: boolean;
+    requiresReauth?: boolean;
+  }>({
     queryKey: ["/api/google/status"],
     queryFn: async () => {
       const res = await fetch("/api/google/status", {
@@ -142,21 +147,36 @@ export default function CalendarPage() {
   // Google Calendar 동기화
   const syncMutation = useMutation({
     mutationFn: async () => {
-      return await apiRequest("POST", "/api/google/sync", {});
+      const res = await apiRequest("POST", "/api/google/sync", {});
+      return await res.json();
     },
     onSuccess: (data: any) => {
       queryClient.invalidateQueries({ queryKey: ["/api/calendar-tasks"] });
+      const message = data.updatedCount > 0
+        ? `${data.syncedCount}개의 새 일정을 추가하고 ${data.updatedCount}개를 업데이트했습니다.`
+        : `${data.syncedCount}개의 일정을 가져왔습니다.`;
       toast({
         title: "동기화 완료",
-        description: `${data.syncedCount}개의 일정을 가져왔습니다.`,
+        description: message,
       });
     },
-    onError: () => {
-      toast({
-        title: "동기화 실패",
-        description: "Google Calendar와의 동기화에 실패했습니다.",
-        variant: "destructive",
-      });
+    onError: (error: any) => {
+      const errorData = error?.response?.data;
+      
+      if (errorData?.requiresReauth) {
+        toast({
+          title: "재인증 필요",
+          description: "토큰이 만료되었습니다. Google Calendar를 다시 연결해주세요.",
+          variant: "destructive",
+        });
+        queryClient.invalidateQueries({ queryKey: ["/api/google/status"] });
+      } else {
+        toast({
+          title: "동기화 실패",
+          description: errorData?.error || "Google Calendar와의 동기화에 실패했습니다.",
+          variant: "destructive",
+        });
+      }
     },
   });
 
@@ -206,11 +226,22 @@ export default function CalendarPage() {
         <div className="flex items-center gap-2">
           {googleStatus?.connected ? (
             <>
+              {googleStatus?.requiresReauth && (
+                <Button
+                  variant="destructive"
+                  size="default"
+                  onClick={() => window.location.href = '/auth/google'}
+                  data-testid="button-reconnect-google"
+                >
+                  <AlertCircle className="h-4 w-4 mr-2" />
+                  재연결 필요
+                </Button>
+              )}
               <Button
                 variant="outline"
                 size="default"
                 onClick={() => syncMutation.mutate()}
-                disabled={syncMutation.isPending}
+                disabled={syncMutation.isPending || googleStatus?.requiresReauth}
                 data-testid="button-sync-google"
               >
                 <RefreshCw className={`h-4 w-4 mr-2 ${syncMutation.isPending ? 'animate-spin' : ''}`} />
