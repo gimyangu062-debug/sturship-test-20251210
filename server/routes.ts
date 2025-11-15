@@ -70,11 +70,17 @@ async function getAuthenticatedOAuth2Client() {
 export async function registerRoutes(app: Express): Promise<Server> {
   // Google OAuth Routes
   app.get("/auth/google", (req, res) => {
+    console.log('[Google OAuth] Starting authentication flow');
+    console.log('[Google OAuth] Client ID:', process.env.GOOGLE_CLIENT_ID?.substring(0, 20) + '...');
+    console.log('[Google OAuth] Redirect URI:', `${process.env.REPL_SLUG ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co` : 'http://localhost:5000'}/auth/google/callback`);
+    
     const authUrl = oauth2Client.generateAuthUrl({
       access_type: 'offline',
       scope: SCOPES,
       prompt: 'consent'
     });
+    
+    console.log('[Google OAuth] Generated auth URL:', authUrl.substring(0, 100) + '...');
     res.redirect(authUrl);
   });
 
