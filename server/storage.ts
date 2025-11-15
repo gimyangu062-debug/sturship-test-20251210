@@ -15,6 +15,8 @@ import {
   type InsertGroupActivity,
   type ActivityEvaluation,
   type InsertActivityEvaluation,
+  type CalendarTask,
+  type InsertCalendarTask,
   students,
   animalTest1Results,
   animalTest2Results,
@@ -23,6 +25,7 @@ import {
   groups,
   groupActivities,
   activityEvaluations,
+  calendarTasks,
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
@@ -119,6 +122,11 @@ export interface IStorage {
   createEvaluation(evaluation: InsertActivityEvaluation): Promise<ActivityEvaluation>;
   updateEvaluation(id: string, data: Partial<ActivityEvaluation>): Promise<ActivityEvaluation | undefined>;
   deleteEvaluation(id: string): Promise<boolean>;
+
+  // Calendar Tasks
+  getAllCalendarTasks(): Promise<CalendarTask[]>;
+  getCalendarTasksByDate(date: string): Promise<CalendarTask[]>;
+  createCalendarTask(task: InsertCalendarTask): Promise<CalendarTask>;
 }
 
 export class MemStorage implements IStorage {
@@ -130,6 +138,7 @@ export class MemStorage implements IStorage {
   private groups: Map<string, Group>;
   private groupActivities: Map<string, GroupActivity>;
   private activityEvaluations: Map<string, ActivityEvaluation>;
+  private calendarTasks: Map<string, CalendarTask>;
 
   constructor() {
     this.students = new Map();
@@ -140,6 +149,7 @@ export class MemStorage implements IStorage {
     this.groups = new Map();
     this.groupActivities = new Map();
     this.activityEvaluations = new Map();
+    this.calendarTasks = new Map();
   }
 
   // Students
@@ -466,6 +476,29 @@ export class MemStorage implements IStorage {
 
   async deleteEvaluation(id: string): Promise<boolean> {
     return this.activityEvaluations.delete(id);
+  }
+
+  // Calendar Tasks
+  async getAllCalendarTasks(): Promise<CalendarTask[]> {
+    return Array.from(this.calendarTasks.values());
+  }
+
+  async getCalendarTasksByDate(date: string): Promise<CalendarTask[]> {
+    const tasks = Array.from(this.calendarTasks.values());
+    return tasks.filter((t) => t.dueDate === date);
+  }
+
+  async createCalendarTask(insertTask: InsertCalendarTask): Promise<CalendarTask> {
+    const id = randomUUID();
+    const task: CalendarTask = {
+      ...insertTask,
+      description: insertTask.description ?? null,
+      id,
+      createdAt: new Date().toISOString(),
+    };
+
+    this.calendarTasks.set(id, task);
+    return task;
   }
 }
 
@@ -796,6 +829,31 @@ export class DbStorage implements IStorage {
   async deleteEvaluation(id: string): Promise<boolean> {
     const result = await db.delete(activityEvaluations).where(eq(activityEvaluations.id, id)).returning();
     return result.length > 0;
+  }
+
+  // Calendar Tasks
+  async getAllCalendarTasks(): Promise<CalendarTask[]> {
+    return await db.select().from(calendarTasks);
+  }
+
+  async getCalendarTasksByDate(date: string): Promise<CalendarTask[]> {
+    const result = await db.select().from(calendarTasks).where(eq(calendarTasks.dueDate, date));
+    return result;
+  }
+
+  async createCalendarTask(insertTask: InsertCalendarTask): Promise<CalendarTask> {
+    const id = randomUUID();
+    const createdAt = new Date().toISOString();
+
+    const task: CalendarTask = {
+      ...insertTask,
+      description: insertTask.description ?? null,
+      id,
+      createdAt,
+    };
+
+    await db.insert(calendarTasks).values(task);
+    return task;
   }
 }
 
