@@ -19,6 +19,8 @@ import {
   type InsertCalendarTask,
   type GoogleToken,
   type InsertGoogleToken,
+  type User,
+  type InsertUser,
   students,
   animalTest1Results,
   animalTest2Results,
@@ -29,6 +31,7 @@ import {
   activityEvaluations,
   calendarTasks,
   googleTokens,
+  users,
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
@@ -139,6 +142,12 @@ export interface IStorage {
   saveGoogleToken(token: InsertGoogleToken): Promise<GoogleToken>;
   updateGoogleToken(data: Partial<GoogleToken>): Promise<GoogleToken | undefined>;
   deleteGoogleToken(): Promise<boolean>;
+
+  // Users
+  getUserByGoogleId(googleId: string): Promise<User | undefined>;
+  getUserById(id: string): Promise<User | undefined>;
+  createUser(user: InsertUser): Promise<User>;
+  updateUserLastLogin(id: string): Promise<User | undefined>;
 }
 
 export class MemStorage implements IStorage {
@@ -152,6 +161,7 @@ export class MemStorage implements IStorage {
   private activityEvaluations: Map<string, ActivityEvaluation>;
   private calendarTasks: Map<string, CalendarTask>;
   private googleToken: GoogleToken | undefined;
+  private users: Map<string, User>;
 
   constructor() {
     this.students = new Map();
@@ -164,6 +174,7 @@ export class MemStorage implements IStorage {
     this.activityEvaluations = new Map();
     this.calendarTasks = new Map();
     this.googleToken = undefined;
+    this.users = new Map();
   }
 
   // Students
@@ -578,6 +589,42 @@ export class MemStorage implements IStorage {
   async deleteGoogleToken(): Promise<boolean> {
     this.googleToken = undefined;
     return true;
+  }
+
+  // Users
+  async getUserByGoogleId(googleId: string): Promise<User | undefined> {
+    const allUsers = Array.from(this.users.values());
+    return allUsers.find(user => user.googleId === googleId);
+  }
+
+  async getUserById(id: string): Promise<User | undefined> {
+    return this.users.get(id);
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const id = randomUUID();
+    const now = new Date().toISOString();
+    const user: User = {
+      ...insertUser,
+      id,
+      createdAt: now,
+      lastLoginAt: now,
+      picture: insertUser.picture ?? null,
+    };
+    this.users.set(id, user);
+    return user;
+  }
+
+  async updateUserLastLogin(id: string): Promise<User | undefined> {
+    const user = this.users.get(id);
+    if (!user) return undefined;
+    
+    const updatedUser: User = {
+      ...user,
+      lastLoginAt: new Date().toISOString(),
+    };
+    this.users.set(id, updatedUser);
+    return updatedUser;
   }
 }
 
@@ -1006,6 +1053,37 @@ export class DbStorage implements IStorage {
   async deleteGoogleToken(): Promise<boolean> {
     const result = await db.delete(googleTokens);
     return true;
+  }
+
+  // Users
+  async getUserByGoogleId(googleId: string): Promise<User | undefined> {
+    const result = await db.select().from(users).where(eq(users.googleId, googleId)).limit(1);
+    return result[0];
+  }
+
+  async getUserById(id: string): Promise<User | undefined> {
+    const result = await db.select().from(users).where(eq(users.id, id)).limit(1);
+    return result[0];
+  }
+
+  async createUser(insertUser: InsertUser): Promise<User> {
+    const id = randomUUID();
+    const now = new Date().toISOString();
+    const result = await db.insert(users).values({
+      ...insertUser,
+      id,
+      createdAt: now,
+      lastLoginAt: now,
+    }).returning();
+    return result[0];
+  }
+
+  async updateUserLastLogin(id: string): Promise<User | undefined> {
+    const result = await db.update(users)
+      .set({ lastLoginAt: new Date().toISOString() })
+      .where(eq(users.id, id))
+      .returning();
+    return result[0];
   }
 }
 
