@@ -6,9 +6,10 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { useToast } from "@/hooks/use-toast";
-import { Shuffle, Users, ChevronDown, Settings } from "lucide-react";
+import { Shuffle, Users, ChevronDown, Settings, Info } from "lucide-react";
 import { queryClient, apiRequest } from "@/lib/queryClient";
-import type { Student } from "@shared/schema";
+import type { Student, Group } from "@shared/schema";
+import { animalTypes, animalTypes2, mbtiTypes } from "@shared/schema";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -34,6 +35,7 @@ import {
 } from "@/components/ui/select";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { ScrollArea } from "@/components/ui/scroll-area";
 
 type GroupMode = "basic" | "advanced";
 type GroupPurpose = "discussion" | "project" | "cooperative" | "competitive";

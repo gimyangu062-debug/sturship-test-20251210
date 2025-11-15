@@ -9,6 +9,8 @@ import {
   type InsertLearningStyleResult,
   type MbtiTestResult,
   type InsertMbtiTestResult,
+  type Group,
+  type InsertGroup,
   type GroupActivity,
   type InsertGroupActivity,
   type ActivityEvaluation,
@@ -18,6 +20,7 @@ import {
   animalTest2Results,
   learningStyleResults,
   mbtiTestResults,
+  groups,
   groupActivities,
   activityEvaluations,
 } from "@shared/schema";
@@ -95,6 +98,13 @@ export interface IStorage {
   createMbtiTestResult(result: InsertMbtiTestResult): Promise<MbtiTestResult>;
   getMbtiTestResultByStudent(studentId: string): Promise<MbtiTestResult | undefined>;
 
+  // Groups
+  getAllGroups(): Promise<Group[]>;
+  getGroupsByClass(className: string, testType: string): Promise<Group[]>;
+  createGroup(group: InsertGroup): Promise<Group>;
+  deleteGroupsByClassAndTestType(className: string, testType: string): Promise<void>;
+  deleteAllGroups(testType: string): Promise<void>;
+
   // Group Activities
   getAllActivities(): Promise<GroupActivity[]>;
   getActivity(id: string): Promise<GroupActivity | undefined>;
@@ -117,6 +127,7 @@ export class MemStorage implements IStorage {
   private animalTest2Results: Map<string, AnimalTest2Result>;
   private learningStyleResults: Map<string, LearningStyleResult>;
   private mbtiTestResults: Map<string, MbtiTestResult>;
+  private groups: Map<string, Group>;
   private groupActivities: Map<string, GroupActivity>;
   private activityEvaluations: Map<string, ActivityEvaluation>;
 
@@ -126,6 +137,7 @@ export class MemStorage implements IStorage {
     this.animalTest2Results = new Map();
     this.learningStyleResults = new Map();
     this.mbtiTestResults = new Map();
+    this.groups = new Map();
     this.groupActivities = new Map();
     this.activityEvaluations = new Map();
   }
@@ -334,6 +346,48 @@ export class MemStorage implements IStorage {
   async getMbtiTestResultByStudent(studentId: string): Promise<MbtiTestResult | undefined> {
     const results = Array.from(this.mbtiTestResults.values());
     return results.find((r) => r.studentId === studentId);
+  }
+
+  // Groups
+  async getAllGroups(): Promise<Group[]> {
+    return Array.from(this.groups.values());
+  }
+
+  async getGroupsByClass(className: string, testType: string): Promise<Group[]> {
+    const allGroups = Array.from(this.groups.values());
+    return allGroups.filter((g) => g.className === className && g.testType === testType);
+  }
+
+  async createGroup(insertGroup: InsertGroup): Promise<Group> {
+    const id = randomUUID();
+    const group: Group = {
+      ...insertGroup,
+      id,
+      compatibilityScore: insertGroup.compatibilityScore ?? null,
+      memberDetails: insertGroup.memberDetails ?? null,
+      createdAt: new Date().toISOString(),
+    };
+
+    this.groups.set(id, group);
+    return group;
+  }
+
+  async deleteGroupsByClassAndTestType(className: string, testType: string): Promise<void> {
+    const allGroups = Array.from(this.groups.entries());
+    for (const [id, group] of allGroups) {
+      if (group.className === className && group.testType === testType) {
+        this.groups.delete(id);
+      }
+    }
+  }
+
+  async deleteAllGroups(testType: string): Promise<void> {
+    const allGroups = Array.from(this.groups.entries());
+    for (const [id, group] of allGroups) {
+      if (group.testType === testType) {
+        this.groups.delete(id);
+      }
+    }
   }
 
   // Group Activities
@@ -618,6 +672,49 @@ export class DbStorage implements IStorage {
   async getMbtiTestResultByStudent(studentId: string): Promise<MbtiTestResult | undefined> {
     const result = await db.select().from(mbtiTestResults).where(eq(mbtiTestResults.studentId, studentId));
     return result[0];
+  }
+
+  // Groups
+  async getAllGroups(): Promise<Group[]> {
+    return await db.select().from(groups);
+  }
+
+  async getGroupsByClass(className: string, testType: string): Promise<Group[]> {
+    const result = await db
+      .select()
+      .from(groups)
+      .where(and(
+        eq(groups.className, className),
+        eq(groups.testType, testType)
+      ));
+    return result;
+  }
+
+  async createGroup(insertGroup: InsertGroup): Promise<Group> {
+    const id = randomUUID();
+    const createdAt = new Date().toISOString();
+
+    const group: Group = {
+      ...insertGroup,
+      id,
+      compatibilityScore: insertGroup.compatibilityScore ?? null,
+      memberDetails: insertGroup.memberDetails ?? null,
+      createdAt,
+    };
+
+    await db.insert(groups).values(group);
+    return group;
+  }
+
+  async deleteGroupsByClassAndTestType(className: string, testType: string): Promise<void> {
+    await db.delete(groups).where(and(
+      eq(groups.className, className),
+      eq(groups.testType, testType)
+    ));
+  }
+
+  async deleteAllGroups(testType: string): Promise<void> {
+    await db.delete(groups).where(eq(groups.testType, testType));
   }
 
   // Group Activities

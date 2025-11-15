@@ -645,6 +645,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Groups API
+  app.get("/api/groups", async (req, res) => {
+    try {
+      const groups = await storage.getAllGroups();
+      res.json(groups);
+    } catch (error) {
+      console.error("Error fetching groups:", error);
+      res.status(500).json({ error: "Failed to fetch groups" });
+    }
+  });
+
   // Unified Group Generation Endpoint
   app.post("/api/groups/generate", async (req, res) => {
     try {
@@ -937,14 +948,59 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Remove any empty groups
       const finalGroups = groups.filter(g => g.length > 0);
 
-      // Assign group numbers to students
-      for (let groupIndex = 0; groupIndex < finalGroups.length; groupIndex++) {
-        const group = finalGroups[groupIndex];
-        for (const student of group) {
-          const updateData = testType === "test1" 
-            ? { group1: groupIndex + 1 }
-            : { group2: groupIndex + 1 };
-          await storage.updateStudent(student.id, updateData);
+      // Group students by class to create separate group numbers per class
+      const groupsByClass = new Map<string, typeof students[][]>();
+      
+      // For each class, organize groups and assign numbers
+      for (const group of finalGroups) {
+        if (group.length === 0) continue;
+        
+        // Get the class name from the first student (all students in a group should be from the same class due to filtering)
+        const className = group[0].className || "전체";
+        
+        if (!groupsByClass.has(className)) {
+          groupsByClass.set(className, []);
+        }
+        groupsByClass.get(className)!.push(group);
+      }
+
+      // Delete existing groups for this testType and className(s)
+      if (options.className) {
+        await storage.deleteGroupsByClassAndTestType(options.className, testType);
+      } else {
+        await storage.deleteAllGroups(testType);
+      }
+
+      // Import compatibility calculation
+      const { calculateGroupCompatibility } = await import("./groupCompatibility");
+
+      // Assign group numbers and save to database
+      for (const [classNameKey, classGroups] of groupsByClass.entries()) {
+        for (let groupIndex = 0; groupIndex < classGroups.length; groupIndex++) {
+          const group = classGroups[groupIndex];
+          const groupNumber = groupIndex + 1;
+          const groupName = `${classNameKey} ${groupNumber}조`;
+          
+          // Calculate compatibility score
+          const compatibility = calculateGroupCompatibility(group, testType as "test1" | "test2");
+          
+          // Update students with group number
+          for (const student of group) {
+            const updateData = testType === "test1" 
+              ? { group1: groupNumber }
+              : { group2: groupNumber };
+            await storage.updateStudent(student.id, updateData);
+          }
+
+          // Save group to database
+          await storage.createGroup({
+            name: groupName,
+            className: classNameKey,
+            testType: testType,
+            groupNumber: groupNumber,
+            compatibilityScore: compatibility.totalScore.toString(),
+            memberDetails: compatibility.memberDetails,
+          });
         }
       }
 

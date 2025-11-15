@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar, integer, jsonb } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, integer, jsonb, numeric } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
@@ -64,6 +64,18 @@ export const mbtiTestResults = pgTable("mbti_test_results", {
   completedAt: text("completed_at").notNull(),
 });
 
+// 모둠 정보
+export const groups = pgTable("groups", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  name: text("name").notNull(),
+  className: text("class_name").notNull(),
+  testType: text("test_type").notNull(), // "test1" or "test2"
+  groupNumber: integer("group_number").notNull(),
+  compatibilityScore: numeric("compatibility_score"),
+  memberDetails: jsonb("member_details"), // 각 모둠원별 상세 점수
+  createdAt: text("created_at").notNull(),
+});
+
 // 모둠 활동 기록
 export const groupActivities = pgTable("group_activities", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -116,6 +128,11 @@ export const insertMbtiTestResultSchema = createInsertSchema(mbtiTestResults).om
   completedAt: true,
 });
 
+export const insertGroupSchema = createInsertSchema(groups).omit({
+  id: true,
+  createdAt: true,
+});
+
 export const insertGroupActivitySchema = createInsertSchema(groupActivities).omit({
   id: true,
   createdAt: true,
@@ -137,6 +154,8 @@ export type LearningStyleResult = typeof learningStyleResults.$inferSelect;
 export type InsertLearningStyleResult = z.infer<typeof insertLearningStyleResultSchema>;
 export type MbtiTestResult = typeof mbtiTestResults.$inferSelect;
 export type InsertMbtiTestResult = z.infer<typeof insertMbtiTestResultSchema>;
+export type Group = typeof groups.$inferSelect;
+export type InsertGroup = z.infer<typeof insertGroupSchema>;
 export type GroupActivity = typeof groupActivities.$inferSelect;
 export type InsertGroupActivity = z.infer<typeof insertGroupActivitySchema>;
 export type ActivityEvaluation = typeof activityEvaluations.$inferSelect;
