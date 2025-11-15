@@ -78,6 +78,7 @@ function calculateLearningStyleScore(style1: string, style2: string): number {
 
 /**
  * 모둠 전체의 호환성 점수 계산
+ * 각 쌍(pair)을 한 번만 계산하여 중복을 방지
  */
 export function calculateGroupCompatibility(
   members: Student[],
@@ -85,71 +86,89 @@ export function calculateGroupCompatibility(
 ): GroupCompatibilityResult {
   const memberDetails: MemberCompatibility[] = [];
   
+  // 먼저 각 멤버의 초기 구조를 생성
   for (const member of members) {
-    const animalType = testType === "test1" ? member.animalType1 : member.animalType2;
-    const mbti = member.mbti;
-    const learningStyle = member.learningStyle;
-    
-    let animalTypeScore = 0;
-    let mbtiScore = 0;
-    let learningStyleScore = 0;
-    const pairScores: MemberCompatibility["pairScores"] = [];
-    
-    // 다른 모든 모둠원과의 점수 계산
-    for (const partner of members) {
-      if (partner.id === member.id) continue;
+    memberDetails.push({
+      studentId: member.id,
+      studentName: member.name,
+      animalTypeScore: 0,
+      mbtiScore: 0,
+      learningStyleScore: 0,
+      totalScore: 0,
+      pairScores: [],
+    });
+  }
+  
+  // 쌍(pair)을 한 번만 계산 (i < j 조건으로 중복 방지)
+  for (let i = 0; i < members.length; i++) {
+    for (let j = i + 1; j < members.length; j++) {
+      const member1 = members[i];
+      const member2 = members[j];
       
-      const partnerAnimalType = testType === "test1" ? partner.animalType1 : partner.animalType2;
-      const partnerMbti = partner.mbti;
-      const partnerLearningStyle = partner.learningStyle;
+      const animalType1 = testType === "test1" ? member1.animalType1 : member1.animalType2;
+      const animalType2 = testType === "test1" ? member2.animalType1 : member2.animalType2;
+      const mbti1 = member1.mbti;
+      const mbti2 = member2.mbti;
+      const learningStyle1 = member1.learningStyle;
+      const learningStyle2 = member2.learningStyle;
       
       let animalMatch = 0;
       let mbtiMatch = 0;
       let learningMatch = 0;
       
-      if (animalType && partnerAnimalType) {
-        animalMatch = calculateAnimalTypeScore(animalType, partnerAnimalType, testType);
-        animalTypeScore += animalMatch;
+      // 동물 유형 호환성
+      if (animalType1 && animalType2) {
+        animalMatch = calculateAnimalTypeScore(animalType1, animalType2, testType);
+        memberDetails[i].animalTypeScore += animalMatch;
+        memberDetails[j].animalTypeScore += animalMatch;
       }
       
-      if (mbti && partnerMbti) {
-        mbtiMatch = calculateMbtiScore(mbti, partnerMbti);
-        mbtiScore += mbtiMatch;
+      // MBTI 호환성
+      if (mbti1 && mbti2) {
+        mbtiMatch = calculateMbtiScore(mbti1, mbti2);
+        memberDetails[i].mbtiScore += mbtiMatch;
+        memberDetails[j].mbtiScore += mbtiMatch;
       }
       
-      if (learningStyle && partnerLearningStyle) {
-        learningMatch = calculateLearningStyleScore(learningStyle, partnerLearningStyle);
-        learningStyleScore += learningMatch;
+      // 학습 스타일 호환성
+      if (learningStyle1 && learningStyle2) {
+        learningMatch = calculateLearningStyleScore(learningStyle1, learningStyle2);
+        memberDetails[i].learningStyleScore += learningMatch;
+        memberDetails[j].learningStyleScore += learningMatch;
       }
       
-      pairScores.push({
-        partnerId: partner.id,
-        partnerName: partner.name,
+      // member1의 관점에서 member2와의 점수 저장
+      memberDetails[i].pairScores.push({
+        partnerId: member2.id,
+        partnerName: member2.name,
+        animalTypeMatch: animalMatch,
+        mbtiMatch: mbtiMatch,
+        learningStyleMatch: learningMatch,
+      });
+      
+      // member2의 관점에서 member1과의 점수 저장
+      memberDetails[j].pairScores.push({
+        partnerId: member1.id,
+        partnerName: member1.name,
         animalTypeMatch: animalMatch,
         mbtiMatch: mbtiMatch,
         learningStyleMatch: learningMatch,
       });
     }
-    
-    const totalScore = animalTypeScore + mbtiScore + learningStyleScore;
-    
-    memberDetails.push({
-      studentId: member.id,
-      studentName: member.name,
-      animalTypeScore,
-      mbtiScore,
-      learningStyleScore,
-      totalScore,
-      pairScores,
-    });
   }
   
-  // 모둠 전체 점수 계산
-  const totalScore = memberDetails.reduce((sum, m) => sum + m.totalScore, 0);
-  const averageScore = members.length > 0 ? totalScore / members.length : 0;
+  // 각 멤버의 총점 계산
+  for (const detail of memberDetails) {
+    detail.totalScore = detail.animalTypeScore + detail.mbtiScore + detail.learningStyleScore;
+  }
+  
+  // 모둠 전체 점수 계산 (각 쌍의 점수 합)
+  const totalScore = memberDetails.reduce((sum, m) => sum + m.totalScore, 0) / 2;
+  const pairCount = (members.length * (members.length - 1)) / 2;
+  const averageScore = pairCount > 0 ? totalScore / pairCount : 0;
   
   return {
-    totalScore,
+    totalScore: Math.round(totalScore * 10) / 10,
     averageScore: Math.round(averageScore * 10) / 10,
     memberDetails,
   };

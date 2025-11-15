@@ -62,9 +62,14 @@ export default function Groups() {
   const [groupCount, setGroupCount] = useState<number>(6);
   const [groupPurpose, setGroupPurpose] = useState<GroupPurpose>("discussion");
   const [selectedClass, setSelectedClass] = useState<string>("all");
+  const [viewFilter, setViewFilter] = useState<string>("all"); // Filter for viewing groups
 
   const { data: students = [], isLoading } = useQuery<Student[]>({
     queryKey: ["/api/students"],
+  });
+
+  const { data: groups = [] } = useQuery<Group[]>({
+    queryKey: ["/api/groups"],
   });
 
   // Get unique class names
@@ -80,6 +85,7 @@ export default function Groups() {
     },
     onSuccess: (_, variables) => {
       queryClient.invalidateQueries({ queryKey: ["/api/students"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/groups"] });
       const groupName = variables.testType === "test1" ? "모둠1" : "모둠2";
       const modeText = variables.mode === "basic" ? "기본" : "고급";
       toast({
@@ -119,7 +125,16 @@ export default function Groups() {
     });
   };
 
-  // Group students
+  // Filter groups by class
+  const filteredGroups = groups.filter((g) => {
+    if (viewFilter === "all") return true;
+    return g.className === viewFilter;
+  });
+
+  const test1Groups = filteredGroups.filter((g) => g.testType === "test1").sort((a, b) => a.groupNumber - b.groupNumber);
+  const test2Groups = filteredGroups.filter((g) => g.testType === "test2").sort((a, b) => a.groupNumber - b.groupNumber);
+
+  // Group students (legacy - fallback if groups not available)
   const group1Map = new Map<number, Student[]>();
   const group2Map = new Map<number, Student[]>();
 
@@ -147,6 +162,76 @@ export default function Groups() {
 
   const studentsWithTest1 = students.filter((s) => s.animalType1).length;
   const studentsWithTest2 = students.filter((s) => s.animalType2).length;
+
+  // New render function using groups data
+  const renderGroupCardsFromGroups = (groupList: Group[]) => {
+    if (groupList.length === 0) {
+      return (
+        <div className="text-center py-12 text-muted-foreground" data-testid="text-no-groups">
+          <Users className="h-12 w-12 mx-auto mb-4 opacity-50" />
+          <p>생성된 모둠이 없습니다</p>
+          <p className="text-sm mt-2">위의 모둠 자동 생성 버튼을 클릭하세요</p>
+        </div>
+      );
+    }
+
+    return (
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        {groupList.map((group) => {
+          const memberDetails = group.memberDetails as any || [];
+          return (
+            <Card key={group.id} className="hover-elevate" data-testid={`card-group-${group.groupNumber}`}>
+              <CardHeader>
+                <div className="flex items-center justify-between">
+                  <CardTitle className="text-xl" data-testid={`text-group-number-${group.groupNumber}`}>
+                    {group.name}
+                  </CardTitle>
+                  <div className="flex gap-2">
+                    <Badge variant="secondary" data-testid={`badge-group-count-${group.groupNumber}`}>
+                      {memberDetails.length}명
+                    </Badge>
+                    {group.compatibilityScore !== null && (
+                      <Badge variant="default" data-testid={`badge-group-score-${group.groupNumber}`}>
+                        {group.compatibilityScore}점
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+                <CardDescription data-testid={`text-group-members-${group.groupNumber}`}>
+                  {memberDetails.map((m: any) => m.studentName).join(", ")}
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <div className="space-y-3">
+                  {memberDetails.map((member: any) => (
+                    <div
+                      key={member.studentId}
+                      className="flex items-center gap-3 p-3 rounded-lg bg-muted/50"
+                      data-testid={`row-group-member-${member.studentId}`}
+                    >
+                      <Avatar className="h-10 w-10">
+                        <AvatarFallback className="bg-primary text-primary-foreground">
+                          {getInitials(member.studentName)}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="flex-1">
+                        <div className="font-medium" data-testid={`text-member-name-${member.studentId}`}>
+                          {member.studentName}
+                        </div>
+                        <div className="text-sm text-muted-foreground" data-testid={`text-member-score-${member.studentId}`}>
+                          호환성: {member.totalScore}점
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          );
+        })}
+      </div>
+    );
+  };
 
   const renderGroupCards = (groupArray: [number, Student[]][]) => {
     if (groupArray.length === 0) {
@@ -241,6 +326,19 @@ export default function Groups() {
             </TabsTrigger>
           </TabsList>
           <div className="flex gap-2">
+            <Select value={viewFilter} onValueChange={setViewFilter}>
+              <SelectTrigger className="w-[150px]" data-testid="select-class-filter">
+                <SelectValue placeholder="전체 반" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">전체 반</SelectItem>
+                {classNames.map((className) => (
+                  <SelectItem key={className} value={className!}>
+                    {className}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
             {activeTab === "group1" && (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
@@ -331,14 +429,14 @@ export default function Groups() {
                 <div>
                   <span className="text-muted-foreground">생성된 모둠: </span>
                   <span className="font-medium" data-testid="text-group1-count">
-                    {group1Array.length}개
+                    {test1Groups.length}개
                   </span>
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          {renderGroupCards(group1Array)}
+          {renderGroupCardsFromGroups(test1Groups)}
         </TabsContent>
 
         <TabsContent value="group2" className="space-y-6">
@@ -360,14 +458,14 @@ export default function Groups() {
                 <div>
                   <span className="text-muted-foreground">생성된 모둠: </span>
                   <span className="font-medium" data-testid="text-group2-count">
-                    {group2Array.length}개
+                    {test2Groups.length}개
                   </span>
                 </div>
               </div>
             </CardContent>
           </Card>
 
-          {renderGroupCards(group2Array)}
+          {renderGroupCardsFromGroups(test2Groups)}
         </TabsContent>
       </Tabs>
 
