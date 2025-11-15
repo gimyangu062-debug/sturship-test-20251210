@@ -1,6 +1,5 @@
 import { useState } from "react";
-import { useRoute } from "wouter";
-import { useMutation } from "@tanstack/react-query";
+import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -9,8 +8,7 @@ import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { ChevronLeft, ChevronRight, Check, TrendingUp, TrendingDown, Brain, BookOpen, Clock, Lightbulb, Target, Users, ExternalLink, Video } from "lucide-react";
-import { apiRequest } from "@/lib/queryClient";
+import { ChevronLeft, ChevronRight, Check, TrendingUp, TrendingDown, Brain, BookOpen, Clock, Lightbulb, Target, Users, ExternalLink, Video, Home } from "lucide-react";
 import { learningStyles } from "@shared/schema";
 import { learningStrategyVideos, learningStyleVideos } from "@shared/learningVideos";
 
@@ -234,7 +232,6 @@ const strategyQuestions = [
 const questions = [...styleQuestions, ...strategyQuestions];
 
 export default function LearningTest() {
-  const [, params] = useRoute("/learning-test/:linkId");
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [currentAnswer, setCurrentAnswer] = useState("");
@@ -245,21 +242,6 @@ export default function LearningTest() {
   const [strategyScores, setStrategyScores] = useState<Record<string, number>>({});
   const [noneStyleCount, setNoneStyleCount] = useState(0);
   const [noneStrategyCount, setNoneStrategyCount] = useState(0);
-
-  const submitMutation = useMutation({
-    mutationFn: async (data: { 
-      studentId: string; 
-      answers: Record<number, string>; 
-      learningStyle: string;
-      scores: Record<string, number>;
-      strategyScores: Record<string, number>;
-    }) => {
-      return await apiRequest("POST", "/api/learning-test/submit", data);
-    },
-    onSuccess: () => {
-      setIsComplete(true);
-    },
-  });
 
   const handleNext = () => {
     if (currentAnswer) {
@@ -345,17 +327,7 @@ export default function LearningTest() {
 
         setStrategyScores(newStrategyScores);
         setNoneStrategyCount(strategyNoneCount);
-
-        // Submit
-        if (params?.linkId) {
-          submitMutation.mutate({
-            studentId: params.linkId,
-            answers: newAnswers,
-            learningStyle,
-            scores: newScores,
-            strategyScores: newStrategyScores,
-          });
-        }
+        setIsComplete(true);
       } else {
         setCurrentQuestion(currentQuestion + 1);
         setCurrentAnswer(answers[currentQuestion + 1] || "");
@@ -906,13 +878,15 @@ export default function LearningTest() {
           </Card>
 
           <Card>
-            <CardContent className="pt-6 text-center space-y-2">
-              <div className="flex items-center justify-center gap-2 text-muted-foreground">
-                <Check className="h-5 w-5 text-green-600" />
-                <span>테스트 결과가 저장되었습니다</span>
-              </div>
+            <CardContent className="pt-6 text-center space-y-4">
+              <Link href="/">
+                <Button variant="outline" className="gap-2">
+                  <Home className="h-4 w-4" />
+                  홈으로 돌아가기
+                </Button>
+              </Link>
               <p className="text-sm text-muted-foreground">
-                이 창을 닫으셔도 됩니다
+                다른 테스트도 해보세요!
               </p>
             </CardContent>
           </Card>
@@ -975,18 +949,14 @@ export default function LearningTest() {
             </Button>
             <Button
               onClick={handleNext}
-              disabled={!currentAnswer || submitMutation.isPending}
+              disabled={!currentAnswer}
               data-testid="button-next"
             >
               {currentQuestion === questions.length - 1 ? (
-                submitMutation.isPending ? (
-                  "제출 중..."
-                ) : (
-                  <>
-                    완료
-                    <Check className="h-4 w-4 ml-2" />
-                  </>
-                )
+                <>
+                  완료
+                  <Check className="h-4 w-4 ml-2" />
+                </>
               ) : (
                 <>
                   다음

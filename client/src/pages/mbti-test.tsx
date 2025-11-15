@@ -1,46 +1,19 @@
-import { useState, useEffect } from "react";
-import { useRoute } from "wouter";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
-import { ChevronLeft, ChevronRight, Check } from "lucide-react";
-import { apiRequest } from "@/lib/queryClient";
+import { ChevronLeft, ChevronRight, Check, Home } from "lucide-react";
 import { mbtiQuestions, mbtiTypes } from "@shared/schema";
 
 export default function MbtiTest() {
-  const [, params] = useRoute("/mbti-test/:linkId");
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [currentAnswer, setCurrentAnswer] = useState("");
   const [isComplete, setIsComplete] = useState(false);
   const [result, setResult] = useState<string | null>(null);
-
-  // Fetch student data to check if test is already completed
-  const { data: students } = useQuery({
-    queryKey: ['/api/students'],
-  });
-
-  useEffect(() => {
-    if (students && params?.linkId) {
-      const student = students.find((s: any) => s.mbtiTestLink === params.linkId);
-      if (student?.mbti) {
-        setResult(student.mbti);
-        setIsComplete(true);
-      }
-    }
-  }, [students, params?.linkId]);
-
-  const submitMutation = useMutation({
-    mutationFn: async (data: { studentId: string; answers: Record<number, string>; mbtiType: string; scores: Record<string, number> }) => {
-      return await apiRequest("POST", "/api/mbti-test/submit", data);
-    },
-    onSuccess: () => {
-      setIsComplete(true);
-    },
-  });
 
   const handleNext = () => {
     if (currentAnswer) {
@@ -67,15 +40,7 @@ export default function MbtiTest() {
           (scores.J >= scores.P ? 'J' : 'P');
 
         setResult(mbtiType);
-
-        if (params?.linkId) {
-          submitMutation.mutate({
-            studentId: params.linkId,
-            answers: newAnswers,
-            mbtiType,
-            scores,
-          });
-        }
+        setIsComplete(true);
       } else {
         setCurrentQuestion(currentQuestion + 1);
         setCurrentAnswer(answers[currentQuestion + 1] || "");
@@ -193,9 +158,17 @@ export default function MbtiTest() {
               </div>
             )}
 
-            <p className="text-center text-sm text-muted-foreground">
-              결과는 자동으로 저장되었습니다. 이 창을 닫아도 됩니다.
-            </p>
+            <div className="text-center space-y-4">
+              <Link href="/">
+                <Button variant="outline" className="gap-2">
+                  <Home className="h-4 w-4" />
+                  홈으로 돌아가기
+                </Button>
+              </Link>
+              <p className="text-sm text-muted-foreground">
+                다른 테스트도 해보세요!
+              </p>
+            </div>
           </CardContent>
         </Card>
       </div>
@@ -255,7 +228,7 @@ export default function MbtiTest() {
             </Button>
             <Button
               onClick={handleNext}
-              disabled={!currentAnswer || submitMutation.isPending}
+              disabled={!currentAnswer}
               data-testid="button-next"
             >
               {currentQuestion === mbtiQuestions.length - 1 ? (

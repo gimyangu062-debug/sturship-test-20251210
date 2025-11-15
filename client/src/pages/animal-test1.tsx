@@ -1,6 +1,4 @@
 import { useState } from "react";
-import { useRoute } from "wouter";
-import { useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
@@ -13,9 +11,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ChevronLeft, ChevronRight, Check, Heart, AlertTriangle } from "lucide-react";
-import { apiRequest } from "@/lib/queryClient";
+import { ChevronLeft, ChevronRight, Check, Heart, AlertTriangle, Home } from "lucide-react";
 import { animalTypes } from "@shared/schema";
+import { Link } from "wouter";
 
 const questions = [
   {
@@ -71,22 +69,12 @@ const questions = [
 ];
 
 export default function AnimalTest1() {
-  const [, params] = useRoute("/test1/:linkId");
   const [currentQuestion, setCurrentQuestion] = useState(0);
   const [answers, setAnswers] = useState<Record<number, string>>({});
   const [currentAnswer, setCurrentAnswer] = useState("");
   const [isComplete, setIsComplete] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [selectedAnimal, setSelectedAnimal] = useState<typeof animalTypes[number] | null>(null);
-
-  const submitMutation = useMutation({
-    mutationFn: async (data: { studentId: string; answers: Record<number, string>; animalType: string }) => {
-      return await apiRequest("POST", "/api/test1/submit", data);
-    },
-    onSuccess: () => {
-      setIsComplete(true);
-    },
-  });
 
   const handleNext = () => {
     if (currentAnswer) {
@@ -101,15 +89,7 @@ export default function AnimalTest1() {
         });
         const animalType = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
         setResult(animalType);
-
-        // Submit
-        if (params?.linkId) {
-          submitMutation.mutate({
-            studentId: params.linkId,
-            answers: newAnswers,
-            animalType,
-          });
-        }
+        setIsComplete(true);
       } else {
         setCurrentQuestion(currentQuestion + 1);
         setCurrentAnswer(answers[currentQuestion + 1] || "");
@@ -229,12 +209,14 @@ export default function AnimalTest1() {
             </div>
 
             <div className="text-center space-y-4">
-              <div className="flex items-center justify-center gap-2 text-muted-foreground">
-                <Check className="h-5 w-5 text-green-600" />
-                <span>테스트 결과가 저장되었습니다</span>
-              </div>
+              <Link href="/">
+                <Button variant="outline" className="gap-2">
+                  <Home className="h-4 w-4" />
+                  홈으로 돌아가기
+                </Button>
+              </Link>
               <p className="text-sm text-muted-foreground">
-                이 창을 닫으셔도 됩니다
+                다른 테스트도 해보세요!
               </p>
             </div>
           </CardContent>
@@ -349,18 +331,14 @@ export default function AnimalTest1() {
             </Button>
             <Button
               onClick={handleNext}
-              disabled={!currentAnswer || submitMutation.isPending}
+              disabled={!currentAnswer}
               data-testid="button-next"
             >
               {currentQuestion === questions.length - 1 ? (
-                submitMutation.isPending ? (
-                  "제출 중..."
-                ) : (
-                  <>
-                    완료
-                    <Check className="h-4 w-4 ml-2" />
-                  </>
-                )
+                <>
+                  완료
+                  <Check className="h-4 w-4 ml-2" />
+                </>
               ) : (
                 <>
                   다음

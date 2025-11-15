@@ -19,10 +19,10 @@ function Router() {
   return (
     <Switch>
       <Route path="/" component={Home} />
-      <Route path="/test1/:linkId" component={AnimalTest1} />
-      <Route path="/test2/:linkId" component={AnimalTest2} />
-      <Route path="/learning-test/:linkId" component={LearningTest} />
-      <Route path="/mbti-test/:linkId" component={MbtiTest} />
+      <Route path="/test1" component={AnimalTest1} />
+      <Route path="/test2" component={AnimalTest2} />
+      <Route path="/learning-test" component={LearningTest} />
+      <Route path="/mbti-test" component={MbtiTest} />
       <Route path="/learning-strategies" component={LearningStrategies} />
       <Route path="/mbti-recommendations" component={MbtiRecommendations} />
       <Route path="/animal-type-guide" component={AnimalTypeGuide} />
@@ -33,10 +33,10 @@ function Router() {
 
 function App() {
   const [location] = useLocation();
-  const isTestPage = location.startsWith("/test1/") || 
-                     location.startsWith("/test2/") || 
-                     location.startsWith("/learning-test/") ||
-                     location.startsWith("/mbti-test/");
+  const isTestPage = location === "/test1" || 
+                     location === "/test2" || 
+                     location === "/learning-test" ||
+                     location === "/mbti-test";
 
   const style = {
     "--sidebar-width": "16rem",

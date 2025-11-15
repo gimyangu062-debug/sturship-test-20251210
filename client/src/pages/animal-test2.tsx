@@ -1,6 +1,5 @@
 import { useState, useEffect } from "react";
-import { useRoute } from "wouter";
-import { useMutation } from "@tanstack/react-query";
+import { Link } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -14,8 +13,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { ChevronLeft, ChevronRight, Check, Heart, AlertTriangle } from "lucide-react";
-import { apiRequest } from "@/lib/queryClient";
+import { ChevronLeft, ChevronRight, Check, Heart, AlertTriangle, Home } from "lucide-react";
 import { animalTypes2 } from "@shared/schema";
 
 const lines = [
@@ -69,28 +67,11 @@ const lines = [
 type Scores = Record<number, Record<number, number>>; // lineId -> featureIndex -> score
 
 export default function AnimalTest2() {
-  const [, params] = useRoute("/test2/:linkId");
   const [currentLine, setCurrentLine] = useState(0);
   const [scores, setScores] = useState<Scores>({});
   const [isComplete, setIsComplete] = useState(false);
   const [result, setResult] = useState<string | null>(null);
   const [selectedAnimal, setSelectedAnimal] = useState<typeof animalTypes2[number] | null>(null);
-
-  const submitMutation = useMutation({
-    mutationFn: async (data: { studentId: string; answers: Scores; animalType: string }) => {
-      return await apiRequest("POST", "/api/test2/submit", data);
-    },
-    onSuccess: () => {
-      setIsComplete(true);
-    },
-    onError: (error: any) => {
-      // If test already completed, still show the result page
-      // Error format: "400: {"error":"Test already completed"}"
-      if (error?.message?.includes("already completed")) {
-        setIsComplete(true);
-      }
-    },
-  });
 
   // 현재 라인이 변경될 때마다 기본값 1점을 자동으로 설정
   useEffect(() => {
@@ -150,15 +131,7 @@ export default function AnimalTest2() {
 
       const highestScore = lineTotals.sort((a, b) => b.total - a.total)[0];
       setResult(highestScore.animalId);
-
-      // Submit
-      if (params?.linkId) {
-        submitMutation.mutate({
-          studentId: params.linkId,
-          answers: scores,
-          animalType: highestScore.animalId,
-        });
-      }
+      setIsComplete(true);
     } else {
       setCurrentLine(currentLine + 1);
     }
@@ -288,12 +261,14 @@ export default function AnimalTest2() {
             )}
 
             <div className="text-center space-y-4">
-              <div className="flex items-center justify-center gap-2 text-muted-foreground">
-                <Check className="h-5 w-5 text-green-600" />
-                <span>테스트 결과가 저장되었습니다</span>
-              </div>
+              <Link href="/">
+                <Button variant="outline" className="gap-2">
+                  <Home className="h-4 w-4" />
+                  홈으로 돌아가기
+                </Button>
+              </Link>
               <p className="text-sm text-muted-foreground">
-                이 창을 닫으셔도 됩니다
+                다른 테스트도 해보세요!
               </p>
             </div>
           </CardContent>
@@ -489,18 +464,14 @@ export default function AnimalTest2() {
             </Button>
             <Button
               onClick={handleNext}
-              disabled={!isCurrentLineComplete() || submitMutation.isPending}
+              disabled={!isCurrentLineComplete()}
               data-testid="button-next"
             >
               {currentLine === lines.length - 1 ? (
-                submitMutation.isPending ? (
-                  "제출 중..."
-                ) : (
-                  <>
-                    완료
-                    <Check className="h-4 w-4 ml-2" />
-                  </>
-                )
+                <>
+                  완료
+                  <Check className="h-4 w-4 ml-2" />
+                </>
               ) : (
                 <>
                   다음
