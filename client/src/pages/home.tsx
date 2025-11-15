@@ -1,7 +1,46 @@
 import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { ClipboardList, Lightbulb, Brain } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { ClipboardList, Lightbulb, Brain, LogIn, LogOut } from "lucide-react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+
+type UserData = {
+  loggedIn: boolean;
+  user?: {
+    id: string;
+    name: string;
+    email: string;
+    picture: string | null;
+  };
+};
 
 export default function Home() {
+  const { toast } = useToast();
+
+  const { data: userData } = useQuery<UserData>({
+    queryKey: ["/api/user/me"],
+  });
+
+  const logoutMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/user/logout", {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user/me"] });
+      toast({
+        title: "로그아웃 완료",
+        description: "성공적으로 로그아웃되었습니다.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "로그아웃 실패",
+        description: "오류가 발생했습니다. 다시 시도해주세요.",
+        variant: "destructive",
+      });
+    },
+  });
   const tests = [
     {
       title: "동물 유형 테스트 1",
@@ -39,13 +78,52 @@ export default function Home() {
 
   return (
     <div className="p-8 max-w-7xl mx-auto space-y-8">
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold" data-testid="text-title">
-          학습 리소스 센터
-        </h1>
-        <p className="text-muted-foreground text-base">
-          성격 유형 테스트와 효과적인 학습 전략을 확인하세요
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div className="space-y-2">
+          <h1 className="text-3xl font-bold" data-testid="text-title">
+            학습 리소스 센터
+          </h1>
+          <p className="text-muted-foreground text-base">
+            성격 유형 테스트와 효과적인 학습 전략을 확인하세요
+          </p>
+        </div>
+
+        <div className="flex items-center gap-3">
+          {userData?.loggedIn ? (
+            <>
+              <div className="flex items-center gap-2" data-testid="user-info">
+                {userData.user?.picture && (
+                  <img 
+                    src={userData.user.picture} 
+                    alt={userData.user.name}
+                    className="w-8 h-8 rounded-full"
+                  />
+                )}
+                <span className="text-sm font-medium">{userData.user?.name}</span>
+              </div>
+              <Button
+                variant="outline"
+                size="default"
+                onClick={() => logoutMutation.mutate()}
+                disabled={logoutMutation.isPending}
+                data-testid="button-logout"
+              >
+                <LogOut className="h-4 w-4 mr-2" />
+                {logoutMutation.isPending ? "로그아웃 중..." : "로그아웃"}
+              </Button>
+            </>
+          ) : (
+            <Button
+              variant="default"
+              size="default"
+              onClick={() => window.location.href = '/auth/user-login/google'}
+              data-testid="button-login"
+            >
+              <LogIn className="h-4 w-4 mr-2" />
+              Google 로그인
+            </Button>
+          )}
+        </div>
       </div>
 
       <div className="space-y-6">
