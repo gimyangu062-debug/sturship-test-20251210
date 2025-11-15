@@ -117,6 +117,17 @@ export const googleTokens = pgTable("google_tokens", {
   updatedAt: text("updated_at").notNull(),
 });
 
+// 사용자 테이블 (Google 로그인)
+export const users = pgTable("users", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  googleId: text("google_id").notNull().unique(),
+  email: text("email").notNull(),
+  name: text("name").notNull(),
+  picture: text("picture"),
+  createdAt: text("created_at").notNull(),
+  lastLoginAt: text("last_login_at").notNull(),
+});
+
 // Insert Schemas
 export const insertStudentSchema = createInsertSchema(students).omit({
   id: true,
@@ -175,6 +186,12 @@ export const insertGoogleTokenSchema = createInsertSchema(googleTokens).omit({
   updatedAt: true,
 });
 
+export const insertUserSchema = createInsertSchema(users).omit({
+  id: true,
+  createdAt: true,
+  lastLoginAt: true,
+});
+
 // Types
 export type Student = typeof students.$inferSelect;
 export type InsertStudent = z.infer<typeof insertStudentSchema>;
@@ -196,6 +213,8 @@ export type CalendarTask = typeof calendarTasks.$inferSelect;
 export type InsertCalendarTask = z.infer<typeof insertCalendarTaskSchema>;
 export type GoogleToken = typeof googleTokens.$inferSelect;
 export type InsertGoogleToken = z.infer<typeof insertGoogleTokenSchema>;
+export type User = typeof users.$inferSelect;
+export type InsertUser = z.infer<typeof insertUserSchema>;
 
 // 동물 유형 정의 (테스트1)
 export const animalTypes = [
