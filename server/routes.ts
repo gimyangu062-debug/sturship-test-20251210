@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { insertCalendarTaskSchema } from "@shared/schema";
 import { google } from "googleapis";
 
-// OAuth2 클라이언트 설정
+// OAuth2 클라이언트 설정 (Calendar API용)
 const oauth2Client = new google.auth.OAuth2(
   process.env.GOOGLE_CLIENT_ID,
   process.env.GOOGLE_CLIENT_SECRET,
@@ -14,6 +14,18 @@ const oauth2Client = new google.auth.OAuth2(
 const SCOPES = [
   'https://www.googleapis.com/auth/calendar.readonly',
   'https://www.googleapis.com/auth/calendar.events.readonly'
+];
+
+// OAuth2 클라이언트 설정 (사용자 로그인용)
+const userOauth2Client = new google.auth.OAuth2(
+  process.env.GOOGLE_CLIENT_ID,
+  process.env.GOOGLE_CLIENT_SECRET,
+  `${process.env.REPL_SLUG ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co` : 'http://localhost:5000'}/auth/user-login/google/callback`
+);
+
+const USER_SCOPES = [
+  'https://www.googleapis.com/auth/userinfo.email',
+  'https://www.googleapis.com/auth/userinfo.profile'
 ];
 
 // Helper function to ensure fresh access token with auto-refresh
@@ -68,7 +80,63 @@ async function getAuthenticatedOAuth2Client() {
 }
 
 export async function registerRoutes(app: Express): Promise<Server> {
-  // Google OAuth Routes
+  // User Login OAuth Routes
+  app.get("/auth/user-login/google", (req, res) => {
+    const authUrl = userOauth2Client.generateAuthUrl({
+      access_type: 'offline',
+      scope: USER_SCOPES,
+      prompt: 'consent'
+    });
+    res.redirect(authUrl);
+  });
+
+  app.get("/auth/user-login/google/callback", async (req, res) => {
+    const { code } = req.query;
+    
+    if (!code || typeof code !== 'string') {
+      return res.redirect('/?error=auth_failed');
+    }
+
+    try {
+      const { tokens } = await userOauth2Client.getToken(code);
+      userOauth2Client.setCredentials(tokens);
+
+      // Get user info from Google
+      const oauth2 = google.oauth2({ version: 'v2', auth: userOauth2Client });
+      const { data } = await oauth2.userinfo.get();
+
+      if (!data.id || !data.email || !data.name) {
+        throw new Error('Incomplete user data from Google');
+      }
+
+      // Check if user exists
+      let user = await storage.getUserByGoogleId(data.id);
+      
+      if (user) {
+        // Update last login time
+        user = await storage.updateUserLastLogin(user.id) || user;
+      } else {
+        // Create new user
+        user = await storage.createUser({
+          googleId: data.id,
+          email: data.email,
+          name: data.name,
+          picture: data.picture || undefined,
+        });
+      }
+
+      // Set session
+      req.session.userId = user.id;
+
+      // Redirect to home
+      res.redirect('/?login=success');
+    } catch (error) {
+      console.error('Error during user login:', error);
+      res.redirect('/?error=auth_failed');
+    }
+  });
+
+  // Google OAuth Routes (for Calendar API)
   app.get("/auth/google", (req, res) => {
     console.log('[Google OAuth] Starting authentication flow');
     console.log('[Google OAuth] Client ID:', process.env.GOOGLE_CLIENT_ID?.substring(0, 20) + '...');
@@ -286,6 +354,49 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(201).json(task);
     } catch (error) {
       res.status(400).json({ error: "Invalid request data" });
+    }
+  });
+
+  // User API Routes
+  app.get("/api/user/me", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.json({ loggedIn: false });
+      }
+
+      const user = await storage.getUserById(req.session.userId);
+      if (!user) {
+        req.session.userId = undefined;
+        return res.json({ loggedIn: false });
+      }
+
+      res.json({
+        loggedIn: true,
+        user: {
+          id: user.id,
+          name: user.name,
+          email: user.email,
+          picture: user.picture,
+        },
+      });
+    } catch (error) {
+      console.error('Error fetching user:', error);
+      res.status(500).json({ error: "Failed to fetch user" });
+    }
+  });
+
+  app.post("/api/user/logout", async (req, res) => {
+    try {
+      req.session.destroy((err) => {
+        if (err) {
+          console.error('Error destroying session:', err);
+          return res.status(500).json({ error: "Failed to logout" });
+        }
+        res.json({ message: "Logged out successfully" });
+      });
+    } catch (error) {
+      console.error('Error during logout:', error);
+      res.status(500).json({ error: "Failed to logout" });
     }
   });
 
