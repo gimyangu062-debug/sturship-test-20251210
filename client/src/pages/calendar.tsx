@@ -1,35 +1,38 @@
-import { useState } from "react";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { useState, useMemo } from "react";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Calendar } from "@/components/ui/calendar";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { insertCalendarTaskSchema, type CalendarTask } from "@shared/schema";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, Calendar as CalendarIcon } from "lucide-react";
-import { format } from "date-fns";
+import { Plus, ChevronLeft, ChevronRight } from "lucide-react";
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, startOfWeek, endOfWeek, addMonths, subMonths, isSameMonth, isSameDay } from "date-fns";
 import { ko } from "date-fns/locale";
 import type { z } from "zod";
 
 type InsertCalendarTask = z.infer<typeof insertCalendarTaskSchema>;
 
 export default function CalendarPage() {
-  const [selectedDate, setSelectedDate] = useState<Date>(new Date());
-  const [isDialogOpen, setIsDialogOpen] = useState(false);
+  const [currentMonth, setCurrentMonth] = useState<Date>(new Date());
+  const [selectedDate, setSelectedDate] = useState<Date | undefined>(undefined);
+  const [isAddDialogOpen, setIsAddDialogOpen] = useState(false);
+  const [isDetailDialogOpen, setIsDetailDialogOpen] = useState(false);
   const { toast } = useToast();
 
-  const formattedDate = format(selectedDate, "yyyy-MM-dd");
+  const yearMonth = format(currentMonth, "yyyy-MM");
 
-  const { data: tasks = [], isLoading } = useQuery<CalendarTask[]>({
-    queryKey: ["/api/calendar-tasks", formattedDate],
+  // 월별 태스크 가져오기
+  const { data: monthTasks = [], isLoading } = useQuery<CalendarTask[]>({
+    queryKey: ["/api/calendar-tasks", yearMonth],
     queryFn: async () => {
-      const res = await fetch(`/api/calendar-tasks?date=${formattedDate}`, {
+      const res = await fetch(`/api/calendar-tasks?month=${yearMonth}`, {
         credentials: "include",
       });
       if (!res.ok) {
@@ -39,12 +42,28 @@ export default function CalendarPage() {
     },
   });
 
+  // 날짜별로 태스크 그룹화
+  const tasksByDate = useMemo(() => {
+    const grouped: Record<string, CalendarTask[]> = {};
+    monthTasks.forEach((task) => {
+      if (!grouped[task.dueDate]) {
+        grouped[task.dueDate] = [];
+      }
+      grouped[task.dueDate].push(task);
+    });
+    return grouped;
+  }, [monthTasks]);
+
+  const selectedDateTasks = selectedDate
+    ? tasksByDate[format(selectedDate, "yyyy-MM-dd")] || []
+    : [];
+
   const form = useForm<InsertCalendarTask>({
     resolver: zodResolver(insertCalendarTaskSchema),
     defaultValues: {
       title: "",
       description: "",
-      dueDate: formattedDate,
+      dueDate: selectedDate ? format(selectedDate, "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd"),
     },
   });
 
@@ -58,11 +77,11 @@ export default function CalendarPage() {
         title: "기한이 추가되었습니다",
         description: "새로운 일정이 성공적으로 추가되었습니다.",
       });
-      setIsDialogOpen(false);
+      setIsAddDialogOpen(false);
       form.reset({
         title: "",
         description: "",
-        dueDate: formattedDate,
+        dueDate: selectedDate ? format(selectedDate, "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd"),
       });
     },
     onError: () => {
@@ -78,6 +97,16 @@ export default function CalendarPage() {
     createMutation.mutate(data);
   };
 
+  // 캘린더 그리드를 위한 날짜 배열 생성
+  const monthStart = startOfMonth(currentMonth);
+  const monthEnd = endOfMonth(currentMonth);
+  const calendarStart = startOfWeek(monthStart, { locale: ko });
+  const calendarEnd = endOfWeek(monthEnd, { locale: ko });
+  const calendarDays = eachDayOfInterval({ start: calendarStart, end: calendarEnd });
+
+  const previousMonth = () => setCurrentMonth(subMonths(currentMonth, 1));
+  const nextMonth = () => setCurrentMonth(addMonths(currentMonth, 1));
+
   return (
     <div className="p-8 max-w-7xl mx-auto space-y-8">
       <div className="flex items-center justify-between">
@@ -89,8 +118,8 @@ export default function CalendarPage() {
             학습 일정을 관리하세요
           </p>
         </div>
-        
-        <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
+
+        <Dialog open={isAddDialogOpen} onOpenChange={setIsAddDialogOpen}>
           <DialogTrigger asChild>
             <Button data-testid="button-add-task">
               <Plus className="h-4 w-4 mr-2" />
@@ -120,7 +149,7 @@ export default function CalendarPage() {
                     </FormItem>
                   )}
                 />
-                
+
                 <FormField
                   control={form.control}
                   name="description"
@@ -139,7 +168,7 @@ export default function CalendarPage() {
                     </FormItem>
                   )}
                 />
-                
+
                 <FormField
                   control={form.control}
                   name="dueDate"
@@ -157,12 +186,12 @@ export default function CalendarPage() {
                     </FormItem>
                   )}
                 />
-                
+
                 <div className="flex justify-end gap-2">
                   <Button
                     type="button"
                     variant="outline"
-                    onClick={() => setIsDialogOpen(false)}
+                    onClick={() => setIsAddDialogOpen(false)}
                     data-testid="button-cancel"
                   >
                     취소
@@ -181,68 +210,133 @@ export default function CalendarPage() {
         </Dialog>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <Card className="lg:col-span-1">
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <CalendarIcon className="h-5 w-5" />
-              날짜 선택
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="flex justify-center">
-            <Calendar
-              mode="single"
-              selected={selectedDate}
-              onSelect={(date) => {
-                if (date) {
-                  setSelectedDate(date);
-                  form.setValue("dueDate", format(date, "yyyy-MM-dd"));
-                }
-              }}
-              locale={ko}
-              data-testid="calendar-picker"
-              className="rounded-md border"
-            />
-          </CardContent>
-        </Card>
+      <Card>
+        <CardContent className="p-6">
+          {isLoading ? (
+            <div className="flex justify-center py-12">
+              <p className="text-muted-foreground">일정을 불러오는 중...</p>
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {/* 월 네비게이션 */}
+              <div className="flex items-center justify-between px-2">
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={previousMonth}
+                  data-testid="button-prev-month"
+                >
+                  <ChevronLeft className="h-4 w-4" />
+                </Button>
+                <h2 className="text-lg font-semibold">
+                  {format(currentMonth, "yyyy년 M월", { locale: ko })}
+                </h2>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  onClick={nextMonth}
+                  data-testid="button-next-month"
+                >
+                  <ChevronRight className="h-4 w-4" />
+                </Button>
+              </div>
 
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>
-              {format(selectedDate, "yyyy년 M월 d일", { locale: ko })} 일정
-            </CardTitle>
-            <CardDescription>
-              선택한 날짜의 일정 목록
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {isLoading ? (
-              <p className="text-muted-foreground text-center py-8" data-testid="text-loading">
-                일정을 불러오는 중...
-              </p>
-            ) : tasks.length === 0 ? (
-              <p className="text-muted-foreground text-center py-8" data-testid="text-empty">
+              {/* 요일 헤더 */}
+              <div className="grid grid-cols-7 gap-1">
+                {["일", "월", "화", "수", "목", "금", "토"].map((day) => (
+                  <div
+                    key={day}
+                    className="text-center text-sm font-medium text-muted-foreground py-2"
+                  >
+                    {day}
+                  </div>
+                ))}
+              </div>
+
+              {/* 캘린더 그리드 */}
+              <div className="grid grid-cols-7 gap-1">
+                {calendarDays.map((day) => {
+                  const dateStr = format(day, "yyyy-MM-dd");
+                  const dayTasks = tasksByDate[dateStr] || [];
+                  const isCurrentMonth = isSameMonth(day, currentMonth);
+                  const isSelected = selectedDate && isSameDay(day, selectedDate);
+
+                  return (
+                    <button
+                      key={dateStr}
+                      onClick={() => {
+                        setSelectedDate(day);
+                        if (dayTasks.length > 0) {
+                          setIsDetailDialogOpen(true);
+                        }
+                        form.setValue("dueDate", format(day, "yyyy-MM-dd"));
+                      }}
+                      className={`relative min-h-24 p-2 border rounded-md hover-elevate active-elevate-2 transition-all flex flex-col items-start ${
+                        !isCurrentMonth ? "opacity-50" : ""
+                      } ${isSelected ? "ring-2 ring-primary" : ""}`}
+                      data-testid={`calendar-day-${dateStr}`}
+                    >
+                      <span className={`text-sm font-medium mb-1 ${
+                        day.getDay() === 0 ? "text-red-500" : ""
+                      } ${day.getDay() === 6 ? "text-blue-500" : ""}`}>
+                        {format(day, "d")}
+                      </span>
+                      <div className="w-full space-y-0.5 overflow-hidden">
+                        {dayTasks.slice(0, 2).map((task) => (
+                          <div
+                            key={task.id}
+                            className="text-xs truncate px-1 py-0.5 bg-primary/10 text-primary rounded"
+                            title={task.title}
+                          >
+                            {task.title}
+                          </div>
+                        ))}
+                        {dayTasks.length > 2 && (
+                          <div className="text-xs text-muted-foreground px-1">
+                            +{dayTasks.length - 2}개
+                          </div>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* 날짜 클릭 시 상세 정보 Dialog */}
+      <Dialog open={isDetailDialogOpen} onOpenChange={setIsDetailDialogOpen}>
+        <DialogContent data-testid="dialog-task-details">
+          <DialogHeader>
+            <DialogTitle>
+              {selectedDate && format(selectedDate, "yyyy년 M월 d일", { locale: ko })} 일정
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3">
+            {selectedDateTasks.length === 0 ? (
+              <p className="text-muted-foreground text-center py-8">
                 이 날짜에는 일정이 없습니다.
               </p>
             ) : (
-              <div className="space-y-3">
-                {tasks.map((task) => (
-                  <Card key={task.id} data-testid={`task-${task.id}`}>
-                    <CardHeader className="pb-3">
-                      <CardTitle className="text-base">{task.title}</CardTitle>
-                      {task.description && (
-                        <CardDescription className="text-sm">
-                          {task.description}
-                        </CardDescription>
-                      )}
-                    </CardHeader>
-                  </Card>
-                ))}
-              </div>
+              selectedDateTasks.map((task) => (
+                <Card key={task.id} data-testid={`task-detail-${task.id}`}>
+                  <CardContent className="pt-4">
+                    <h3 className="font-semibold text-base mb-2">{task.title}</h3>
+                    {task.description && (
+                      <p className="text-sm text-muted-foreground">{task.description}</p>
+                    )}
+                    <div className="mt-2">
+                      <Badge variant="secondary">{task.dueDate}</Badge>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))
             )}
-          </CardContent>
-        </Card>
-      </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

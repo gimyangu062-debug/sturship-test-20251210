@@ -126,6 +126,7 @@ export interface IStorage {
   // Calendar Tasks
   getAllCalendarTasks(): Promise<CalendarTask[]>;
   getCalendarTasksByDate(date: string): Promise<CalendarTask[]>;
+  getCalendarTasksByMonth(yearMonth: string): Promise<CalendarTask[]>;
   createCalendarTask(task: InsertCalendarTask): Promise<CalendarTask>;
 }
 
@@ -488,6 +489,11 @@ export class MemStorage implements IStorage {
     return tasks.filter((t) => t.dueDate === date);
   }
 
+  async getCalendarTasksByMonth(yearMonth: string): Promise<CalendarTask[]> {
+    const tasks = Array.from(this.calendarTasks.values());
+    return tasks.filter((t) => t.dueDate.startsWith(yearMonth));
+  }
+
   async createCalendarTask(insertTask: InsertCalendarTask): Promise<CalendarTask> {
     const id = randomUUID();
     const task: CalendarTask = {
@@ -839,6 +845,11 @@ export class DbStorage implements IStorage {
   async getCalendarTasksByDate(date: string): Promise<CalendarTask[]> {
     const result = await db.select().from(calendarTasks).where(eq(calendarTasks.dueDate, date));
     return result;
+  }
+
+  async getCalendarTasksByMonth(yearMonth: string): Promise<CalendarTask[]> {
+    const tasks = await db.select().from(calendarTasks);
+    return tasks.filter((t) => t.dueDate.startsWith(yearMonth));
   }
 
   async createCalendarTask(insertTask: InsertCalendarTask): Promise<CalendarTask> {

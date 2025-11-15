@@ -7,10 +7,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Calendar Tasks
   app.get("/api/calendar-tasks", async (req, res) => {
     try {
-      const { date } = req.query;
+      const { date, month } = req.query;
       
       if (date && typeof date === "string") {
         const tasks = await storage.getCalendarTasksByDate(date);
+        return res.json(tasks);
+      }
+      
+      if (month && typeof month === "string") {
+        const tasks = await storage.getCalendarTasksByMonth(month);
         return res.json(tasks);
       }
       
