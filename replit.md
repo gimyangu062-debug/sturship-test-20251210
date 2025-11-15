@@ -38,8 +38,17 @@ Preferred communication style: Simple, everyday language.
 - **Schema Management**: Drizzle ORM with PostgreSQL dialect, schema defined in `shared/schema.ts`, and migrations handled.
 
 ### Authentication & Authorization
-- **Current State**: No authentication system implemented; test access is via unique, unguessable link IDs.
-- **Future Plan**: Consider session-based authentication for multi-teacher support.
+- **Authentication System**: Google OAuth 2.0 based user authentication with session management.
+- **Session Management**: Express session with PostgreSQL session store (connect-pg-simple) for persistent sessions.
+- **Security Features**:
+    - CSRF protection via cryptographically secure state parameter in OAuth flow
+    - Session fixation prevention through session regeneration on login
+    - Separate OAuth flows for Calendar API and user authentication
+- **User Data**: Stored in users table with Google profile information (googleId, email, name, picture).
+- **OAuth Endpoints**:
+    - User login: `/auth/user-login/google` and `/auth/user-login/google/callback`
+    - Calendar API: `/auth/google` and `/auth/google/callback`
+- **API Endpoints**: `/api/user/me` (current user info), `/api/user/logout` (logout).
 
 ### Test Logic & Algorithms
 - **Animal Type Tests**:
@@ -112,3 +121,8 @@ Preferred communication style: Simple, everyday language.
 - Implemented calendar functionality with month/year selection, task display in grid, and popup dialogs
 - Fixed backend month filtering with proper range queries and input validation
 - Resolved timezone issues in date filtering using deterministic string-based ranges
+- Implemented Google OAuth 2.0 user authentication system with session management
+- Added users table to database with Google profile information
+- Implemented secure OAuth flow with CSRF protection and session fixation prevention
+- Added login/logout UI to home page and header with user profile display
+- Separated OAuth flows for Calendar API and user authentication for better security
