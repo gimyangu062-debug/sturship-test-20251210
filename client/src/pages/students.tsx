@@ -1300,7 +1300,6 @@ export default function Students() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="">선택 안 함</SelectItem>
                             <SelectItem value="lion">사자</SelectItem>
                             <SelectItem value="dolphin">돌고래</SelectItem>
                             <SelectItem value="owl">올빼미</SelectItem>
@@ -1324,7 +1323,6 @@ export default function Students() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="">선택 안 함</SelectItem>
                             {animalTypes2.map((type) => (
                               <SelectItem key={type.id} value={type.id}>{type.name}</SelectItem>
                             ))}
@@ -1347,7 +1345,6 @@ export default function Students() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="">선택 안 함</SelectItem>
                             <SelectItem value="visual">시각</SelectItem>
                             <SelectItem value="auditory">청각</SelectItem>
                             <SelectItem value="kinesthetic">운동감각</SelectItem>
@@ -1371,7 +1368,6 @@ export default function Students() {
                             </SelectTrigger>
                           </FormControl>
                           <SelectContent>
-                            <SelectItem value="">선택 안 함</SelectItem>
                             {mbtiTypes.map((type) => (
                               <SelectItem key={type.id} value={type.id}>{type.id}</SelectItem>
                             ))}
