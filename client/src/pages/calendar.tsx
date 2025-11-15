@@ -2,6 +2,7 @@ import { useState, useMemo } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -219,7 +220,7 @@ export default function CalendarPage() {
           ) : (
             <div className="space-y-4">
               {/* 월 네비게이션 */}
-              <div className="flex items-center justify-between px-2">
+              <div className="flex items-center justify-between px-2 gap-2">
                 <Button
                   variant="ghost"
                   size="icon"
@@ -228,9 +229,46 @@ export default function CalendarPage() {
                 >
                   <ChevronLeft className="h-4 w-4" />
                 </Button>
-                <h2 className="text-lg font-semibold">
-                  {format(currentMonth, "yyyy년 M월", { locale: ko })}
-                </h2>
+                <div className="flex items-center gap-2">
+                  <Select
+                    value={currentMonth.getFullYear().toString()}
+                    onValueChange={(year) => {
+                      const newDate = new Date(currentMonth);
+                      newDate.setFullYear(parseInt(year));
+                      setCurrentMonth(newDate);
+                    }}
+                  >
+                    <SelectTrigger className="w-24" data-testid="select-year">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Array.from({ length: 10 }, (_, i) => new Date().getFullYear() - 5 + i).map((year) => (
+                        <SelectItem key={year} value={year.toString()}>
+                          {year}년
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <Select
+                    value={(currentMonth.getMonth() + 1).toString()}
+                    onValueChange={(month) => {
+                      const newDate = new Date(currentMonth);
+                      newDate.setMonth(parseInt(month) - 1);
+                      setCurrentMonth(newDate);
+                    }}
+                  >
+                    <SelectTrigger className="w-20" data-testid="select-month">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Array.from({ length: 12 }, (_, i) => i + 1).map((month) => (
+                        <SelectItem key={month} value={month.toString()}>
+                          {month}월
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
                 <Button
                   variant="ghost"
                   size="icon"

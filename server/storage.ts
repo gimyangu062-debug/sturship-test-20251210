@@ -29,7 +29,7 @@ import {
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
-import { eq, and } from "drizzle-orm";
+import { eq, and, gte, lt } from "drizzle-orm";
 
 export type BulkCreateResult = {
   inserted: Student[];
@@ -491,8 +491,15 @@ export class MemStorage implements IStorage {
   }
 
   async getCalendarTasksByMonth(yearMonth: string): Promise<CalendarTask[]> {
+    // Calculate month range - build strings directly to avoid timezone issues
+    const startDateStr = `${yearMonth}-01`;
+    const [year, month] = yearMonth.split('-').map(Number);
+    const nextMonth = month === 12 ? 1 : month + 1;
+    const nextYear = month === 12 ? year + 1 : year;
+    const endDateStr = `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`;
+    
     const tasks = Array.from(this.calendarTasks.values());
-    return tasks.filter((t) => t.dueDate.startsWith(yearMonth));
+    return tasks.filter((t) => t.dueDate >= startDateStr && t.dueDate < endDateStr);
   }
 
   async createCalendarTask(insertTask: InsertCalendarTask): Promise<CalendarTask> {
@@ -850,8 +857,20 @@ export class DbStorage implements IStorage {
   }
 
   async getCalendarTasksByMonth(yearMonth: string): Promise<CalendarTask[]> {
-    const tasks = await db.select().from(calendarTasks);
-    return tasks.filter((t) => t.dueDate.startsWith(yearMonth));
+    // Calculate month range - build strings directly to avoid timezone issues
+    const startDateStr = `${yearMonth}-01`;
+    const [year, month] = yearMonth.split('-').map(Number);
+    const nextMonth = month === 12 ? 1 : month + 1;
+    const nextYear = month === 12 ? year + 1 : year;
+    const endDateStr = `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`;
+    
+    const tasks = await db.select().from(calendarTasks).where(
+      and(
+        gte(calendarTasks.dueDate, startDateStr),
+        lt(calendarTasks.dueDate, endDateStr)
+      )
+    );
+    return tasks;
   }
 
   async createCalendarTask(insertTask: InsertCalendarTask): Promise<CalendarTask> {
