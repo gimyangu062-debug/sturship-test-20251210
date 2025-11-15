@@ -3,6 +3,7 @@ import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { insertCalendarTaskSchema } from "@shared/schema";
 import { google } from "googleapis";
+import { randomBytes } from "crypto";
 
 // OAuth2 클라이언트 설정 (Calendar API용)
 const oauth2Client = new google.auth.OAuth2(
@@ -82,16 +83,30 @@ async function getAuthenticatedOAuth2Client() {
 export async function registerRoutes(app: Express): Promise<Server> {
   // User Login OAuth Routes
   app.get("/auth/user-login/google", (req, res) => {
+    // Generate cryptographically secure random state for CSRF protection
+    const state = randomBytes(32).toString('hex');
+    req.session.oauthState = state;
+    
     const authUrl = userOauth2Client.generateAuthUrl({
       access_type: 'offline',
       scope: USER_SCOPES,
-      prompt: 'consent'
+      prompt: 'consent',
+      state: state
     });
     res.redirect(authUrl);
   });
 
   app.get("/auth/user-login/google/callback", async (req, res) => {
-    const { code } = req.query;
+    const { code, state } = req.query;
+    
+    // Verify state parameter for CSRF protection
+    if (!state || state !== req.session.oauthState) {
+      console.error('[User Login] Invalid or missing state parameter');
+      return res.redirect('/?error=invalid_state');
+    }
+    
+    // Clear the state from session
+    delete req.session.oauthState;
     
     if (!code || typeof code !== 'string') {
       return res.redirect('/?error=auth_failed');
@@ -125,11 +140,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      // Set session
-      req.session.userId = user.id;
-
-      // Redirect to home
-      res.redirect('/?login=success');
+      // Regenerate session to prevent session fixation
+      req.session.regenerate((err) => {
+        if (err) {
+          console.error('[User Login] Failed to regenerate session:', err);
+          return res.redirect('/?error=session_error');
+        }
+        
+        // Set user ID in the new session
+        req.session.userId = user.id;
+        
+        // Save session and redirect
+        req.session.save((saveErr) => {
+          if (saveErr) {
+            console.error('[User Login] Failed to save session:', saveErr);
+            return res.redirect('/?error=session_error');
+          }
+          res.redirect('/?login=success');
+        });
+      });
     } catch (error) {
       console.error('Error during user login:', error);
       res.redirect('/?error=auth_failed');

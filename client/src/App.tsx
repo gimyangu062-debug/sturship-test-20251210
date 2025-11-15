@@ -1,10 +1,22 @@
 import { Switch, Route, useLocation } from "wouter";
-import { queryClient } from "./lib/queryClient";
-import { QueryClientProvider } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "./lib/queryClient";
+import { QueryClientProvider, useQuery, useMutation } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { SidebarProvider, SidebarTrigger } from "@/components/ui/sidebar";
 import { AppSidebar } from "@/components/app-sidebar";
+import { Button } from "@/components/ui/button";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { LogIn, LogOut, User } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
 import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import Calendar from "@/pages/calendar";
@@ -17,6 +29,16 @@ import MbtiTest from "@/pages/mbti-test";
 import LearningStrategies from "@/pages/learning-strategies";
 import MbtiRecommendations from "@/pages/mbti-recommendations";
 import AnimalTypeGuide from "@/pages/animal-type-guide";
+
+type UserData = {
+  loggedIn: boolean;
+  user?: {
+    id: string;
+    name: string;
+    email: string;
+    picture: string | null;
+  };
+};
 
 function Router() {
   return (
@@ -34,6 +56,84 @@ function Router() {
       <Route path="/animal-type-guide" component={AnimalTypeGuide} />
       <Route component={NotFound} />
     </Switch>
+  );
+}
+
+function UserMenu() {
+  const { toast } = useToast();
+  
+  const { data: userData } = useQuery<UserData>({
+    queryKey: ["/api/user/me"],
+  });
+
+  const logoutMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/user/logout", {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user/me"] });
+      toast({
+        title: "로그아웃 완료",
+        description: "성공적으로 로그아웃되었습니다.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "로그아웃 실패",
+        description: "오류가 발생했습니다. 다시 시도해주세요.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  if (!userData?.loggedIn) {
+    return (
+      <Button
+        variant="default"
+        size="default"
+        onClick={() => window.location.href = '/auth/user-login/google'}
+        data-testid="button-login"
+      >
+        <LogIn className="h-4 w-4 mr-2" />
+        Google 로그인
+      </Button>
+    );
+  }
+
+  const initials = userData.user?.name
+    .split(' ')
+    .map(n => n[0])
+    .join('')
+    .toUpperCase() || 'U';
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="rounded-full" data-testid="button-user-menu">
+          <Avatar className="h-8 w-8">
+            <AvatarImage src={userData.user?.picture || undefined} alt={userData.user?.name} />
+            <AvatarFallback>{initials}</AvatarFallback>
+          </Avatar>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-56">
+        <DropdownMenuLabel>
+          <div className="flex flex-col space-y-1">
+            <p className="text-sm font-medium leading-none">{userData.user?.name}</p>
+            <p className="text-xs leading-none text-muted-foreground">{userData.user?.email}</p>
+          </div>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onClick={() => logoutMutation.mutate()}
+          disabled={logoutMutation.isPending}
+          data-testid="menu-item-logout"
+        >
+          <LogOut className="mr-2 h-4 w-4" />
+          <span>{logoutMutation.isPending ? "로그아웃 중..." : "로그아웃"}</span>
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
@@ -64,8 +164,9 @@ function App() {
             <div className="flex h-screen w-full">
               <AppSidebar />
               <div className="flex flex-col flex-1 overflow-hidden">
-                <header className="flex items-center gap-2 p-4 border-b bg-background">
+                <header className="flex items-center justify-between gap-2 p-4 border-b bg-background">
                   <SidebarTrigger data-testid="button-sidebar-toggle" />
+                  <UserMenu />
                 </header>
                 <main className="flex-1 overflow-auto">
                   <Router />
