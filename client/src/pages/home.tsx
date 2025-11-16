@@ -59,17 +59,14 @@ export default function Home() {
 
   const { data: subjects = [] } = useQuery<Subject[]>({
     queryKey: ["/api/subjects"],
-    enabled: userData?.loggedIn || false,
   });
 
   const { data: timetable = [] } = useQuery<TimetableEntry[]>({
     queryKey: ["/api/timetable"],
-    enabled: userData?.loggedIn || false,
   });
 
   const { data: todos = [] } = useQuery<StudyTodo[]>({
     queryKey: ["/api/study-todos"],
-    enabled: userData?.loggedIn || false,
   });
 
   const logoutMutation = useMutation({
@@ -353,7 +350,7 @@ export default function Home() {
         </div>
       </div>
 
-      {userData?.loggedIn && (todaysTimetable.length > 0 || incompleteTodos.length > 0) && (
+      {(todaysTimetable.length > 0 || incompleteTodos.length > 0) && (
         <>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
             {/* 오늘의 시간표 */}
