@@ -31,6 +31,8 @@ import {
   type InsertStudyRecord,
   type UserTestResult,
   type InsertUserTestResult,
+  type WeeklyContent,
+  type InsertWeeklyContent,
   students,
   animalTest1Results,
   animalTest2Results,
@@ -47,6 +49,7 @@ import {
   studyTodos,
   studyRecords,
   userTestResults,
+  weeklyContents,
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
@@ -192,6 +195,12 @@ export interface IStorage {
   getUserTestResult(userId: string): Promise<UserTestResult | undefined>;
   upsertUserTestResult(data: InsertUserTestResult): Promise<UserTestResult>;
   deleteUserTestResult(userId: string): Promise<boolean>;
+
+  // Weekly Contents
+  getWeeklyContentsBySubject(subjectId: string): Promise<WeeklyContent[]>;
+  createWeeklyContent(content: InsertWeeklyContent): Promise<WeeklyContent>;
+  updateWeeklyContent(id: string, data: Partial<WeeklyContent>): Promise<WeeklyContent | undefined>;
+  deleteWeeklyContent(id: string): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -207,6 +216,7 @@ export class MemStorage implements IStorage {
   private googleToken: GoogleToken | undefined;
   private users: Map<string, User>;
   private userTestResults: Map<string, UserTestResult>;
+  private weeklyContents: Map<string, WeeklyContent>;
 
   constructor() {
     this.students = new Map();
@@ -221,6 +231,7 @@ export class MemStorage implements IStorage {
     this.googleToken = undefined;
     this.users = new Map();
     this.userTestResults = new Map();
+    this.weeklyContents = new Map();
   }
 
   // Students
@@ -766,6 +777,40 @@ export class MemStorage implements IStorage {
       return true;
     }
     return false;
+  }
+
+  async getWeeklyContentsBySubject(subjectId: string): Promise<WeeklyContent[]> {
+    return Array.from(this.weeklyContents.values()).filter(c => c.subjectId === subjectId);
+  }
+
+  async createWeeklyContent(insertContent: InsertWeeklyContent): Promise<WeeklyContent> {
+    const id = randomUUID();
+    const now = new Date().toISOString();
+    const content: WeeklyContent = {
+      id,
+      subjectId: insertContent.subjectId,
+      semester: insertContent.semester,
+      week: insertContent.week,
+      title: insertContent.title,
+      content: insertContent.content ?? null,
+      objectives: insertContent.objectives ?? null,
+      resources: insertContent.resources ?? null,
+      createdAt: now,
+    };
+    this.weeklyContents.set(id, content);
+    return content;
+  }
+
+  async updateWeeklyContent(id: string, data: Partial<WeeklyContent>): Promise<WeeklyContent | undefined> {
+    const existing = this.weeklyContents.get(id);
+    if (!existing) return undefined;
+    const updated = { ...existing, ...data };
+    this.weeklyContents.set(id, updated);
+    return updated;
+  }
+
+  async deleteWeeklyContent(id: string): Promise<boolean> {
+    return this.weeklyContents.delete(id);
   }
 }
 
@@ -1369,6 +1414,42 @@ export class DbStorage implements IStorage {
 
   async deleteUserTestResult(userId: string): Promise<boolean> {
     await db.delete(userTestResults).where(eq(userTestResults.userId, userId));
+    return true;
+  }
+
+  async getWeeklyContentsBySubject(subjectId: string): Promise<WeeklyContent[]> {
+    return db.select().from(weeklyContents).where(eq(weeklyContents.subjectId, subjectId));
+  }
+
+  async createWeeklyContent(insertContent: InsertWeeklyContent): Promise<WeeklyContent> {
+    const id = randomUUID();
+    const now = new Date().toISOString();
+    const content: WeeklyContent = {
+      id,
+      subjectId: insertContent.subjectId,
+      semester: insertContent.semester,
+      week: insertContent.week,
+      title: insertContent.title,
+      content: insertContent.content ?? null,
+      objectives: insertContent.objectives ?? null,
+      resources: insertContent.resources ?? null,
+      createdAt: now,
+    };
+    await db.insert(weeklyContents).values(content);
+    return content;
+  }
+
+  async updateWeeklyContent(id: string, data: Partial<WeeklyContent>): Promise<WeeklyContent | undefined> {
+    const result = await db
+      .update(weeklyContents)
+      .set(data)
+      .where(eq(weeklyContents.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteWeeklyContent(id: string): Promise<boolean> {
+    await db.delete(weeklyContents).where(eq(weeklyContents.id, id));
     return true;
   }
 }
