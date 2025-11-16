@@ -100,9 +100,18 @@ export const activityEvaluations = pgTable("activity_evaluations", {
 // 캘린더 태스크
 export const calendarTasks = pgTable("calendar_tasks", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id"),
   title: text("title").notNull(),
   description: text("description"),
   dueDate: text("due_date").notNull(),
+  startTime: text("start_time"),
+  endTime: text("end_time"),
+  category: text("category").default("기타"),
+  color: text("color").default("#3b82f6"),
+  isAllDay: integer("is_all_day").default(1),
+  isRecurring: integer("is_recurring").default(0),
+  recurringRule: text("recurring_rule"),
+  recurringEndDate: text("recurring_end_date"),
   createdAt: text("created_at").notNull(),
   source: text("source").default("manual"),
   googleEventId: text("google_event_id"),
@@ -126,6 +135,56 @@ export const users = pgTable("users", {
   picture: text("picture"),
   createdAt: text("created_at").notNull(),
   lastLoginAt: text("last_login_at").notNull(),
+});
+
+// 과목 테이블
+export const subjects = pgTable("subjects", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  name: text("name").notNull(),
+  color: text("color").default("#3b82f6"),
+  icon: text("icon"),
+  createdAt: text("created_at").notNull(),
+});
+
+// 시간표 테이블
+export const timetable = pgTable("timetable", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  subjectId: varchar("subject_id").notNull(),
+  dayOfWeek: integer("day_of_week").notNull(),
+  startTime: text("start_time").notNull(),
+  endTime: text("end_time").notNull(),
+  room: text("room"),
+  createdAt: text("created_at").notNull(),
+});
+
+// 할일 목록 테이블
+export const studyTodos = pgTable("study_todos", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  subjectId: varchar("subject_id"),
+  title: text("title").notNull(),
+  description: text("description"),
+  dueDate: text("due_date"),
+  priority: text("priority").default("medium"),
+  isCompleted: integer("is_completed").default(0),
+  completedAt: text("completed_at"),
+  createdAt: text("created_at").notNull(),
+});
+
+// 학습 기록 테이블
+export const studyRecords = pgTable("study_records", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  subjectId: varchar("subject_id").notNull(),
+  studyDate: text("study_date").notNull(),
+  startTime: text("start_time").notNull(),
+  endTime: text("end_time").notNull(),
+  duration: integer("duration").notNull(),
+  notes: text("notes"),
+  rating: integer("rating"),
+  createdAt: text("created_at").notNull(),
 });
 
 // Insert Schemas
@@ -192,6 +251,27 @@ export const insertUserSchema = createInsertSchema(users).omit({
   lastLoginAt: true,
 });
 
+export const insertSubjectSchema = createInsertSchema(subjects).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertTimetableSchema = createInsertSchema(timetable).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertStudyTodoSchema = createInsertSchema(studyTodos).omit({
+  id: true,
+  createdAt: true,
+  completedAt: true,
+});
+
+export const insertStudyRecordSchema = createInsertSchema(studyRecords).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type Student = typeof students.$inferSelect;
 export type InsertStudent = z.infer<typeof insertStudentSchema>;
@@ -215,6 +295,14 @@ export type GoogleToken = typeof googleTokens.$inferSelect;
 export type InsertGoogleToken = z.infer<typeof insertGoogleTokenSchema>;
 export type User = typeof users.$inferSelect;
 export type InsertUser = z.infer<typeof insertUserSchema>;
+export type Subject = typeof subjects.$inferSelect;
+export type InsertSubject = z.infer<typeof insertSubjectSchema>;
+export type Timetable = typeof timetable.$inferSelect;
+export type InsertTimetable = z.infer<typeof insertTimetableSchema>;
+export type StudyTodo = typeof studyTodos.$inferSelect;
+export type InsertStudyTodo = z.infer<typeof insertStudyTodoSchema>;
+export type StudyRecord = typeof studyRecords.$inferSelect;
+export type InsertStudyRecord = z.infer<typeof insertStudyRecordSchema>;
 
 // 동물 유형 정의 (테스트1)
 export const animalTypes = [

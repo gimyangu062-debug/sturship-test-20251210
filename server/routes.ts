@@ -1,7 +1,13 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { insertCalendarTaskSchema } from "@shared/schema";
+import { 
+  insertCalendarTaskSchema, 
+  insertSubjectSchema, 
+  insertTimetableSchema, 
+  insertStudyTodoSchema, 
+  insertStudyRecordSchema 
+} from "@shared/schema";
 import { google } from "googleapis";
 import { randomBytes } from "crypto";
 
@@ -426,6 +432,176 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error during logout:', error);
       res.status(500).json({ error: "Failed to logout" });
+    }
+  });
+
+  // Planner API Routes - Subjects
+  app.get("/api/subjects", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      const subjects = await storage.getSubjectsByUser(req.session.userId);
+      res.json(subjects);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch subjects" });
+    }
+  });
+
+  app.post("/api/subjects", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      const validated = insertSubjectSchema.parse({ ...req.body, userId: req.session.userId });
+      const subject = await storage.createSubject(validated);
+      res.status(201).json(subject);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid request data" });
+    }
+  });
+
+  app.patch("/api/subjects/:id", async (req, res) => {
+    try {
+      const subject = await storage.updateSubject(req.params.id, req.body);
+      res.json(subject);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update subject" });
+    }
+  });
+
+  app.delete("/api/subjects/:id", async (req, res) => {
+    try {
+      await storage.deleteSubject(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(400).json({ error: "Failed to delete subject" });
+    }
+  });
+
+  // Timetable
+  app.get("/api/timetable", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      const timetable = await storage.getTimetableByUser(req.session.userId);
+      res.json(timetable);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch timetable" });
+    }
+  });
+
+  app.post("/api/timetable", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      const validated = insertTimetableSchema.parse({ ...req.body, userId: req.session.userId });
+      const entry = await storage.createTimetableEntry(validated);
+      res.status(201).json(entry);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid request data" });
+    }
+  });
+
+  app.patch("/api/timetable/:id", async (req, res) => {
+    try {
+      const entry = await storage.updateTimetableEntry(req.params.id, req.body);
+      res.json(entry);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update timetable" });
+    }
+  });
+
+  app.delete("/api/timetable/:id", async (req, res) => {
+    try {
+      await storage.deleteTimetableEntry(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(400).json({ error: "Failed to delete timetable" });
+    }
+  });
+
+  // Study Todos
+  app.get("/api/study-todos", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      const todos = await storage.getTodosByUser(req.session.userId);
+      res.json(todos);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch todos" });
+    }
+  });
+
+  app.post("/api/study-todos", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      const validated = insertStudyTodoSchema.parse({ ...req.body, userId: req.session.userId });
+      const todo = await storage.createTodo(validated);
+      res.status(201).json(todo);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid request data" });
+    }
+  });
+
+  app.patch("/api/study-todos/:id", async (req, res) => {
+    try {
+      const todo = await storage.updateTodo(req.params.id, req.body);
+      res.json(todo);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update todo" });
+    }
+  });
+
+  app.delete("/api/study-todos/:id", async (req, res) => {
+    try {
+      await storage.deleteTodo(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(400).json({ error: "Failed to delete todo" });
+    }
+  });
+
+  // Study Records
+  app.get("/api/study-records", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      const { date } = req.query;
+      const records = date 
+        ? await storage.getRecordsByUserAndDate(req.session.userId, date as string)
+        : await storage.getRecordsByUser(req.session.userId);
+      res.json(records);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch records" });
+    }
+  });
+
+  app.post("/api/study-records", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+      const validated = insertStudyRecordSchema.parse({ ...req.body, userId: req.session.userId });
+      const record = await storage.createRecord(validated);
+      res.status(201).json(record);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid request data" });
+    }
+  });
+
+  app.delete("/api/study-records/:id", async (req, res) => {
+    try {
+      await storage.deleteRecord(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(400).json({ error: "Failed to delete record" });
     }
   });
 

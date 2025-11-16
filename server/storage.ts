@@ -21,6 +21,14 @@ import {
   type InsertGoogleToken,
   type User,
   type InsertUser,
+  type Subject,
+  type InsertSubject,
+  type Timetable,
+  type InsertTimetable,
+  type StudyTodo,
+  type InsertStudyTodo,
+  type StudyRecord,
+  type InsertStudyRecord,
   students,
   animalTest1Results,
   animalTest2Results,
@@ -32,6 +40,10 @@ import {
   calendarTasks,
   googleTokens,
   users,
+  subjects,
+  timetable,
+  studyTodos,
+  studyRecords,
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
@@ -148,6 +160,30 @@ export interface IStorage {
   getUserById(id: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   updateUserLastLogin(id: string): Promise<User | undefined>;
+
+  // Subjects
+  getSubjectsByUser(userId: string): Promise<Subject[]>;
+  createSubject(subject: InsertSubject): Promise<Subject>;
+  updateSubject(id: string, data: Partial<Subject>): Promise<Subject | undefined>;
+  deleteSubject(id: string): Promise<boolean>;
+
+  // Timetable
+  getTimetableByUser(userId: string): Promise<Timetable[]>;
+  createTimetableEntry(entry: InsertTimetable): Promise<Timetable>;
+  updateTimetableEntry(id: string, data: Partial<Timetable>): Promise<Timetable | undefined>;
+  deleteTimetableEntry(id: string): Promise<boolean>;
+
+  // Study Todos
+  getTodosByUser(userId: string): Promise<StudyTodo[]>;
+  createTodo(todo: InsertStudyTodo): Promise<StudyTodo>;
+  updateTodo(id: string, data: Partial<StudyTodo>): Promise<StudyTodo | undefined>;
+  deleteTodo(id: string): Promise<boolean>;
+
+  // Study Records
+  getRecordsByUser(userId: string): Promise<StudyRecord[]>;
+  getRecordsByUserAndDate(userId: string, date: string): Promise<StudyRecord[]>;
+  createRecord(record: InsertStudyRecord): Promise<StudyRecord>;
+  deleteRecord(id: string): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -530,7 +566,16 @@ export class MemStorage implements IStorage {
     const id = randomUUID();
     const task: CalendarTask = {
       ...insertTask,
+      userId: insertTask.userId ?? null,
       description: insertTask.description ?? null,
+      startTime: insertTask.startTime ?? null,
+      endTime: insertTask.endTime ?? null,
+      category: insertTask.category ?? null,
+      color: insertTask.color ?? null,
+      isAllDay: insertTask.isAllDay ?? null,
+      isRecurring: insertTask.isRecurring ?? null,
+      recurringRule: insertTask.recurringRule ?? null,
+      recurringEndDate: insertTask.recurringEndDate ?? null,
       id,
       createdAt: new Date().toISOString(),
       source: "manual",
@@ -626,6 +671,46 @@ export class MemStorage implements IStorage {
     this.users.set(id, updatedUser);
     return updatedUser;
   }
+
+  // Subjects (simple stub implementations)
+  async getSubjectsByUser(userId: string): Promise<Subject[]> { return []; }
+  async createSubject(subject: InsertSubject): Promise<Subject> {
+    const id = randomUUID();
+    const sub: Subject = { ...subject, color: subject.color ?? null, icon: subject.icon ?? null, id, createdAt: new Date().toISOString() };
+    return sub;
+  }
+  async updateSubject(id: string, data: Partial<Subject>): Promise<Subject | undefined> { return undefined; }
+  async deleteSubject(id: string): Promise<boolean> { return true; }
+
+  // Timetable
+  async getTimetableByUser(userId: string): Promise<Timetable[]> { return []; }
+  async createTimetableEntry(entry: InsertTimetable): Promise<Timetable> {
+    const id = randomUUID();
+    const tm: Timetable = { ...entry, room: entry.room ?? null, id, createdAt: new Date().toISOString() };
+    return tm;
+  }
+  async updateTimetableEntry(id: string, data: Partial<Timetable>): Promise<Timetable | undefined> { return undefined; }
+  async deleteTimetableEntry(id: string): Promise<boolean> { return true; }
+
+  // Study Todos
+  async getTodosByUser(userId: string): Promise<StudyTodo[]> { return []; }
+  async createTodo(todo: InsertStudyTodo): Promise<StudyTodo> {
+    const id = randomUUID();
+    const td: StudyTodo = { ...todo, description: todo.description ?? null, dueDate: todo.dueDate ?? null, subjectId: todo.subjectId ?? null, priority: todo.priority ?? null, id, isCompleted: 0, completedAt: null, createdAt: new Date().toISOString() };
+    return td;
+  }
+  async updateTodo(id: string, data: Partial<StudyTodo>): Promise<StudyTodo | undefined> { return undefined; }
+  async deleteTodo(id: string): Promise<boolean> { return true; }
+
+  // Study Records
+  async getRecordsByUser(userId: string): Promise<StudyRecord[]> { return []; }
+  async getRecordsByUserAndDate(userId: string, date: string): Promise<StudyRecord[]> { return []; }
+  async createRecord(record: InsertStudyRecord): Promise<StudyRecord> {
+    const id = randomUUID();
+    const rec: StudyRecord = { ...record, notes: record.notes ?? null, rating: record.rating ?? null, id, createdAt: new Date().toISOString() };
+    return rec;
+  }
+  async deleteRecord(id: string): Promise<boolean> { return true; }
 }
 
 export class DbStorage implements IStorage {
@@ -991,7 +1076,16 @@ export class DbStorage implements IStorage {
 
     const task: CalendarTask = {
       ...insertTask,
+      userId: insertTask.userId ?? null,
       description: insertTask.description ?? null,
+      startTime: insertTask.startTime ?? null,
+      endTime: insertTask.endTime ?? null,
+      category: insertTask.category ?? null,
+      color: insertTask.color ?? null,
+      isAllDay: insertTask.isAllDay ?? null,
+      isRecurring: insertTask.isRecurring ?? null,
+      recurringRule: insertTask.recurringRule ?? null,
+      recurringEndDate: insertTask.recurringEndDate ?? null,
       id,
       createdAt,
       source: "manual",
@@ -1084,6 +1178,90 @@ export class DbStorage implements IStorage {
       .where(eq(users.id, id))
       .returning();
     return result[0];
+  }
+
+  // Subjects
+  async getSubjectsByUser(userId: string): Promise<Subject[]> {
+    return await db.select().from(subjects).where(eq(subjects.userId, userId));
+  }
+  async createSubject(insertSubject: InsertSubject): Promise<Subject> {
+    const id = randomUUID();
+    const createdAt = new Date().toISOString();
+    const subject: Subject = { ...insertSubject, color: insertSubject.color ?? null, icon: insertSubject.icon ?? null, id, createdAt };
+    await db.insert(subjects).values(subject);
+    return subject;
+  }
+  async updateSubject(id: string, data: Partial<Subject>): Promise<Subject | undefined> {
+    await db.update(subjects).set(data).where(eq(subjects.id, id));
+    const result = await db.select().from(subjects).where(eq(subjects.id, id));
+    return result[0];
+  }
+  async deleteSubject(id: string): Promise<boolean> {
+    await db.delete(subjects).where(eq(subjects.id, id));
+    return true;
+  }
+
+  // Timetable
+  async getTimetableByUser(userId: string): Promise<Timetable[]> {
+    return await db.select().from(timetable).where(eq(timetable.userId, userId));
+  }
+  async createTimetableEntry(insertEntry: InsertTimetable): Promise<Timetable> {
+    const id = randomUUID();
+    const createdAt = new Date().toISOString();
+    const entry: Timetable = { ...insertEntry, room: insertEntry.room ?? null, id, createdAt };
+    await db.insert(timetable).values(entry);
+    return entry;
+  }
+  async updateTimetableEntry(id: string, data: Partial<Timetable>): Promise<Timetable | undefined> {
+    await db.update(timetable).set(data).where(eq(timetable.id, id));
+    const result = await db.select().from(timetable).where(eq(timetable.id, id));
+    return result[0];
+  }
+  async deleteTimetableEntry(id: string): Promise<boolean> {
+    await db.delete(timetable).where(eq(timetable.id, id));
+    return true;
+  }
+
+  // Study Todos
+  async getTodosByUser(userId: string): Promise<StudyTodo[]> {
+    return await db.select().from(studyTodos).where(eq(studyTodos.userId, userId));
+  }
+  async createTodo(insertTodo: InsertStudyTodo): Promise<StudyTodo> {
+    const id = randomUUID();
+    const createdAt = new Date().toISOString();
+    const todo: StudyTodo = { ...insertTodo, description: insertTodo.description ?? null, dueDate: insertTodo.dueDate ?? null, subjectId: insertTodo.subjectId ?? null, priority: insertTodo.priority ?? null, isCompleted: insertTodo.isCompleted ?? 0, completedAt: null, id, createdAt };
+    await db.insert(studyTodos).values(todo);
+    return todo;
+  }
+  async updateTodo(id: string, data: Partial<StudyTodo>): Promise<StudyTodo | undefined> {
+    await db.update(studyTodos).set(data).where(eq(studyTodos.id, id));
+    const result = await db.select().from(studyTodos).where(eq(studyTodos.id, id));
+    return result[0];
+  }
+  async deleteTodo(id: string): Promise<boolean> {
+    await db.delete(studyTodos).where(eq(studyTodos.id, id));
+    return true;
+  }
+
+  // Study Records
+  async getRecordsByUser(userId: string): Promise<StudyRecord[]> {
+    return await db.select().from(studyRecords).where(eq(studyRecords.userId, userId));
+  }
+  async getRecordsByUserAndDate(userId: string, date: string): Promise<StudyRecord[]> {
+    return await db.select().from(studyRecords).where(
+      and(eq(studyRecords.userId, userId), eq(studyRecords.studyDate, date))
+    );
+  }
+  async createRecord(insertRecord: InsertStudyRecord): Promise<StudyRecord> {
+    const id = randomUUID();
+    const createdAt = new Date().toISOString();
+    const record: StudyRecord = { ...insertRecord, notes: insertRecord.notes ?? null, rating: insertRecord.rating ?? null, id, createdAt };
+    await db.insert(studyRecords).values(record);
+    return record;
+  }
+  async deleteRecord(id: string): Promise<boolean> {
+    await db.delete(studyRecords).where(eq(studyRecords.id, id));
+    return true;
   }
 }
 
