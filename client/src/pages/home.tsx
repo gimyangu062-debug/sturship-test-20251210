@@ -139,9 +139,24 @@ export default function Home() {
   const today = new Date().getDay();
   const todayIndex = today === 0 ? 7 : today;
   
-  const todaysTimetable = timetable
+  // 오늘의 시간표를 찾고, 없으면 다음 평일(월요일) 시간표를 보여줌
+  let displayTimetable = timetable
     .filter(entry => entry.dayOfWeek === todayIndex)
     .sort((a, b) => a.startTime.localeCompare(b.startTime));
+  
+  let displayDay = todayIndex;
+  let isNextWeek = false;
+  
+  // 주말이거나 오늘 시간표가 없으면 다음 월요일 시간표 표시
+  if (displayTimetable.length === 0 && timetable.length > 0) {
+    displayDay = 1; // 월요일
+    isNextWeek = todayIndex > 5; // 토요일이나 일요일이면 다음주
+    displayTimetable = timetable
+      .filter(entry => entry.dayOfWeek === 1)
+      .sort((a, b) => a.startTime.localeCompare(b.startTime));
+  }
+  
+  const todaysTimetable = displayTimetable;
 
   const incompleteTodos = todos
     .filter(todo => !todo.isCompleted)
@@ -359,7 +374,7 @@ export default function Home() {
                 <div className="flex items-center justify-between">
                   <h2 className="text-2xl font-semibold flex items-center gap-2">
                     <Calendar className="h-6 w-6" />
-                    오늘의 시간표
+                    {displayDay === todayIndex ? "오늘의 시간표" : isNextWeek ? "다음 주 시간표" : "내일의 시간표"}
                   </h2>
                   <Link href="/my-page">
                     <Button variant="ghost" size="sm" data-testid="button-view-all-timetable">
@@ -369,7 +384,7 @@ export default function Home() {
                 </div>
                 <Card>
                   <CardHeader className="pb-3">
-                    <CardTitle className="text-lg">{dayNames[todayIndex - 1]}요일</CardTitle>
+                    <CardTitle className="text-lg">{dayNames[displayDay - 1]}요일</CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-2">
                     {todaysTimetable.map(entry => {
