@@ -1,6 +1,6 @@
 import { Card, CardDescription, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ClipboardList, Lightbulb, Brain, LogIn, LogOut, Sparkles, Database } from "lucide-react";
+import { ClipboardList, Lightbulb, Brain, LogIn, LogOut, Sparkles, Database, Calendar, Clock, CheckCircle2, Circle } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -16,11 +16,60 @@ type UserData = {
   };
 };
 
+type Subject = {
+  id: string;
+  name: string;
+  color: string;
+  icon: string | null;
+};
+
+type TimetableEntry = {
+  id: string;
+  subjectId: string;
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  room: string | null;
+};
+
+type StudyTodo = {
+  id: string;
+  subjectId: string | null;
+  title: string;
+  description: string | null;
+  dueDate: string | null;
+  priority: string;
+  isCompleted: number;
+};
+
+const dayNames = ["월", "화", "수", "목", "금", "토", "일"];
+
+const priorityColors: Record<string, string> = {
+  high: "bg-red-500",
+  medium: "bg-yellow-500",
+  low: "bg-green-500",
+};
+
 export default function Home() {
   const { toast } = useToast();
 
   const { data: userData } = useQuery<UserData>({
     queryKey: ["/api/user/me"],
+  });
+
+  const { data: subjects = [] } = useQuery<Subject[]>({
+    queryKey: ["/api/subjects"],
+    enabled: userData?.loggedIn || false,
+  });
+
+  const { data: timetable = [] } = useQuery<TimetableEntry[]>({
+    queryKey: ["/api/timetable"],
+    enabled: userData?.loggedIn || false,
+  });
+
+  const { data: todos = [] } = useQuery<StudyTodo[]>({
+    queryKey: ["/api/study-todos"],
+    enabled: userData?.loggedIn || false,
   });
 
   const logoutMutation = useMutation({
@@ -89,6 +138,27 @@ export default function Home() {
       });
     },
   });
+
+  const today = new Date().getDay();
+  const todayIndex = today === 0 ? 7 : today;
+  
+  const todaysTimetable = timetable
+    .filter(entry => entry.dayOfWeek === todayIndex)
+    .sort((a, b) => a.startTime.localeCompare(b.startTime));
+
+  const incompleteTodos = todos
+    .filter(todo => !todo.isCompleted)
+    .sort((a, b) => {
+      const priorityOrder = { high: 0, medium: 1, low: 2 };
+      return priorityOrder[a.priority as keyof typeof priorityOrder] - priorityOrder[b.priority as keyof typeof priorityOrder];
+    })
+    .slice(0, 5);
+
+  const getSubjectName = (subjectId: string | null) => {
+    if (!subjectId) return "기타";
+    const subject = subjects.find(s => s.id === subjectId);
+    return subject?.name || "알 수 없음";
+  };
 
   const tests = [
     {
@@ -282,6 +352,99 @@ export default function Home() {
           ))}
         </div>
       </div>
+
+      {userData?.loggedIn && (todaysTimetable.length > 0 || incompleteTodos.length > 0) && (
+        <>
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* 오늘의 시간표 */}
+            {todaysTimetable.length > 0 && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-2xl font-semibold flex items-center gap-2">
+                    <Calendar className="h-6 w-6" />
+                    오늘의 시간표
+                  </h2>
+                  <Link href="/my-page">
+                    <Button variant="ghost" size="sm" data-testid="button-view-all-timetable">
+                      전체 보기 →
+                    </Button>
+                  </Link>
+                </div>
+                <Card>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-lg">{dayNames[todayIndex - 1]}요일</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2">
+                    {todaysTimetable.map(entry => {
+                      const subject = subjects.find(s => s.id === entry.subjectId);
+                      return (
+                        <div 
+                          key={entry.id} 
+                          className="p-3 rounded-md text-sm"
+                          style={{ 
+                            backgroundColor: subject?.color ? `${subject.color}20` : '#f3f4f6',
+                            borderLeft: `3px solid ${subject?.color || '#9ca3af'}`
+                          }}
+                          data-testid={`home-timetable-entry-${entry.id}`}
+                        >
+                          <div className="font-medium">{subject?.name || "알 수 없음"}</div>
+                          <div className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
+                            <Clock className="h-3 w-3" />
+                            {entry.startTime} - {entry.endTime}
+                          </div>
+                          {entry.room && (
+                            <div className="text-xs text-muted-foreground mt-1">{entry.room}</div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+
+            {/* 할일 목록 */}
+            {incompleteTodos.length > 0 && (
+              <div className="space-y-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-2xl font-semibold flex items-center gap-2">
+                    <ClipboardList className="h-6 w-6" />
+                    할일 목록
+                  </h2>
+                  <Link href="/my-page">
+                    <Button variant="ghost" size="sm" data-testid="button-view-all-todos">
+                      전체 보기 →
+                    </Button>
+                  </Link>
+                </div>
+                <Card>
+                  <CardContent className="p-6 space-y-3">
+                    {incompleteTodos.map(todo => (
+                      <div 
+                        key={todo.id} 
+                        className="flex items-start gap-3 p-3 rounded-md hover-elevate"
+                        data-testid={`home-todo-item-${todo.id}`}
+                      >
+                        <Circle className="h-5 w-5 text-muted-foreground flex-shrink-0 mt-0.5" />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="font-medium">{todo.title}</span>
+                            <div className={`w-2 h-2 rounded-full ${priorityColors[todo.priority] || priorityColors.medium}`} />
+                          </div>
+                          <div className="text-sm text-muted-foreground">
+                            {getSubjectName(todo.subjectId)}
+                            {todo.dueDate && ` · ${new Date(todo.dueDate).toLocaleDateString('ko-KR')}`}
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </CardContent>
+                </Card>
+              </div>
+            )}
+          </div>
+        </>
+      )}
 
     </div>
   );
