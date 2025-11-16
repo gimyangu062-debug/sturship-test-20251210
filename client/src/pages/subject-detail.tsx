@@ -56,13 +56,13 @@ export default function SubjectDetail() {
   const [editingContent, setEditingContent] = useState<WeeklyContent | null>(null);
 
   const { data: subject, isLoading: subjectLoading } = useQuery<Subject>({
-    queryKey: [`/api/subjects/${id}`],
+    queryKey: ["/api/subjects", id],
     enabled: !!id,
   });
 
   const { data: contents = [] } = useQuery<WeeklyContent[]>({
-    queryKey: [`/api/subjects/${id}/weekly-contents`],
-    enabled: !!id,
+    queryKey: ["/api/subjects", id, "weekly-contents"],
+    enabled: !!id && !!subject,
   });
 
   const form = useForm<WeeklyContentFormData>({
@@ -82,7 +82,7 @@ export default function SubjectDetail() {
       return await apiRequest("POST", `/api/subjects/${id}/weekly-contents`, data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/subjects/${id}/weekly-contents`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects", id, "weekly-contents"] });
       form.reset();
       setDialogOpen(false);
       toast({ title: "주차별 내용이 추가되었습니다" });
@@ -94,7 +94,7 @@ export default function SubjectDetail() {
       return await apiRequest("PATCH", `/api/weekly-contents/${contentId}`, data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/subjects/${id}/weekly-contents`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects", id, "weekly-contents"] });
       setEditingContent(null);
       setDialogOpen(false);
       toast({ title: "주차별 내용이 수정되었습니다" });
@@ -106,7 +106,7 @@ export default function SubjectDetail() {
       return await apiRequest("DELETE", `/api/weekly-contents/${contentId}`, {});
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: [`/api/subjects/${id}/weekly-contents`] });
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects", id, "weekly-contents"] });
       toast({ title: "주차별 내용이 삭제되었습니다" });
     },
   });
