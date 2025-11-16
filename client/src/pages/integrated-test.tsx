@@ -604,7 +604,7 @@ export default function IntegratedTest() {
       )}
 
       {/* Step 4: MBTI */}
-      {currentStep === 3 && (
+      {currentStep === 3 && mbtiCurrentQ < mbtiQuestions.length && (
         <Card>
           <CardHeader>
             <CardTitle>{STEPS[3].title}</CardTitle>
