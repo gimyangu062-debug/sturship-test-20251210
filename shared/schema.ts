@@ -187,6 +187,22 @@ export const studyRecords = pgTable("study_records", {
   createdAt: text("created_at").notNull(),
 });
 
+// 사용자 통합 테스트 결과 테이블
+export const userTestResults = pgTable("user_test_results", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique(),
+  animalType1: text("animal_type_1"),
+  animalType2: text("animal_type_2"),
+  learningStyle: text("learning_style"),
+  mbtiType: text("mbti_type"),
+  visualScore: integer("visual_score"),
+  auditoryScore: integer("auditory_score"),
+  kinestheticScore: integer("kinesthetic_score"),
+  readingScore: integer("reading_score"),
+  completedAt: text("completed_at").notNull(),
+  createdAt: text("created_at").notNull(),
+});
+
 // Insert Schemas
 export const insertStudentSchema = createInsertSchema(students).omit({
   id: true,
@@ -272,6 +288,11 @@ export const insertStudyRecordSchema = createInsertSchema(studyRecords).omit({
   createdAt: true,
 });
 
+export const insertUserTestResultSchema = createInsertSchema(userTestResults).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type Student = typeof students.$inferSelect;
 export type InsertStudent = z.infer<typeof insertStudentSchema>;
@@ -303,6 +324,8 @@ export type StudyTodo = typeof studyTodos.$inferSelect;
 export type InsertStudyTodo = z.infer<typeof insertStudyTodoSchema>;
 export type StudyRecord = typeof studyRecords.$inferSelect;
 export type InsertStudyRecord = z.infer<typeof insertStudyRecordSchema>;
+export type UserTestResult = typeof userTestResults.$inferSelect;
+export type InsertUserTestResult = z.infer<typeof insertUserTestResultSchema>;
 
 // 동물 유형 정의 (테스트1)
 export const animalTypes = [

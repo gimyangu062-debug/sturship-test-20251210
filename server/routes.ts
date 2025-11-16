@@ -6,7 +6,8 @@ import {
   insertSubjectSchema, 
   insertTimetableSchema, 
   insertStudyTodoSchema, 
-  insertStudyRecordSchema 
+  insertStudyRecordSchema,
+  insertUserTestResultSchema
 } from "@shared/schema";
 import { google } from "googleapis";
 import { randomBytes } from "crypto";
@@ -432,6 +433,237 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error('Error during logout:', error);
       res.status(500).json({ error: "Failed to logout" });
+    }
+  });
+
+  // User Test Result API Routes
+  app.get("/api/user-test-result", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const result = await storage.getUserTestResult(req.session.userId);
+      if (!result) {
+        return res.status(404).json({ error: "Test result not found" });
+      }
+
+      res.json(result);
+    } catch (error) {
+      console.error('Error fetching test result:', error);
+      res.status(500).json({ error: "Failed to fetch test result" });
+    }
+  });
+
+  app.post("/api/user-test-result", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const validated = insertUserTestResultSchema.parse({
+        ...req.body,
+        userId: req.session.userId,
+      });
+
+      const result = await storage.upsertUserTestResult(validated);
+      res.status(201).json(result);
+    } catch (error) {
+      console.error('Error saving test result:', error);
+      res.status(400).json({ error: "Invalid request data" });
+    }
+  });
+
+  app.delete("/api/user-test-result", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const success = await storage.deleteUserTestResult(req.session.userId);
+      if (!success) {
+        return res.status(404).json({ error: "Test result not found" });
+      }
+
+      res.json({ message: "Test result deleted successfully" });
+    } catch (error) {
+      console.error('Error deleting test result:', error);
+      res.status(500).json({ error: "Failed to delete test result" });
+    }
+  });
+
+  // Sample Data Generation API Route
+  app.post("/api/generate-sample-data", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      const userId = req.session.userId;
+      const now = new Date();
+
+      // Korean high school subjects with colors
+      const subjectData = [
+        { name: "국어", color: "#ef4444", icon: "📚" },
+        { name: "영어", color: "#3b82f6", icon: "🌍" },
+        { name: "수학", color: "#10b981", icon: "📐" },
+        { name: "과학", color: "#8b5cf6", icon: "🔬" },
+        { name: "사회", color: "#f59e0b", icon: "🌏" },
+        { name: "체육", color: "#ec4899", icon: "⚽" },
+        { name: "음악", color: "#14b8a6", icon: "🎵" },
+        { name: "미술", color: "#f97316", icon: "🎨" },
+      ];
+
+      // Create subjects
+      const subjects = [];
+      for (const data of subjectData) {
+        const subject = await storage.createSubject({
+          userId,
+          name: data.name,
+          color: data.color,
+          icon: data.icon,
+        });
+        subjects.push(subject);
+      }
+
+      // Create weekly timetable (Mon-Fri, 9:00-15:00, 8 periods per day)
+      const timetableData = [
+        // Monday
+        { day: 1, subject: subjects[0].id, start: "09:00", end: "09:50" },
+        { day: 1, subject: subjects[1].id, start: "10:00", end: "10:50" },
+        { day: 1, subject: subjects[2].id, start: "11:00", end: "11:50" },
+        { day: 1, subject: subjects[3].id, start: "13:00", end: "13:50" },
+        { day: 1, subject: subjects[4].id, start: "14:00", end: "14:50" },
+        // Tuesday
+        { day: 2, subject: subjects[1].id, start: "09:00", end: "09:50" },
+        { day: 2, subject: subjects[2].id, start: "10:00", end: "10:50" },
+        { day: 2, subject: subjects[0].id, start: "11:00", end: "11:50" },
+        { day: 2, subject: subjects[5].id, start: "13:00", end: "13:50" },
+        { day: 2, subject: subjects[3].id, start: "14:00", end: "14:50" },
+        // Wednesday
+        { day: 3, subject: subjects[2].id, start: "09:00", end: "09:50" },
+        { day: 3, subject: subjects[0].id, start: "10:00", end: "10:50" },
+        { day: 3, subject: subjects[4].id, start: "11:00", end: "11:50" },
+        { day: 3, subject: subjects[1].id, start: "13:00", end: "13:50" },
+        { day: 3, subject: subjects[6].id, start: "14:00", end: "14:50" },
+        // Thursday
+        { day: 4, subject: subjects[3].id, start: "09:00", end: "09:50" },
+        { day: 4, subject: subjects[1].id, start: "10:00", end: "10:50" },
+        { day: 4, subject: subjects[2].id, start: "11:00", end: "11:50" },
+        { day: 4, subject: subjects[7].id, start: "13:00", end: "13:50" },
+        { day: 4, subject: subjects[0].id, start: "14:00", end: "14:50" },
+        // Friday
+        { day: 5, subject: subjects[4].id, start: "09:00", end: "09:50" },
+        { day: 5, subject: subjects[2].id, start: "10:00", end: "10:50" },
+        { day: 5, subject: subjects[1].id, start: "11:00", end: "11:50" },
+        { day: 5, subject: subjects[3].id, start: "13:00", end: "13:50" },
+        { day: 5, subject: subjects[5].id, start: "14:00", end: "14:50" },
+      ];
+
+      for (const entry of timetableData) {
+        await storage.createTimetableEntry({
+          userId,
+          subjectId: entry.subject,
+          dayOfWeek: entry.day,
+          startTime: entry.start,
+          endTime: entry.end,
+          room: `${Math.floor(Math.random() * 3) + 1}층 ${Math.floor(Math.random() * 10) + 1}반`,
+        });
+      }
+
+      // Create 10 study todos
+      const todoData = [
+        { subject: subjects[0].id, title: "국어 문학 작품 분석 과제", desc: "현대시 3편 분석하기", priority: "high", daysFromNow: 3 },
+        { subject: subjects[1].id, title: "영어 단어 암기", desc: "Unit 5 단어 50개", priority: "medium", daysFromNow: 5 },
+        { subject: subjects[2].id, title: "수학 문제집 풀이", desc: "2단원 연습문제 완료", priority: "high", daysFromNow: 2 },
+        { subject: subjects[3].id, title: "과학 실험 보고서", desc: "화학반응 실험 결과 정리", priority: "high", daysFromNow: 4 },
+        { subject: subjects[4].id, title: "사회 프로젝트", desc: "지역사회 조사 발표 준비", priority: "medium", daysFromNow: 7 },
+        { subject: subjects[2].id, title: "수학 중간고사 대비", desc: "1-2단원 복습", priority: "high", daysFromNow: 10 },
+        { subject: subjects[1].id, title: "영어 에세이 작성", desc: "주제: My Future Dream", priority: "medium", daysFromNow: 6 },
+        { subject: subjects[0].id, title: "국어 독서 감상문", desc: "필독서 읽고 감상문 쓰기", priority: "low", daysFromNow: 14 },
+        { subject: subjects[3].id, title: "과학 수행평가", desc: "생명과학 PPT 준비", priority: "high", daysFromNow: 8 },
+        { subject: subjects[4].id, title: "사회 퀴즈 준비", desc: "3단원 내용 정리", priority: "medium", daysFromNow: 4 },
+      ];
+
+      for (const todo of todoData) {
+        const dueDate = new Date(now);
+        dueDate.setDate(dueDate.getDate() + todo.daysFromNow);
+        await storage.createTodo({
+          userId,
+          subjectId: todo.subject,
+          title: todo.title,
+          description: todo.desc,
+          dueDate: dueDate.toISOString().split('T')[0],
+          priority: todo.priority,
+        });
+      }
+
+      // Create 5 study records (recent study sessions)
+      const recordData = [
+        { subject: subjects[2].id, date: -1, start: "14:00", duration: 90, notes: "이차방정식 풀이 연습", rating: 4 },
+        { subject: subjects[1].id, date: -1, start: "16:00", duration: 60, notes: "영어 단어 암기 및 복습", rating: 5 },
+        { subject: subjects[0].id, date: -2, start: "15:00", duration: 120, notes: "문학 작품 분석 및 감상문 작성", rating: 3 },
+        { subject: subjects[3].id, date: -3, start: "13:30", duration: 75, notes: "화학 실험 노트 정리", rating: 4 },
+        { subject: subjects[2].id, date: -4, start: "14:30", duration: 100, notes: "수학 문제집 2단원 풀이", rating: 5 },
+      ];
+
+      for (const record of recordData) {
+        const studyDate = new Date(now);
+        studyDate.setDate(studyDate.getDate() + record.date);
+        await storage.createRecord({
+          userId,
+          subjectId: record.subject,
+          studyDate: studyDate.toISOString().split('T')[0],
+          startTime: record.start,
+          endTime: `${parseInt(record.start.split(':')[0]) + Math.floor((parseInt(record.start.split(':')[1]) + record.duration) / 60)}:${(parseInt(record.start.split(':')[1]) + record.duration) % 60 === 0 ? '00' : (parseInt(record.start.split(':')[1]) + record.duration) % 60}`,
+          duration: record.duration,
+          notes: record.notes,
+          rating: record.rating,
+        });
+      }
+
+      // Create 10 calendar tasks (수행평가, 시험, 프로젝트 for next 2 weeks)
+      const calendarData = [
+        { title: "수학 수행평가", category: "수행평가", color: "#10b981", days: 3 },
+        { title: "영어 단어 시험", category: "시험", color: "#3b82f6", days: 5 },
+        { title: "국어 중간고사", category: "시험", color: "#ef4444", days: 10 },
+        { title: "과학 실험 발표", category: "수행평가", color: "#8b5cf6", days: 7 },
+        { title: "사회 프로젝트 발표", category: "프로젝트", color: "#f59e0b", days: 12 },
+        { title: "체육 실기 평가", category: "수행평가", color: "#ec4899", days: 6 },
+        { title: "음악 공연 연습", category: "기타", color: "#14b8a6", days: 9 },
+        { title: "미술 작품 제출", category: "과제", color: "#f97316", days: 11 },
+        { title: "수학 모의고사", category: "시험", color: "#10b981", days: 13 },
+        { title: "영어 에세이 제출", category: "과제", color: "#3b82f6", days: 8 },
+      ];
+
+      for (const task of calendarData) {
+        const dueDate = new Date(now);
+        dueDate.setDate(dueDate.getDate() + task.days);
+        await storage.createCalendarTask({
+          userId,
+          title: task.title,
+          description: `고등학교 1학년 ${task.category}`,
+          dueDate: dueDate.toISOString().split('T')[0],
+          category: task.category,
+          color: task.color,
+          isAllDay: 1,
+          isRecurring: 0,
+        });
+      }
+
+      res.json({ 
+        message: "Sample data generated successfully",
+        counts: {
+          subjects: subjects.length,
+          timetable: timetableData.length,
+          todos: todoData.length,
+          records: recordData.length,
+          calendarTasks: calendarData.length,
+        }
+      });
+    } catch (error) {
+      console.error('Error generating sample data:', error);
+      res.status(500).json({ error: "Failed to generate sample data" });
     }
   });
 

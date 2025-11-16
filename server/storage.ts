@@ -29,6 +29,8 @@ import {
   type InsertStudyTodo,
   type StudyRecord,
   type InsertStudyRecord,
+  type UserTestResult,
+  type InsertUserTestResult,
   students,
   animalTest1Results,
   animalTest2Results,
@@ -44,6 +46,7 @@ import {
   timetable,
   studyTodos,
   studyRecords,
+  userTestResults,
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
@@ -184,6 +187,11 @@ export interface IStorage {
   getRecordsByUserAndDate(userId: string, date: string): Promise<StudyRecord[]>;
   createRecord(record: InsertStudyRecord): Promise<StudyRecord>;
   deleteRecord(id: string): Promise<boolean>;
+
+  // User Test Results
+  getUserTestResult(userId: string): Promise<UserTestResult | undefined>;
+  upsertUserTestResult(data: InsertUserTestResult): Promise<UserTestResult>;
+  deleteUserTestResult(userId: string): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -198,6 +206,7 @@ export class MemStorage implements IStorage {
   private calendarTasks: Map<string, CalendarTask>;
   private googleToken: GoogleToken | undefined;
   private users: Map<string, User>;
+  private userTestResults: Map<string, UserTestResult>;
 
   constructor() {
     this.students = new Map();
@@ -211,6 +220,7 @@ export class MemStorage implements IStorage {
     this.calendarTasks = new Map();
     this.googleToken = undefined;
     this.users = new Map();
+    this.userTestResults = new Map();
   }
 
   // Students
@@ -711,6 +721,52 @@ export class MemStorage implements IStorage {
     return rec;
   }
   async deleteRecord(id: string): Promise<boolean> { return true; }
+
+  // User Test Results
+  async getUserTestResult(userId: string): Promise<UserTestResult | undefined> {
+    return Array.from(this.userTestResults.values()).find(r => r.userId === userId);
+  }
+
+  async upsertUserTestResult(data: InsertUserTestResult): Promise<UserTestResult> {
+    const existing = Array.from(this.userTestResults.values()).find(r => r.userId === data.userId);
+    
+    if (existing) {
+      const updated: UserTestResult = {
+        ...existing,
+        ...data,
+      };
+      this.userTestResults.set(existing.id, updated);
+      return updated;
+    } else {
+      const id = randomUUID();
+      const now = new Date().toISOString();
+      const result: UserTestResult = {
+        id,
+        userId: data.userId,
+        animalType1: data.animalType1 ?? null,
+        animalType2: data.animalType2 ?? null,
+        learningStyle: data.learningStyle ?? null,
+        mbtiType: data.mbtiType ?? null,
+        visualScore: data.visualScore ?? null,
+        auditoryScore: data.auditoryScore ?? null,
+        kinestheticScore: data.kinestheticScore ?? null,
+        readingScore: data.readingScore ?? null,
+        completedAt: data.completedAt,
+        createdAt: now,
+      };
+      this.userTestResults.set(id, result);
+      return result;
+    }
+  }
+
+  async deleteUserTestResult(userId: string): Promise<boolean> {
+    const existing = Array.from(this.userTestResults.values()).find(r => r.userId === userId);
+    if (existing) {
+      this.userTestResults.delete(existing.id);
+      return true;
+    }
+    return false;
+  }
 }
 
 export class DbStorage implements IStorage {
@@ -1261,6 +1317,58 @@ export class DbStorage implements IStorage {
   }
   async deleteRecord(id: string): Promise<boolean> {
     await db.delete(studyRecords).where(eq(studyRecords.id, id));
+    return true;
+  }
+
+  // User Test Results
+  async getUserTestResult(userId: string): Promise<UserTestResult | undefined> {
+    const result = await db.select().from(userTestResults).where(eq(userTestResults.userId, userId));
+    return result[0];
+  }
+
+  async upsertUserTestResult(data: InsertUserTestResult): Promise<UserTestResult> {
+    const existing = await this.getUserTestResult(data.userId);
+    
+    if (existing) {
+      const result = await db.update(userTestResults)
+        .set({
+          animalType1: data.animalType1 ?? null,
+          animalType2: data.animalType2 ?? null,
+          learningStyle: data.learningStyle ?? null,
+          mbtiType: data.mbtiType ?? null,
+          visualScore: data.visualScore ?? null,
+          auditoryScore: data.auditoryScore ?? null,
+          kinestheticScore: data.kinestheticScore ?? null,
+          readingScore: data.readingScore ?? null,
+          completedAt: data.completedAt,
+        })
+        .where(eq(userTestResults.userId, data.userId))
+        .returning();
+      return result[0];
+    } else {
+      const id = randomUUID();
+      const now = new Date().toISOString();
+      const testResult: UserTestResult = {
+        id,
+        userId: data.userId,
+        animalType1: data.animalType1 ?? null,
+        animalType2: data.animalType2 ?? null,
+        learningStyle: data.learningStyle ?? null,
+        mbtiType: data.mbtiType ?? null,
+        visualScore: data.visualScore ?? null,
+        auditoryScore: data.auditoryScore ?? null,
+        kinestheticScore: data.kinestheticScore ?? null,
+        readingScore: data.readingScore ?? null,
+        completedAt: data.completedAt,
+        createdAt: now,
+      };
+      await db.insert(userTestResults).values(testResult);
+      return testResult;
+    }
+  }
+
+  async deleteUserTestResult(userId: string): Promise<boolean> {
+    await db.delete(userTestResults).where(eq(userTestResults.userId, userId));
     return true;
   }
 }

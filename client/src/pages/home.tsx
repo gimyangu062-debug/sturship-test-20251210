@@ -1,9 +1,10 @@
-import { Card, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardDescription, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { ClipboardList, Lightbulb, Brain, LogIn, LogOut } from "lucide-react";
+import { ClipboardList, Lightbulb, Brain, LogIn, LogOut, Sparkles, Database } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
+import { Link } from "wouter";
 
 type UserData = {
   loggedIn: boolean;
@@ -41,6 +42,31 @@ export default function Home() {
       });
     },
   });
+
+  const generateSampleDataMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/generate-sample-data", {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/timetable"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/study-todos"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/study-records"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/calendar-tasks"] });
+      toast({
+        title: "샘플 데이터 생성 완료",
+        description: "고등학교 1학년 학생의 플래너와 캘린더 데이터가 생성되었습니다.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "샘플 데이터 생성 실패",
+        description: error.message || "로그인이 필요합니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const tests = [
     {
       title: "동물 유형 테스트 1",
@@ -126,11 +152,77 @@ export default function Home() {
         </div>
       </div>
 
+      <Link href="/integrated-test">
+        <Card className="bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-950 dark:to-purple-950 border-primary hover-elevate" data-testid="card-integrated-test">
+          <CardHeader>
+            <div className="flex items-start justify-between">
+              <div className="space-y-3 flex-1">
+                <div className="flex items-center gap-3">
+                  <div className="p-3 rounded-lg bg-primary/10">
+                    <Sparkles className="h-8 w-8 text-primary" />
+                  </div>
+                  <div>
+                    <CardTitle className="text-2xl">통합 성향 테스트</CardTitle>
+                    <CardDescription className="text-base mt-1">
+                      4가지 테스트를 한 번에! 나만의 학습 전략을 찾아보세요
+                    </CardDescription>
+                  </div>
+                </div>
+                <div className="flex flex-wrap gap-2 mt-4">
+                  <span className="text-xs px-3 py-1 rounded-full bg-primary/20 text-primary">동물 유형 1</span>
+                  <span className="text-xs px-3 py-1 rounded-full bg-primary/20 text-primary">동물 유형 2</span>
+                  <span className="text-xs px-3 py-1 rounded-full bg-primary/20 text-primary">학습 스타일</span>
+                  <span className="text-xs px-3 py-1 rounded-full bg-primary/20 text-primary">MBTI</span>
+                </div>
+              </div>
+              <Button variant="default" size="lg" className="ml-4" data-testid="button-start-integrated-test">
+                시작하기 →
+              </Button>
+            </div>
+          </CardHeader>
+        </Card>
+      </Link>
+
+      {userData?.loggedIn && (
+        <Card className="bg-gradient-to-r from-green-50 to-teal-50 dark:from-green-950 dark:to-teal-950">
+          <CardHeader>
+            <div className="flex items-start justify-between">
+              <div className="space-y-2 flex-1">
+                <div className="flex items-center gap-3">
+                  <div className="p-3 rounded-lg bg-green-500/10">
+                    <Database className="h-6 w-6 text-green-600 dark:text-green-400" />
+                  </div>
+                  <div>
+                    <CardTitle>샘플 데이터 생성</CardTitle>
+                    <CardDescription className="mt-1">
+                      고등학교 1학년 학생의 플래너와 캘린더 데이터를 자동으로 생성합니다
+                    </CardDescription>
+                  </div>
+                </div>
+              </div>
+              <Button 
+                variant="outline" 
+                onClick={() => generateSampleDataMutation.mutate()}
+                disabled={generateSampleDataMutation.isPending}
+                data-testid="button-generate-sample-data"
+              >
+                {generateSampleDataMutation.isPending ? "생성 중..." : "데이터 생성"}
+              </Button>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-muted-foreground">
+              과목 8개 · 시간표 25개 · 할 일 10개 · 학습 기록 5개 · 캘린더 일정 10개
+            </p>
+          </CardContent>
+        </Card>
+      )}
+
       <div className="space-y-6">
         <div className="space-y-3">
-          <h2 className="text-2xl font-semibold">성격 & 학습 스타일 테스트</h2>
+          <h2 className="text-2xl font-semibold">개별 테스트</h2>
           <p className="text-muted-foreground">
-            나의 성격 유형과 학습 스타일을 파악해보세요
+            원하는 테스트만 따로 진행할 수도 있습니다
           </p>
         </div>
 

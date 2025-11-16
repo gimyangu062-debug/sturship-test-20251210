@@ -29,6 +29,8 @@ import MbtiTest from "@/pages/mbti-test";
 import LearningStrategies from "@/pages/learning-strategies";
 import MbtiRecommendations from "@/pages/mbti-recommendations";
 import AnimalTypeGuide from "@/pages/animal-type-guide";
+import IntegratedTest from "@/pages/integrated-test";
+import TestResult from "@/pages/test-result";
 
 type UserData = {
   loggedIn: boolean;
@@ -51,6 +53,8 @@ function Router() {
       <Route path="/test2" component={AnimalTest2} />
       <Route path="/learning-test" component={LearningTest} />
       <Route path="/mbti-test" component={MbtiTest} />
+      <Route path="/integrated-test" component={IntegratedTest} />
+      <Route path="/test-result" component={TestResult} />
       <Route path="/learning-strategies" component={LearningStrategies} />
       <Route path="/mbti-recommendations" component={MbtiRecommendations} />
       <Route path="/animal-type-guide" component={AnimalTypeGuide} />
@@ -142,7 +146,8 @@ function App() {
   const isTestPage = location === "/test1" || 
                      location === "/test2" || 
                      location === "/learning-test" ||
-                     location === "/mbti-test";
+                     location === "/mbti-test" ||
+                     location === "/integrated-test";
 
   const style = {
     "--sidebar-width": "16rem",
