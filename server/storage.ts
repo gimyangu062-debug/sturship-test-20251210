@@ -804,7 +804,8 @@ export class MemStorage implements IStorage {
   async updateWeeklyContent(id: string, data: Partial<WeeklyContent>): Promise<WeeklyContent | undefined> {
     const existing = this.weeklyContents.get(id);
     if (!existing) return undefined;
-    const updated = { ...existing, ...data };
+    const { subjectId, id: _, ...safeData } = data;
+    const updated = { ...existing, ...safeData };
     this.weeklyContents.set(id, updated);
     return updated;
   }
@@ -1440,9 +1441,10 @@ export class DbStorage implements IStorage {
   }
 
   async updateWeeklyContent(id: string, data: Partial<WeeklyContent>): Promise<WeeklyContent | undefined> {
+    const { subjectId, id: _, ...safeData } = data;
     const result = await db
       .update(weeklyContents)
-      .set(data)
+      .set(safeData)
       .where(eq(weeklyContents.id, id))
       .returning();
     return result[0];

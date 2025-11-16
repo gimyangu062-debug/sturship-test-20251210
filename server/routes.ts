@@ -8,7 +8,8 @@ import {
   insertStudyTodoSchema, 
   insertStudyRecordSchema,
   insertUserTestResultSchema,
-  insertWeeklyContentSchema
+  insertWeeklyContentSchema,
+  updateWeeklyContentSchema
 } from "@shared/schema";
 import { google } from "googleapis";
 import { randomBytes } from "crypto";
@@ -669,6 +670,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.get("/api/subjects/:id", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const subjects = await storage.getSubjectsByUser(userId);
+      const subject = subjects.find(s => s.id === req.params.id);
+      if (!subject) {
+        return res.status(404).json({ error: "Subject not found" });
+      }
+      res.json(subject);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch subject" });
+    }
+  });
+
   app.post("/api/subjects", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";
@@ -710,19 +725,28 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/subjects/:subjectId/weekly-contents", async (req, res) => {
     try {
-      const validated = insertWeeklyContentSchema.parse({ ...req.body, subjectId: req.params.subjectId });
+      const validated = insertWeeklyContentSchema.parse({ 
+        ...req.body, 
+        subjectId: req.params.subjectId 
+      });
       const content = await storage.createWeeklyContent(validated);
       res.status(201).json(content);
     } catch (error) {
+      console.error('Error creating weekly content:', error);
       res.status(400).json({ error: "Invalid request data" });
     }
   });
 
   app.patch("/api/weekly-contents/:id", async (req, res) => {
     try {
-      const content = await storage.updateWeeklyContent(req.params.id, req.body);
+      const validated = updateWeeklyContentSchema.parse(req.body);
+      const content = await storage.updateWeeklyContent(req.params.id, validated);
+      if (!content) {
+        return res.status(404).json({ error: "Weekly content not found" });
+      }
       res.json(content);
     } catch (error) {
+      console.error('Error updating weekly content:', error);
       res.status(400).json({ error: "Failed to update weekly content" });
     }
   });

@@ -42,10 +42,11 @@ import { Plus, ArrowLeft, Pencil, Trash2, BookOpen } from "lucide-react";
 import { useState } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import type { WeeklyContent, Subject, InsertWeeklyContent } from "@shared/schema";
+import type { WeeklyContent, Subject } from "@shared/schema";
 import { insertWeeklyContentSchema } from "@shared/schema";
 
-type WeeklyContentFormData = z.infer<typeof insertWeeklyContentSchema>;
+const weeklyContentFormSchema = insertWeeklyContentSchema.omit({ subjectId: true });
+type WeeklyContentFormData = z.infer<typeof weeklyContentFormSchema>;
 
 export default function SubjectDetail() {
   const { id } = useParams<{ id: string }>();
@@ -54,18 +55,18 @@ export default function SubjectDetail() {
   const [dialogOpen, setDialogOpen] = useState(false);
   const [editingContent, setEditingContent] = useState<WeeklyContent | null>(null);
 
-  const { data: subject } = useQuery<Subject>({
-    queryKey: ["/api/subjects", id],
+  const { data: subject, isLoading: subjectLoading } = useQuery<Subject>({
+    queryKey: [`/api/subjects/${id}`],
     enabled: !!id,
   });
 
   const { data: contents = [] } = useQuery<WeeklyContent[]>({
-    queryKey: ["/api/subjects", id, "weekly-contents"],
+    queryKey: [`/api/subjects/${id}/weekly-contents`],
     enabled: !!id,
   });
 
   const form = useForm<WeeklyContentFormData>({
-    resolver: zodResolver(insertWeeklyContentSchema.omit({ subjectId: true })),
+    resolver: zodResolver(weeklyContentFormSchema),
     defaultValues: {
       semester: "1학기",
       week: 1,
@@ -77,11 +78,11 @@ export default function SubjectDetail() {
   });
 
   const createMutation = useMutation({
-    mutationFn: async (data: Omit<WeeklyContentFormData, "subjectId">) => {
+    mutationFn: async (data: WeeklyContentFormData) => {
       return await apiRequest("POST", `/api/subjects/${id}/weekly-contents`, data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/subjects", id, "weekly-contents"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/subjects/${id}/weekly-contents`] });
       form.reset();
       setDialogOpen(false);
       toast({ title: "주차별 내용이 추가되었습니다" });
@@ -93,7 +94,7 @@ export default function SubjectDetail() {
       return await apiRequest("PATCH", `/api/weekly-contents/${contentId}`, data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/subjects", id, "weekly-contents"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/subjects/${id}/weekly-contents`] });
       setEditingContent(null);
       setDialogOpen(false);
       toast({ title: "주차별 내용이 수정되었습니다" });
@@ -105,7 +106,7 @@ export default function SubjectDetail() {
       return await apiRequest("DELETE", `/api/weekly-contents/${contentId}`, {});
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/subjects", id, "weekly-contents"] });
+      queryClient.invalidateQueries({ queryKey: [`/api/subjects/${id}/weekly-contents`] });
       toast({ title: "주차별 내용이 삭제되었습니다" });
     },
   });
@@ -154,6 +155,43 @@ export default function SubjectDetail() {
   Object.keys(groupedContents).forEach(semester => {
     groupedContents[semester].sort((a, b) => a.week - b.week);
   });
+
+  if (subjectLoading) {
+    return (
+      <div className="p-8 max-w-7xl mx-auto">
+        <p className="text-muted-foreground text-center">로딩 중...</p>
+      </div>
+    );
+  }
+
+  if (!subject && id) {
+    return (
+      <div className="p-8 max-w-7xl mx-auto">
+        <div className="flex items-center gap-4 mb-6">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => navigate("/planner")}
+            data-testid="button-back"
+          >
+            <ArrowLeft className="h-5 w-5" />
+          </Button>
+          <h1 className="text-3xl font-bold">과목을 찾을 수 없습니다</h1>
+        </div>
+        <Card>
+          <CardContent className="p-12 text-center">
+            <BookOpen className="h-12 w-12 mx-auto text-muted-foreground mb-4" />
+            <p className="text-muted-foreground mb-4">
+              요청하신 과목을 찾을 수 없습니다
+            </p>
+            <Button onClick={() => navigate("/planner")} data-testid="button-back-to-planner">
+              플래너로 돌아가기
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="p-8 max-w-7xl mx-auto space-y-6">

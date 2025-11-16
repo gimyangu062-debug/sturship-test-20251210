@@ -21,6 +21,7 @@ import NotFound from "@/pages/not-found";
 import Home from "@/pages/home";
 import Calendar from "@/pages/calendar";
 import Planner from "@/pages/planner";
+import SubjectDetail from "@/pages/subject-detail";
 import MyPage from "@/pages/my-page";
 import AnimalTest1 from "@/pages/animal-test1";
 import AnimalTest2 from "@/pages/animal-test2";
@@ -48,6 +49,7 @@ function Router() {
       <Route path="/" component={Home} />
       <Route path="/calendar" component={Calendar} />
       <Route path="/planner" component={Planner} />
+      <Route path="/planner/subject/:id" component={SubjectDetail} />
       <Route path="/my-page" component={MyPage} />
       <Route path="/test1" component={AnimalTest1} />
       <Route path="/test2" component={AnimalTest2} />

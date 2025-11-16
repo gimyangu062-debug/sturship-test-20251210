@@ -311,6 +311,8 @@ export const insertWeeklyContentSchema = createInsertSchema(weeklyContents).omit
   createdAt: true,
 });
 
+export const updateWeeklyContentSchema = insertWeeklyContentSchema.omit({ subjectId: true }).partial();
+
 // Types
 export type Student = typeof students.$inferSelect;
 export type InsertStudent = z.infer<typeof insertStudentSchema>;
@@ -346,6 +348,7 @@ export type UserTestResult = typeof userTestResults.$inferSelect;
 export type InsertUserTestResult = z.infer<typeof insertUserTestResultSchema>;
 export type WeeklyContent = typeof weeklyContents.$inferSelect;
 export type InsertWeeklyContent = z.infer<typeof insertWeeklyContentSchema>;
+export type UpdateWeeklyContent = z.infer<typeof updateWeeklyContentSchema>;
 
 // 동물 유형 정의 (테스트1)
 export const animalTypes = [

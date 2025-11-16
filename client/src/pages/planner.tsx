@@ -280,7 +280,7 @@ export default function Planner() {
                           render={({ field }) => (
                             <FormItem>
                               <FormLabel>색상</FormLabel>
-                              <Select onValueChange={field.onChange} value={field.value}>
+                              <Select onValueChange={field.onChange} value={field.value || undefined}>
                                 <FormControl>
                                   <SelectTrigger data-testid="select-subject-color">
                                     <SelectValue placeholder="색상 선택" />
@@ -415,7 +415,7 @@ export default function Planner() {
                           render={({ field }) => (
                             <FormItem>
                               <FormLabel>과목</FormLabel>
-                              <Select onValueChange={field.onChange} value={field.value}>
+                              <Select onValueChange={field.onChange} value={field.value || undefined}>
                                 <FormControl>
                                   <SelectTrigger data-testid="select-todo-subject">
                                     <SelectValue placeholder="과목 선택" />
@@ -452,7 +452,7 @@ export default function Planner() {
                           render={({ field }) => (
                             <FormItem>
                               <FormLabel>우선순위</FormLabel>
-                              <Select onValueChange={field.onChange} value={field.value}>
+                              <Select onValueChange={field.onChange} value={field.value || undefined}>
                                 <FormControl>
                                   <SelectTrigger data-testid="select-todo-priority">
                                     <SelectValue placeholder="우선순위 선택" />
