@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useLocation } from "wouter";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -68,6 +69,7 @@ type RecordFormData = z.infer<typeof recordFormSchema>;
 
 export default function Planner() {
   const { toast } = useToast();
+  const [, navigate] = useLocation();
   const [subjectDialogOpen, setSubjectDialogOpen] = useState(false);
   const [todoDialogOpen, setTodoDialogOpen] = useState(false);
   const [recordDialogOpen, setRecordDialogOpen] = useState(false);
@@ -316,8 +318,9 @@ export default function Planner() {
                   subjects.map((subject) => (
                     <div
                       key={subject.id}
-                      className="flex items-center justify-between p-4 border rounded-lg"
+                      className="flex items-center justify-between p-4 border rounded-lg hover-elevate cursor-pointer"
                       data-testid={`subject-${subject.id}`}
+                      onClick={() => navigate(`/planner/subject/${subject.id}`)}
                     >
                       <div className="flex items-center gap-3">
                         {subject.color && (
@@ -328,7 +331,10 @@ export default function Planner() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        onClick={() => deleteSubjectMutation.mutate(subject.id)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          deleteSubjectMutation.mutate(subject.id);
+                        }}
                         data-testid={`button-delete-subject-${subject.id}`}
                       >
                         <Trash2 className="h-4 w-4 text-destructive" />
