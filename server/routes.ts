@@ -7,7 +7,8 @@ import {
   insertTimetableSchema, 
   insertStudyTodoSchema, 
   insertStudyRecordSchema,
-  insertUserTestResultSchema
+  insertUserTestResultSchema,
+  insertWeeklyContentSchema
 } from "@shared/schema";
 import { google } from "googleapis";
 import { randomBytes } from "crypto";
@@ -694,6 +695,44 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ success: true });
     } catch (error) {
       res.status(400).json({ error: "Failed to delete subject" });
+    }
+  });
+
+  // Weekly Contents
+  app.get("/api/subjects/:subjectId/weekly-contents", async (req, res) => {
+    try {
+      const contents = await storage.getWeeklyContentsBySubject(req.params.subjectId);
+      res.json(contents);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch weekly contents" });
+    }
+  });
+
+  app.post("/api/subjects/:subjectId/weekly-contents", async (req, res) => {
+    try {
+      const validated = insertWeeklyContentSchema.parse({ ...req.body, subjectId: req.params.subjectId });
+      const content = await storage.createWeeklyContent(validated);
+      res.status(201).json(content);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid request data" });
+    }
+  });
+
+  app.patch("/api/weekly-contents/:id", async (req, res) => {
+    try {
+      const content = await storage.updateWeeklyContent(req.params.id, req.body);
+      res.json(content);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update weekly content" });
+    }
+  });
+
+  app.delete("/api/weekly-contents/:id", async (req, res) => {
+    try {
+      await storage.deleteWeeklyContent(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(400).json({ error: "Failed to delete weekly content" });
     }
   });
 
