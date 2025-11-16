@@ -837,6 +837,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Sample Test Result - 샘플 테스트 결과 생성
+  app.post("/api/sample-test-result", async (req, res) => {
+    try {
+      if (!req.session.userId) {
+        return res.status(401).json({ error: "Not authenticated" });
+      }
+
+      // 샘플 테스트 결과 데이터
+      const sampleResult = {
+        userId: req.session.userId,
+        completedAt: new Date().toISOString(),
+        animalType1: "dolphin",
+        animalType2: "dog",
+        learningStyle: "visual",
+        mbtiType: "ENFP",
+        visualScore: 5,
+        auditoryScore: 2,
+        kinestheticScore: 1,
+        readingScore: 4,
+      };
+
+      // 새 샘플 결과 저장 (upsert: 있으면 업데이트, 없으면 생성)
+      const result = await storage.upsertUserTestResult(sampleResult);
+      res.status(201).json(result);
+    } catch (error) {
+      console.error("Failed to create sample test result:", error);
+      res.status(500).json({ error: "Failed to create sample test result" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

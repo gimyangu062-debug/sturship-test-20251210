@@ -67,6 +67,29 @@ export default function Home() {
     },
   });
 
+  const generateSampleTestResultMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/sample-test-result", {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user-test-result"] });
+      toast({
+        title: "샘플 테스트 결과 생성 완료",
+        description: "테스트 결과 페이지로 이동합니다.",
+      });
+      setTimeout(() => {
+        window.location.href = "/test-result";
+      }, 500);
+    },
+    onError: (error: any) => {
+      toast({
+        title: "샘플 테스트 결과 생성 실패",
+        description: error.message || "로그인이 필요합니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const tests = [
     {
       title: "동물 유형 테스트 1",
@@ -200,19 +223,32 @@ export default function Home() {
                   </div>
                 </div>
               </div>
-              <Button 
-                variant="outline" 
-                onClick={() => generateSampleDataMutation.mutate()}
-                disabled={generateSampleDataMutation.isPending}
-                data-testid="button-generate-sample-data"
-              >
-                {generateSampleDataMutation.isPending ? "생성 중..." : "데이터 생성"}
-              </Button>
+              <div className="flex gap-2">
+                <Button 
+                  variant="outline" 
+                  onClick={() => generateSampleTestResultMutation.mutate()}
+                  disabled={generateSampleTestResultMutation.isPending}
+                  data-testid="button-generate-sample-test-result"
+                >
+                  {generateSampleTestResultMutation.isPending ? "생성 중..." : "테스트 결과 보기"}
+                </Button>
+                <Button 
+                  variant="outline" 
+                  onClick={() => generateSampleDataMutation.mutate()}
+                  disabled={generateSampleDataMutation.isPending}
+                  data-testid="button-generate-sample-data"
+                >
+                  {generateSampleDataMutation.isPending ? "생성 중..." : "플래너 데이터 생성"}
+                </Button>
+              </div>
             </div>
           </CardHeader>
           <CardContent>
             <p className="text-sm text-muted-foreground">
-              과목 8개 · 시간표 25개 · 할 일 10개 · 학습 기록 5개 · 캘린더 일정 10개
+              <strong>테스트 결과:</strong> 샘플 테스트 결과를 생성하고 결과 페이지로 이동합니다
+            </p>
+            <p className="text-sm text-muted-foreground mt-1">
+              <strong>플래너 데이터:</strong> 과목 8개 · 시간표 25개 · 할 일 10개 · 학습 기록 5개 · 캘린더 일정 10개
             </p>
           </CardContent>
         </Card>
