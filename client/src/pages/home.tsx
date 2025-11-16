@@ -206,53 +206,51 @@ export default function Home() {
         </Card>
       </Link>
 
-      {userData?.loggedIn && (
-        <Card className="bg-gradient-to-r from-green-50 to-teal-50 dark:from-green-950 dark:to-teal-950">
-          <CardHeader>
-            <div className="flex items-start justify-between">
-              <div className="space-y-2 flex-1">
-                <div className="flex items-center gap-3">
-                  <div className="p-3 rounded-lg bg-green-500/10">
-                    <Database className="h-6 w-6 text-green-600 dark:text-green-400" />
-                  </div>
-                  <div>
-                    <CardTitle>샘플 데이터 생성</CardTitle>
-                    <CardDescription className="mt-1">
-                      고등학교 1학년 학생의 플래너와 캘린더 데이터를 자동으로 생성합니다
-                    </CardDescription>
-                  </div>
+      <Card className="bg-gradient-to-r from-green-50 to-teal-50 dark:from-green-950 dark:to-teal-950">
+        <CardHeader>
+          <div className="flex items-start justify-between">
+            <div className="space-y-2 flex-1">
+              <div className="flex items-center gap-3">
+                <div className="p-3 rounded-lg bg-green-500/10">
+                  <Database className="h-6 w-6 text-green-600 dark:text-green-400" />
+                </div>
+                <div>
+                  <CardTitle>샘플 데이터 생성</CardTitle>
+                  <CardDescription className="mt-1">
+                    고등학교 1학년 학생의 플래너와 캘린더 데이터를 자동으로 생성합니다
+                  </CardDescription>
                 </div>
               </div>
-              <div className="flex gap-2">
-                <Button 
-                  variant="outline" 
-                  onClick={() => generateSampleTestResultMutation.mutate()}
-                  disabled={generateSampleTestResultMutation.isPending}
-                  data-testid="button-generate-sample-test-result"
-                >
-                  {generateSampleTestResultMutation.isPending ? "생성 중..." : "테스트 결과 보기"}
-                </Button>
-                <Button 
-                  variant="outline" 
-                  onClick={() => generateSampleDataMutation.mutate()}
-                  disabled={generateSampleDataMutation.isPending}
-                  data-testid="button-generate-sample-data"
-                >
-                  {generateSampleDataMutation.isPending ? "생성 중..." : "플래너 데이터 생성"}
-                </Button>
-              </div>
             </div>
-          </CardHeader>
-          <CardContent>
-            <p className="text-sm text-muted-foreground">
-              <strong>테스트 결과:</strong> 샘플 테스트 결과를 생성하고 결과 페이지로 이동합니다
-            </p>
-            <p className="text-sm text-muted-foreground mt-1">
-              <strong>플래너 데이터:</strong> 과목 8개 · 시간표 25개 · 할 일 10개 · 학습 기록 5개 · 캘린더 일정 10개
-            </p>
-          </CardContent>
-        </Card>
-      )}
+            <div className="flex gap-2">
+              <Button 
+                variant="outline" 
+                onClick={() => generateSampleTestResultMutation.mutate()}
+                disabled={generateSampleTestResultMutation.isPending}
+                data-testid="button-generate-sample-test-result"
+              >
+                {generateSampleTestResultMutation.isPending ? "생성 중..." : "테스트 결과 보기"}
+              </Button>
+              <Button 
+                variant="outline" 
+                onClick={() => generateSampleDataMutation.mutate()}
+                disabled={generateSampleDataMutation.isPending}
+                data-testid="button-generate-sample-data"
+              >
+                {generateSampleDataMutation.isPending ? "생성 중..." : "플래너 데이터 생성"}
+              </Button>
+            </div>
+          </div>
+        </CardHeader>
+        <CardContent>
+          <p className="text-sm text-muted-foreground">
+            <strong>테스트 결과:</strong> 샘플 테스트 결과를 생성하고 결과 페이지로 이동합니다
+          </p>
+          <p className="text-sm text-muted-foreground mt-1">
+            <strong>플래너 데이터:</strong> 과목 8개 · 시간표 25개 · 할 일 10개 · 학습 기록 5개 · 캘린더 일정 10개
+          </p>
+        </CardContent>
+      </Card>
 
       <div className="space-y-6">
         <div className="space-y-3">
