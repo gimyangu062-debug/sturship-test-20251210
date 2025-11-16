@@ -716,6 +716,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Weekly Contents
   app.get("/api/subjects/:subjectId/weekly-contents", async (req, res) => {
     try {
+      const userId = req.session.userId || "guest-user";
+      const subjects = await storage.getSubjectsByUser(userId);
+      const subject = subjects.find(s => s.id === req.params.subjectId);
+      
+      if (!subject) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+      
       const contents = await storage.getWeeklyContentsBySubject(req.params.subjectId);
       res.json(contents);
     } catch (error) {
@@ -725,6 +733,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/subjects/:subjectId/weekly-contents", async (req, res) => {
     try {
+      const userId = req.session.userId || "guest-user";
+      const subjects = await storage.getSubjectsByUser(userId);
+      const subject = subjects.find(s => s.id === req.params.subjectId);
+      
+      if (!subject) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+      
       const validated = insertWeeklyContentSchema.parse({ 
         ...req.body, 
         subjectId: req.params.subjectId 
@@ -739,11 +755,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/weekly-contents/:id", async (req, res) => {
     try {
+      const userId = req.session.userId || "guest-user";
+      
+      const existingContent = await storage.getWeeklyContentById(req.params.id);
+      if (!existingContent) {
+        return res.status(404).json({ error: "Content not found" });
+      }
+      
+      const subjects = await storage.getSubjectsByUser(userId);
+      const subject = subjects.find(s => s.id === existingContent.subjectId);
+      if (!subject) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+      
       const validated = updateWeeklyContentSchema.parse(req.body);
       const content = await storage.updateWeeklyContent(req.params.id, validated);
-      if (!content) {
-        return res.status(404).json({ error: "Weekly content not found" });
-      }
       res.json(content);
     } catch (error) {
       console.error('Error updating weekly content:', error);
@@ -753,6 +779,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/weekly-contents/:id", async (req, res) => {
     try {
+      const userId = req.session.userId || "guest-user";
+      
+      const existingContent = await storage.getWeeklyContentById(req.params.id);
+      if (!existingContent) {
+        return res.status(404).json({ error: "Content not found" });
+      }
+      
+      const subjects = await storage.getSubjectsByUser(userId);
+      const subject = subjects.find(s => s.id === existingContent.subjectId);
+      if (!subject) {
+        return res.status(403).json({ error: "Access denied" });
+      }
+      
       await storage.deleteWeeklyContent(req.params.id);
       res.json({ success: true });
     } catch (error) {

@@ -198,6 +198,7 @@ export interface IStorage {
 
   // Weekly Contents
   getWeeklyContentsBySubject(subjectId: string): Promise<WeeklyContent[]>;
+  getWeeklyContentById(id: string): Promise<WeeklyContent | undefined>;
   createWeeklyContent(content: InsertWeeklyContent): Promise<WeeklyContent>;
   updateWeeklyContent(id: string, data: Partial<WeeklyContent>): Promise<WeeklyContent | undefined>;
   deleteWeeklyContent(id: string): Promise<boolean>;
@@ -781,6 +782,10 @@ export class MemStorage implements IStorage {
 
   async getWeeklyContentsBySubject(subjectId: string): Promise<WeeklyContent[]> {
     return Array.from(this.weeklyContents.values()).filter(c => c.subjectId === subjectId);
+  }
+
+  async getWeeklyContentById(id: string): Promise<WeeklyContent | undefined> {
+    return this.weeklyContents.get(id);
   }
 
   async createWeeklyContent(insertContent: InsertWeeklyContent): Promise<WeeklyContent> {
@@ -1420,6 +1425,11 @@ export class DbStorage implements IStorage {
 
   async getWeeklyContentsBySubject(subjectId: string): Promise<WeeklyContent[]> {
     return db.select().from(weeklyContents).where(eq(weeklyContents.subjectId, subjectId));
+  }
+
+  async getWeeklyContentById(id: string): Promise<WeeklyContent | undefined> {
+    const result = await db.select().from(weeklyContents).where(eq(weeklyContents.id, id));
+    return result[0];
   }
 
   async createWeeklyContent(insertContent: InsertWeeklyContent): Promise<WeeklyContent> {
