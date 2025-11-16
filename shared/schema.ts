@@ -203,6 +203,19 @@ export const userTestResults = pgTable("user_test_results", {
   createdAt: text("created_at").notNull(),
 });
 
+// 주차별 학습 내용 테이블
+export const weeklyContents = pgTable("weekly_contents", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  subjectId: varchar("subject_id").notNull(),
+  semester: text("semester").notNull(),
+  week: integer("week").notNull(),
+  title: text("title").notNull(),
+  content: text("content"),
+  objectives: text("objectives"),
+  resources: text("resources"),
+  createdAt: text("created_at").notNull(),
+});
+
 // Insert Schemas
 export const insertStudentSchema = createInsertSchema(students).omit({
   id: true,
@@ -293,6 +306,11 @@ export const insertUserTestResultSchema = createInsertSchema(userTestResults).om
   createdAt: true,
 });
 
+export const insertWeeklyContentSchema = createInsertSchema(weeklyContents).omit({
+  id: true,
+  createdAt: true,
+});
+
 // Types
 export type Student = typeof students.$inferSelect;
 export type InsertStudent = z.infer<typeof insertStudentSchema>;
@@ -326,6 +344,8 @@ export type StudyRecord = typeof studyRecords.$inferSelect;
 export type InsertStudyRecord = z.infer<typeof insertStudyRecordSchema>;
 export type UserTestResult = typeof userTestResults.$inferSelect;
 export type InsertUserTestResult = z.infer<typeof insertUserTestResultSchema>;
+export type WeeklyContent = typeof weeklyContents.$inferSelect;
+export type InsertWeeklyContent = z.infer<typeof insertWeeklyContentSchema>;
 
 // 동물 유형 정의 (테스트1)
 export const animalTypes = [
