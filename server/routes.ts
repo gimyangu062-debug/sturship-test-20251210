@@ -439,11 +439,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // User Test Result API Routes
   app.get("/api/user-test-result", async (req, res) => {
     try {
-      if (!req.session.userId) {
-        return res.status(401).json({ error: "Not authenticated" });
-      }
+      const userId = req.session.userId || "guest-user";
 
-      const result = await storage.getUserTestResult(req.session.userId);
+      const result = await storage.getUserTestResult(userId);
       if (!result) {
         return res.status(404).json({ error: "Test result not found" });
       }
@@ -457,13 +455,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/user-test-result", async (req, res) => {
     try {
-      if (!req.session.userId) {
-        return res.status(401).json({ error: "Not authenticated" });
-      }
+      const userId = req.session.userId || "guest-user";
 
       const validated = insertUserTestResultSchema.parse({
         ...req.body,
-        userId: req.session.userId,
+        userId: userId,
       });
 
       const result = await storage.upsertUserTestResult(validated);
@@ -476,11 +472,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.delete("/api/user-test-result", async (req, res) => {
     try {
-      if (!req.session.userId) {
-        return res.status(401).json({ error: "Not authenticated" });
-      }
+      const userId = req.session.userId || "guest-user";
 
-      const success = await storage.deleteUserTestResult(req.session.userId);
+      const success = await storage.deleteUserTestResult(userId);
       if (!success) {
         return res.status(404).json({ error: "Test result not found" });
       }
@@ -495,11 +489,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Sample Data Generation API Route
   app.post("/api/generate-sample-data", async (req, res) => {
     try {
-      if (!req.session.userId) {
-        return res.status(401).json({ error: "Not authenticated" });
-      }
-
-      const userId = req.session.userId;
+      const userId = req.session.userId || "guest-user";
       const now = new Date();
 
       // Korean high school subjects with colors
@@ -670,10 +660,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Planner API Routes - Subjects
   app.get("/api/subjects", async (req, res) => {
     try {
-      if (!req.session.userId) {
-        return res.status(401).json({ error: "Not authenticated" });
-      }
-      const subjects = await storage.getSubjectsByUser(req.session.userId);
+      const userId = req.session.userId || "guest-user";
+      const subjects = await storage.getSubjectsByUser(userId);
       res.json(subjects);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch subjects" });
@@ -682,10 +670,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/subjects", async (req, res) => {
     try {
-      if (!req.session.userId) {
-        return res.status(401).json({ error: "Not authenticated" });
-      }
-      const validated = insertSubjectSchema.parse({ ...req.body, userId: req.session.userId });
+      const userId = req.session.userId || "guest-user";
+      const validated = insertSubjectSchema.parse({ ...req.body, userId: userId });
       const subject = await storage.createSubject(validated);
       res.status(201).json(subject);
     } catch (error) {
@@ -714,10 +700,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Timetable
   app.get("/api/timetable", async (req, res) => {
     try {
-      if (!req.session.userId) {
-        return res.status(401).json({ error: "Not authenticated" });
-      }
-      const timetable = await storage.getTimetableByUser(req.session.userId);
+      const userId = req.session.userId || "guest-user";
+      const timetable = await storage.getTimetableByUser(userId);
       res.json(timetable);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch timetable" });
@@ -726,10 +710,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/timetable", async (req, res) => {
     try {
-      if (!req.session.userId) {
-        return res.status(401).json({ error: "Not authenticated" });
-      }
-      const validated = insertTimetableSchema.parse({ ...req.body, userId: req.session.userId });
+      const userId = req.session.userId || "guest-user";
+      const validated = insertTimetableSchema.parse({ ...req.body, userId: userId });
       const entry = await storage.createTimetableEntry(validated);
       res.status(201).json(entry);
     } catch (error) {
@@ -758,10 +740,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Study Todos
   app.get("/api/study-todos", async (req, res) => {
     try {
-      if (!req.session.userId) {
-        return res.status(401).json({ error: "Not authenticated" });
-      }
-      const todos = await storage.getTodosByUser(req.session.userId);
+      const userId = req.session.userId || "guest-user";
+      const todos = await storage.getTodosByUser(userId);
       res.json(todos);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch todos" });
@@ -770,10 +750,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/study-todos", async (req, res) => {
     try {
-      if (!req.session.userId) {
-        return res.status(401).json({ error: "Not authenticated" });
-      }
-      const validated = insertStudyTodoSchema.parse({ ...req.body, userId: req.session.userId });
+      const userId = req.session.userId || "guest-user";
+      const validated = insertStudyTodoSchema.parse({ ...req.body, userId: userId });
       const todo = await storage.createTodo(validated);
       res.status(201).json(todo);
     } catch (error) {
@@ -802,13 +780,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Study Records
   app.get("/api/study-records", async (req, res) => {
     try {
-      if (!req.session.userId) {
-        return res.status(401).json({ error: "Not authenticated" });
-      }
+      const userId = req.session.userId || "guest-user";
       const { date } = req.query;
       const records = date 
-        ? await storage.getRecordsByUserAndDate(req.session.userId, date as string)
-        : await storage.getRecordsByUser(req.session.userId);
+        ? await storage.getRecordsByUserAndDate(userId, date as string)
+        : await storage.getRecordsByUser(userId);
       res.json(records);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch records" });
@@ -817,10 +793,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/study-records", async (req, res) => {
     try {
-      if (!req.session.userId) {
-        return res.status(401).json({ error: "Not authenticated" });
-      }
-      const validated = insertStudyRecordSchema.parse({ ...req.body, userId: req.session.userId });
+      const userId = req.session.userId || "guest-user";
+      const validated = insertStudyRecordSchema.parse({ ...req.body, userId: userId });
       const record = await storage.createRecord(validated);
       res.status(201).json(record);
     } catch (error) {
@@ -840,13 +814,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Sample Test Result - 샘플 테스트 결과 생성
   app.post("/api/sample-test-result", async (req, res) => {
     try {
-      if (!req.session.userId) {
-        return res.status(401).json({ error: "Not authenticated" });
-      }
+      const userId = req.session.userId || "guest-user";
 
       // 샘플 테스트 결과 데이터
       const sampleResult = {
-        userId: req.session.userId,
+        userId: userId,
         completedAt: new Date().toISOString(),
         animalType1: "dolphin",
         animalType2: "dog",
