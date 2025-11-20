@@ -60,6 +60,10 @@ function Router() {
       <Route path="/learning-strategies" component={LearningStrategies} />
       <Route path="/mbti-recommendations" component={MbtiRecommendations} />
       <Route path="/animal-type-guide" component={AnimalTypeGuide} />
+      <Route path="/test-home" component={Home} />
+      <Route path="/test-calendar" component={Calendar} />
+      <Route path="/test-planner" component={Planner} />
+      <Route path="/test-my-page" component={MyPage} />
       <Route component={NotFound} />
     </Switch>
   );
