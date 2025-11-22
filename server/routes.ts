@@ -1,15 +1,15 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { 
-  insertCalendarTaskSchema, 
-  insertSubjectSchema, 
-  insertTimetableSchema, 
-  insertStudyTodoSchema, 
+import {
+  insertCalendarTaskSchema,
+  insertSubjectSchema,
+  insertTimetableSchema,
+  insertStudyTodoSchema,
   insertStudyRecordSchema,
   insertUserTestResultSchema,
   insertWeeklyContentSchema,
-  updateWeeklyContentSchema
+  updateWeeklyContentSchema,
 } from "@shared/schema";
 import { google } from "googleapis";
 import { randomBytes } from "crypto";
@@ -18,32 +18,32 @@ import { randomBytes } from "crypto";
 const oauth2Client = new google.auth.OAuth2(
   process.env.GOOGLE_CLIENT_ID,
   process.env.GOOGLE_CLIENT_SECRET,
-  `${process.env.REPL_SLUG ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co` : 'http://localhost:5000'}/auth/google/callback`
+  `${process.env.REPL_SLUG ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co` : "http://localhost:5000"}/auth/google/callback`,
 );
 
 const SCOPES = [
-  'https://www.googleapis.com/auth/calendar.readonly',
-  'https://www.googleapis.com/auth/calendar.events.readonly'
+  "https://www.googleapis.com/auth/calendar.readonly",
+  "https://www.googleapis.com/auth/calendar.events.readonly",
 ];
 
 // OAuth2 클라이언트 설정 (사용자 로그인용)
 const userOauth2Client = new google.auth.OAuth2(
   process.env.GOOGLE_CLIENT_ID,
   process.env.GOOGLE_CLIENT_SECRET,
-  `${process.env.REPL_SLUG ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co` : 'http://localhost:5000'}/auth/user-login/google/callback`
+  `${process.env.REPL_SLUG ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co` : "http://localhost:5000"}/auth/user-login/google/callback`,
 );
 
 const USER_SCOPES = [
-  'https://www.googleapis.com/auth/userinfo.email',
-  'https://www.googleapis.com/auth/userinfo.profile'
+  "https://www.googleapis.com/auth/userinfo.email",
+  "https://www.googleapis.com/auth/userinfo.profile",
 ];
 
 // Helper function to ensure fresh access token with auto-refresh
 async function getAuthenticatedOAuth2Client() {
   const token = await storage.getGoogleToken();
-  
+
   if (!token) {
-    throw new Error('NOT_CONNECTED');
+    throw new Error("NOT_CONNECTED");
   }
 
   oauth2Client.setCredentials({
@@ -59,12 +59,12 @@ async function getAuthenticatedOAuth2Client() {
 
   if (expiryTime - now < fiveMinutes) {
     if (!token.refreshToken) {
-      throw new Error('TOKEN_EXPIRED_NO_REFRESH');
+      throw new Error("TOKEN_EXPIRED_NO_REFRESH");
     }
 
     try {
       const { credentials } = await oauth2Client.refreshAccessToken();
-      
+
       // Update token in storage
       await storage.updateGoogleToken({
         accessToken: credentials.access_token!,
@@ -73,16 +73,16 @@ async function getAuthenticatedOAuth2Client() {
 
       oauth2Client.setCredentials(credentials);
     } catch (error) {
-      console.error('Failed to refresh token:', error);
-      
+      console.error("Failed to refresh token:", error);
+
       // Clear refresh token and expire access token immediately
       // so requiresReauth and isExpired both become true
       await storage.updateGoogleToken({
         refreshToken: null,
         expiryDate: new Date().toISOString(),
       });
-      
-      throw new Error('TOKEN_REFRESH_FAILED');
+
+      throw new Error("TOKEN_REFRESH_FAILED");
     }
   }
 
@@ -93,32 +93,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // User Login OAuth Routes
   app.get("/auth/user-login/google", (req, res) => {
     // Generate cryptographically secure random state for CSRF protection
-    const state = randomBytes(32).toString('hex');
+    const state = randomBytes(32).toString("hex");
     req.session.oauthState = state;
-    
+
     const authUrl = userOauth2Client.generateAuthUrl({
-      access_type: 'offline',
+      access_type: "offline",
       scope: USER_SCOPES,
-      prompt: 'consent',
-      state: state
+      prompt: "consent",
+      state: state,
     });
     res.redirect(authUrl);
   });
 
   app.get("/auth/user-login/google/callback", async (req, res) => {
     const { code, state } = req.query;
-    
+
     // Verify state parameter for CSRF protection
     if (!state || state !== req.session.oauthState) {
-      console.error('[User Login] Invalid or missing state parameter');
-      return res.redirect('/?error=invalid_state');
+      console.error("[User Login] Invalid or missing state parameter");
+      return res.redirect("/?error=invalid_state");
     }
-    
+
     // Clear the state from session
     delete req.session.oauthState;
-    
-    if (!code || typeof code !== 'string') {
-      return res.redirect('/?error=auth_failed');
+
+    if (!code || typeof code !== "string") {
+      return res.redirect("/?error=auth_failed");
     }
 
     try {
@@ -126,19 +126,19 @@ export async function registerRoutes(app: Express): Promise<Server> {
       userOauth2Client.setCredentials(tokens);
 
       // Get user info from Google
-      const oauth2 = google.oauth2({ version: 'v2', auth: userOauth2Client });
+      const oauth2 = google.oauth2({ version: "v2", auth: userOauth2Client });
       const { data } = await oauth2.userinfo.get();
 
       if (!data.id || !data.email || !data.name) {
-        throw new Error('Incomplete user data from Google');
+        throw new Error("Incomplete user data from Google");
       }
 
       // Check if user exists
       let user = await storage.getUserByGoogleId(data.id);
-      
+
       if (user) {
         // Update last login time
-        user = await storage.updateUserLastLogin(user.id) || user;
+        user = (await storage.updateUserLastLogin(user.id)) || user;
       } else {
         // Create new user
         user = await storage.createUser({
@@ -152,54 +152,63 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // Regenerate session to prevent session fixation
       req.session.regenerate((err) => {
         if (err) {
-          console.error('[User Login] Failed to regenerate session:', err);
-          return res.redirect('/?error=session_error');
+          console.error("[User Login] Failed to regenerate session:", err);
+          return res.redirect("/?error=session_error");
         }
-        
+
         // Set user ID in the new session
         req.session.userId = user.id;
-        
+
         // Save session and redirect
         req.session.save((saveErr) => {
           if (saveErr) {
-            console.error('[User Login] Failed to save session:', saveErr);
-            return res.redirect('/?error=session_error');
+            console.error("[User Login] Failed to save session:", saveErr);
+            return res.redirect("/?error=session_error");
           }
-          res.redirect('/?login=success');
+          res.redirect("/?login=success");
         });
       });
     } catch (error) {
-      console.error('Error during user login:', error);
-      res.redirect('/?error=auth_failed');
+      console.error("Error during user login:", error);
+      res.redirect("/?error=auth_failed");
     }
   });
 
   // Google OAuth Routes (for Calendar API)
   app.get("/auth/google", (req, res) => {
-    console.log('[Google OAuth] Starting authentication flow');
-    console.log('[Google OAuth] Client ID:', process.env.GOOGLE_CLIENT_ID?.substring(0, 20) + '...');
-    console.log('[Google OAuth] Redirect URI:', `${process.env.REPL_SLUG ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co` : 'http://localhost:5000'}/auth/google/callback`);
-    
+    console.log("[Google OAuth] Starting authentication flow");
+    console.log(
+      "[Google OAuth] Client ID:",
+      process.env.GOOGLE_CLIENT_ID?.substring(0, 20) + "...",
+    );
+    console.log(
+      "[Google OAuth] Redirect URI:",
+      `${process.env.REPL_SLUG ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co` : "http://localhost:5000"}/auth/google/callback`,
+    );
+
     const authUrl = oauth2Client.generateAuthUrl({
-      access_type: 'offline',
+      access_type: "offline",
       scope: SCOPES,
-      prompt: 'consent'
+      prompt: "consent",
     });
-    
-    console.log('[Google OAuth] Generated auth URL:', authUrl.substring(0, 100) + '...');
+
+    console.log(
+      "[Google OAuth] Generated auth URL:",
+      authUrl.substring(0, 100) + "...",
+    );
     res.redirect(authUrl);
   });
 
   app.get("/auth/google/callback", async (req, res) => {
     const { code } = req.query;
-    
-    if (!code || typeof code !== 'string') {
-      return res.status(400).send('Authorization code missing');
+
+    if (!code || typeof code !== "string") {
+      return res.status(400).send("Authorization code missing");
     }
 
     try {
       const { tokens } = await oauth2Client.getToken(code);
-      
+
       // 토큰 저장
       await storage.saveGoogleToken({
         accessToken: tokens.access_token!,
@@ -208,10 +217,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
       });
 
       // 프론트엔드로 리디렉션
-      res.redirect('/calendar?connected=true');
+      res.redirect("/calendar?connected=true");
     } catch (error) {
-      console.error('Error exchanging code for tokens:', error);
-      res.redirect('/calendar?error=auth_failed');
+      console.error("Error exchanging code for tokens:", error);
+      res.redirect("/calendar?error=auth_failed");
     }
   });
 
@@ -219,17 +228,17 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/google/status", async (req, res) => {
     try {
       const token = await storage.getGoogleToken();
-      
+
       // Disable caching and ETag to ensure fresh requiresReauth state
-      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
-      res.setHeader('Pragma', 'no-cache');
-      res.setHeader('Expires', '0');
-      res.removeHeader('ETag');
-      
+      res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate");
+      res.setHeader("Pragma", "no-cache");
+      res.setHeader("Expires", "0");
+      res.removeHeader("ETag");
+
       if (!token) {
-        return res.json({ 
+        return res.json({
           connected: false,
-          requiresReauth: false
+          requiresReauth: false,
         });
       }
 
@@ -244,11 +253,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
       // 2. No refresh token exists (regardless of expiry, since refresh will fail)
       const requiresReauth = !hasRefreshToken;
 
-      res.json({ 
+      res.json({
         connected: true,
         expiryDate: token.expiryDate,
         isExpired,
-        requiresReauth
+        requiresReauth,
       });
     } catch (error) {
       res.status(500).json({ error: "Failed to check status" });
@@ -258,9 +267,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/google/sync", async (req, res) => {
     try {
       const authenticatedClient = await getAuthenticatedOAuth2Client();
-      
+
       // Calendar API 클라이언트
-      const calendar = google.calendar({ version: 'v3', auth: authenticatedClient });
+      const calendar = google.calendar({
+        version: "v3",
+        auth: authenticatedClient,
+      });
 
       // 현재 날짜부터 30일 후까지 이벤트 가져오기
       const now = new Date();
@@ -268,28 +280,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
       futureDate.setDate(futureDate.getDate() + 30);
 
       const response = await calendar.events.list({
-        calendarId: 'primary',
+        calendarId: "primary",
         timeMin: now.toISOString(),
         timeMax: futureDate.toISOString(),
         singleEvents: true,
-        orderBy: 'startTime',
+        orderBy: "startTime",
       });
 
       const events = response.data.items || [];
-      
+
       // Google Calendar 이벤트를 캘린더 태스크로 변환 (중복 방지)
       let syncedCount = 0;
       let updatedCount = 0;
-      
+
       for (const event of events) {
         if (!event.start || !event.summary || !event.id) continue;
-        
-        const dueDate = event.start.date || event.start.dateTime?.split('T')[0];
+
+        const dueDate = event.start.date || event.start.dateTime?.split("T")[0];
         if (!dueDate) continue;
 
         // 이미 동기화된 이벤트인지 확인
-        const existingTask = await storage.getCalendarTaskByGoogleEventId(event.id);
-        
+        const existingTask = await storage.getCalendarTaskByGoogleEventId(
+          event.id,
+        );
+
         if (existingTask) {
           // 기존 태스크 업데이트
           await storage.updateCalendarTask(existingTask.id, {
@@ -305,7 +319,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             description: event.description || null,
             dueDate: dueDate,
           });
-          
+
           // source와 googleEventId 업데이트
           await storage.updateCalendarTask(newTask.id, {
             source: "google",
@@ -315,33 +329,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
 
-      res.json({ 
+      res.json({
         message: "Sync completed",
         syncedCount,
         updatedCount,
-        totalEvents: events.length
+        totalEvents: events.length,
       });
     } catch (error: any) {
-      console.error('Error syncing calendar:', error);
-      
-      if (error.message === 'NOT_CONNECTED') {
-        return res.status(401).json({ error: "Not connected to Google Calendar" });
+      console.error("Error syncing calendar:", error);
+
+      if (error.message === "NOT_CONNECTED") {
+        return res
+          .status(401)
+          .json({ error: "Not connected to Google Calendar" });
       }
-      
-      if (error.message === 'TOKEN_EXPIRED_NO_REFRESH') {
-        return res.status(401).json({ 
-          error: "Token expired and no refresh token available. Please reconnect.",
-          requiresReauth: true
+
+      if (error.message === "TOKEN_EXPIRED_NO_REFRESH") {
+        return res.status(401).json({
+          error:
+            "Token expired and no refresh token available. Please reconnect.",
+          requiresReauth: true,
         });
       }
-      
-      if (error.message === 'TOKEN_REFRESH_FAILED') {
-        return res.status(401).json({ 
+
+      if (error.message === "TOKEN_REFRESH_FAILED") {
+        return res.status(401).json({
           error: "Failed to refresh access token. Please reconnect.",
-          requiresReauth: true
+          requiresReauth: true,
         });
       }
-      
+
       res.status(500).json({ error: "Failed to sync calendar" });
     }
   });
@@ -359,25 +376,29 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/calendar-tasks", async (req, res) => {
     try {
       const { date, month } = req.query;
-      
+
       if (date && typeof date === "string") {
         // Validate date format (YYYY-MM-DD)
         if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-          return res.status(400).json({ error: "Invalid date format. Expected YYYY-MM-DD" });
+          return res
+            .status(400)
+            .json({ error: "Invalid date format. Expected YYYY-MM-DD" });
         }
         const tasks = await storage.getCalendarTasksByDate(date);
         return res.json(tasks);
       }
-      
+
       if (month && typeof month === "string") {
         // Validate month format (YYYY-MM)
         if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) {
-          return res.status(400).json({ error: "Invalid month format. Expected YYYY-MM" });
+          return res
+            .status(400)
+            .json({ error: "Invalid month format. Expected YYYY-MM" });
         }
         const tasks = await storage.getCalendarTasksByMonth(month);
         return res.json(tasks);
       }
-      
+
       const tasks = await storage.getAllCalendarTasks();
       res.json(tasks);
     } catch (error) {
@@ -418,7 +439,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         },
       });
     } catch (error) {
-      console.error('Error fetching user:', error);
+      console.error("Error fetching user:", error);
       res.status(500).json({ error: "Failed to fetch user" });
     }
   });
@@ -427,13 +448,13 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       req.session.destroy((err) => {
         if (err) {
-          console.error('Error destroying session:', err);
+          console.error("Error destroying session:", err);
           return res.status(500).json({ error: "Failed to logout" });
         }
         res.json({ message: "Logged out successfully" });
       });
     } catch (error) {
-      console.error('Error during logout:', error);
+      console.error("Error during logout:", error);
       res.status(500).json({ error: "Failed to logout" });
     }
   });
@@ -450,7 +471,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json(result);
     } catch (error) {
-      console.error('Error fetching test result:', error);
+      console.error("Error fetching test result:", error);
       res.status(500).json({ error: "Failed to fetch test result" });
     }
   });
@@ -467,7 +488,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const result = await storage.upsertUserTestResult(validated);
       res.status(201).json(result);
     } catch (error) {
-      console.error('Error saving test result:', error);
+      console.error("Error saving test result:", error);
       res.status(400).json({ error: "Invalid request data" });
     }
   });
@@ -483,7 +504,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({ message: "Test result deleted successfully" });
     } catch (error) {
-      console.error('Error deleting test result:', error);
+      console.error("Error deleting test result:", error);
       res.status(500).json({ error: "Failed to delete test result" });
     }
   });
@@ -565,16 +586,76 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Create 10 study todos
       const todoData = [
-        { subject: subjects[0].id, title: "국어 문학 작품 분석 과제", desc: "현대시 3편 분석하기", priority: "high", daysFromNow: 3 },
-        { subject: subjects[1].id, title: "영어 단어 암기", desc: "Unit 5 단어 50개", priority: "medium", daysFromNow: 5 },
-        { subject: subjects[2].id, title: "수학 문제집 풀이", desc: "2단원 연습문제 완료", priority: "high", daysFromNow: 2 },
-        { subject: subjects[3].id, title: "과학 실험 보고서", desc: "화학반응 실험 결과 정리", priority: "high", daysFromNow: 4 },
-        { subject: subjects[4].id, title: "사회 프로젝트", desc: "지역사회 조사 발표 준비", priority: "medium", daysFromNow: 7 },
-        { subject: subjects[2].id, title: "수학 중간고사 대비", desc: "1-2단원 복습", priority: "high", daysFromNow: 10 },
-        { subject: subjects[1].id, title: "영어 에세이 작성", desc: "주제: My Future Dream", priority: "medium", daysFromNow: 6 },
-        { subject: subjects[0].id, title: "국어 독서 감상문", desc: "필독서 읽고 감상문 쓰기", priority: "low", daysFromNow: 14 },
-        { subject: subjects[3].id, title: "과학 수행평가", desc: "생명과학 PPT 준비", priority: "high", daysFromNow: 8 },
-        { subject: subjects[4].id, title: "사회 퀴즈 준비", desc: "3단원 내용 정리", priority: "medium", daysFromNow: 4 },
+        {
+          subject: subjects[0].id,
+          title: "국어 문학 작품 분석 과제",
+          desc: "현대시 3편 분석하기",
+          priority: "high",
+          daysFromNow: 3,
+        },
+        {
+          subject: subjects[1].id,
+          title: "영어 단어 암기",
+          desc: "Unit 5 단어 50개",
+          priority: "medium",
+          daysFromNow: 5,
+        },
+        {
+          subject: subjects[2].id,
+          title: "수학 문제집 풀이",
+          desc: "2단원 연습문제 완료",
+          priority: "high",
+          daysFromNow: 2,
+        },
+        {
+          subject: subjects[3].id,
+          title: "과학 실험 보고서",
+          desc: "화학반응 실험 결과 정리",
+          priority: "high",
+          daysFromNow: 4,
+        },
+        {
+          subject: subjects[4].id,
+          title: "사회 프로젝트",
+          desc: "지역사회 조사 발표 준비",
+          priority: "medium",
+          daysFromNow: 7,
+        },
+        {
+          subject: subjects[2].id,
+          title: "수학 중간고사 대비",
+          desc: "1-2단원 복습",
+          priority: "high",
+          daysFromNow: 10,
+        },
+        {
+          subject: subjects[1].id,
+          title: "영어 에세이 작성",
+          desc: "주제: My Future Dream",
+          priority: "medium",
+          daysFromNow: 6,
+        },
+        {
+          subject: subjects[0].id,
+          title: "국어 독서 감상문",
+          desc: "필독서 읽고 감상문 쓰기",
+          priority: "low",
+          daysFromNow: 14,
+        },
+        {
+          subject: subjects[3].id,
+          title: "과학 수행평가",
+          desc: "생명과학 PPT 준비",
+          priority: "high",
+          daysFromNow: 8,
+        },
+        {
+          subject: subjects[4].id,
+          title: "사회 퀴즈 준비",
+          desc: "3단원 내용 정리",
+          priority: "medium",
+          daysFromNow: 4,
+        },
       ];
 
       for (const todo of todoData) {
@@ -585,18 +666,53 @@ export async function registerRoutes(app: Express): Promise<Server> {
           subjectId: todo.subject,
           title: todo.title,
           description: todo.desc,
-          dueDate: dueDate.toISOString().split('T')[0],
+          dueDate: dueDate.toISOString().split("T")[0],
           priority: todo.priority,
         });
       }
 
       // Create 5 study records (recent study sessions)
       const recordData = [
-        { subject: subjects[2].id, date: -1, start: "14:00", duration: 90, notes: "이차방정식 풀이 연습", rating: 4 },
-        { subject: subjects[1].id, date: -1, start: "16:00", duration: 60, notes: "영어 단어 암기 및 복습", rating: 5 },
-        { subject: subjects[0].id, date: -2, start: "15:00", duration: 120, notes: "문학 작품 분석 및 감상문 작성", rating: 3 },
-        { subject: subjects[3].id, date: -3, start: "13:30", duration: 75, notes: "화학 실험 노트 정리", rating: 4 },
-        { subject: subjects[2].id, date: -4, start: "14:30", duration: 100, notes: "수학 문제집 2단원 풀이", rating: 5 },
+        {
+          subject: subjects[2].id,
+          date: -1,
+          start: "14:00",
+          duration: 90,
+          notes: "이차방정식 풀이 연습",
+          rating: 4,
+        },
+        {
+          subject: subjects[1].id,
+          date: -1,
+          start: "16:00",
+          duration: 60,
+          notes: "영어 단어 암기 및 복습",
+          rating: 5,
+        },
+        {
+          subject: subjects[0].id,
+          date: -2,
+          start: "15:00",
+          duration: 120,
+          notes: "문학 작품 분석 및 감상문 작성",
+          rating: 3,
+        },
+        {
+          subject: subjects[3].id,
+          date: -3,
+          start: "13:30",
+          duration: 75,
+          notes: "화학 실험 노트 정리",
+          rating: 4,
+        },
+        {
+          subject: subjects[2].id,
+          date: -4,
+          start: "14:30",
+          duration: 100,
+          notes: "수학 문제집 2단원 풀이",
+          rating: 5,
+        },
       ];
 
       for (const record of recordData) {
@@ -605,9 +721,9 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await storage.createRecord({
           userId,
           subjectId: record.subject,
-          studyDate: studyDate.toISOString().split('T')[0],
+          studyDate: studyDate.toISOString().split("T")[0],
           startTime: record.start,
-          endTime: `${parseInt(record.start.split(':')[0]) + Math.floor((parseInt(record.start.split(':')[1]) + record.duration) / 60)}:${(parseInt(record.start.split(':')[1]) + record.duration) % 60 === 0 ? '00' : (parseInt(record.start.split(':')[1]) + record.duration) % 60}`,
+          endTime: `${parseInt(record.start.split(":")[0]) + Math.floor((parseInt(record.start.split(":")[1]) + record.duration) / 60)}:${(parseInt(record.start.split(":")[1]) + record.duration) % 60 === 0 ? "00" : (parseInt(record.start.split(":")[1]) + record.duration) % 60}`,
           duration: record.duration,
           notes: record.notes,
           rating: record.rating,
@@ -616,16 +732,66 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       // Create 10 calendar tasks (수행평가, 시험, 프로젝트 for next 2 weeks)
       const calendarData = [
-        { title: "수학 수행평가", category: "수행평가", color: "#10b981", days: 3 },
-        { title: "영어 단어 시험", category: "시험", color: "#3b82f6", days: 5 },
-        { title: "국어 중간고사", category: "시험", color: "#ef4444", days: 10 },
-        { title: "과학 실험 발표", category: "수행평가", color: "#8b5cf6", days: 7 },
-        { title: "사회 프로젝트 발표", category: "프로젝트", color: "#f59e0b", days: 12 },
-        { title: "체육 실기 평가", category: "수행평가", color: "#ec4899", days: 6 },
-        { title: "음악 공연 연습", category: "기타", color: "#14b8a6", days: 9 },
-        { title: "미술 작품 제출", category: "과제", color: "#f97316", days: 11 },
-        { title: "수학 모의고사", category: "시험", color: "#10b981", days: 13 },
-        { title: "영어 에세이 제출", category: "과제", color: "#3b82f6", days: 8 },
+        {
+          title: "수학 수행평가",
+          category: "수행평가",
+          color: "#10b981",
+          days: 3,
+        },
+        {
+          title: "영어 단어 시험",
+          category: "시험",
+          color: "#3b82f6",
+          days: 5,
+        },
+        {
+          title: "국어 중간고사",
+          category: "시험",
+          color: "#ef4444",
+          days: 10,
+        },
+        {
+          title: "과학 실험 발표",
+          category: "수행평가",
+          color: "#8b5cf6",
+          days: 7,
+        },
+        {
+          title: "사회 프로젝트 발표",
+          category: "프로젝트",
+          color: "#f59e0b",
+          days: 12,
+        },
+        {
+          title: "체육 실기 평가",
+          category: "수행평가",
+          color: "#ec4899",
+          days: 6,
+        },
+        {
+          title: "음악 공연 연습",
+          category: "기타",
+          color: "#14b8a6",
+          days: 9,
+        },
+        {
+          title: "미술 작품 제출",
+          category: "과제",
+          color: "#f97316",
+          days: 11,
+        },
+        {
+          title: "수학 모의고사",
+          category: "시험",
+          color: "#10b981",
+          days: 13,
+        },
+        {
+          title: "영어 에세이 제출",
+          category: "과제",
+          color: "#3b82f6",
+          days: 8,
+        },
       ];
 
       for (const task of calendarData) {
@@ -635,7 +801,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
           userId,
           title: task.title,
           description: `고등학교 1학년 ${task.category}`,
-          dueDate: dueDate.toISOString().split('T')[0],
+          dueDate: dueDate.toISOString().split("T")[0],
           category: task.category,
           color: task.color,
           isAllDay: 1,
@@ -643,7 +809,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
 
-      res.json({ 
+      res.json({
         message: "Sample data generated successfully",
         counts: {
           subjects: subjects.length,
@@ -651,10 +817,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
           todos: todoData.length,
           records: recordData.length,
           calendarTasks: calendarData.length,
-        }
+        },
       });
     } catch (error) {
-      console.error('Error generating sample data:', error);
+      console.error("Error generating sample data:", error);
       res.status(500).json({ error: "Failed to generate sample data" });
     }
   });
@@ -674,7 +840,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.session.userId || "guest-user";
       const subjects = await storage.getSubjectsByUser(userId);
-      const subject = subjects.find(s => s.id === req.params.id);
+      const subject = subjects.find((s) => s.id === req.params.id);
       if (!subject) {
         return res.status(404).json({ error: "Subject not found" });
       }
@@ -687,7 +853,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/subjects", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";
-      const validated = insertSubjectSchema.parse({ ...req.body, userId: userId });
+      const validated = insertSubjectSchema.parse({
+        ...req.body,
+        userId: userId,
+      });
       const subject = await storage.createSubject(validated);
       res.status(201).json(subject);
     } catch (error) {
@@ -718,13 +887,15 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.session.userId || "guest-user";
       const subjects = await storage.getSubjectsByUser(userId);
-      const subject = subjects.find(s => s.id === req.params.subjectId);
-      
+      const subject = subjects.find((s) => s.id === req.params.subjectId);
+
       if (!subject) {
         return res.status(403).json({ error: "Access denied" });
       }
-      
-      const contents = await storage.getWeeklyContentsBySubject(req.params.subjectId);
+
+      const contents = await storage.getWeeklyContentsBySubject(
+        req.params.subjectId,
+      );
       res.json(contents);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch weekly contents" });
@@ -735,20 +906,20 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.session.userId || "guest-user";
       const subjects = await storage.getSubjectsByUser(userId);
-      const subject = subjects.find(s => s.id === req.params.subjectId);
-      
+      const subject = subjects.find((s) => s.id === req.params.subjectId);
+
       if (!subject) {
         return res.status(403).json({ error: "Access denied" });
       }
-      
-      const validated = insertWeeklyContentSchema.parse({ 
-        ...req.body, 
-        subjectId: req.params.subjectId 
+
+      const validated = insertWeeklyContentSchema.parse({
+        ...req.body,
+        subjectId: req.params.subjectId,
       });
       const content = await storage.createWeeklyContent(validated);
       res.status(201).json(content);
     } catch (error) {
-      console.error('Error creating weekly content:', error);
+      console.error("Error creating weekly content:", error);
       res.status(400).json({ error: "Invalid request data" });
     }
   });
@@ -756,23 +927,26 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.patch("/api/weekly-contents/:id", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";
-      
+
       const existingContent = await storage.getWeeklyContentById(req.params.id);
       if (!existingContent) {
         return res.status(404).json({ error: "Content not found" });
       }
-      
+
       const subjects = await storage.getSubjectsByUser(userId);
-      const subject = subjects.find(s => s.id === existingContent.subjectId);
+      const subject = subjects.find((s) => s.id === existingContent.subjectId);
       if (!subject) {
         return res.status(403).json({ error: "Access denied" });
       }
-      
+
       const validated = updateWeeklyContentSchema.parse(req.body);
-      const content = await storage.updateWeeklyContent(req.params.id, validated);
+      const content = await storage.updateWeeklyContent(
+        req.params.id,
+        validated,
+      );
       res.json(content);
     } catch (error) {
-      console.error('Error updating weekly content:', error);
+      console.error("Error updating weekly content:", error);
       res.status(400).json({ error: "Failed to update weekly content" });
     }
   });
@@ -780,18 +954,18 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.delete("/api/weekly-contents/:id", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";
-      
+
       const existingContent = await storage.getWeeklyContentById(req.params.id);
       if (!existingContent) {
         return res.status(404).json({ error: "Content not found" });
       }
-      
+
       const subjects = await storage.getSubjectsByUser(userId);
-      const subject = subjects.find(s => s.id === existingContent.subjectId);
+      const subject = subjects.find((s) => s.id === existingContent.subjectId);
       if (!subject) {
         return res.status(403).json({ error: "Access denied" });
       }
-      
+
       await storage.deleteWeeklyContent(req.params.id);
       res.json({ success: true });
     } catch (error) {
@@ -813,7 +987,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/timetable", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";
-      const validated = insertTimetableSchema.parse({ ...req.body, userId: userId });
+      const validated = insertTimetableSchema.parse({
+        ...req.body,
+        userId: userId,
+      });
       const entry = await storage.createTimetableEntry(validated);
       res.status(201).json(entry);
     } catch (error) {
@@ -853,7 +1030,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/study-todos", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";
-      const validated = insertStudyTodoSchema.parse({ ...req.body, userId: userId });
+      const validated = insertStudyTodoSchema.parse({
+        ...req.body,
+        userId: userId,
+      });
       const todo = await storage.createTodo(validated);
       res.status(201).json(todo);
     } catch (error) {
@@ -884,7 +1064,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.session.userId || "guest-user";
       const { date } = req.query;
-      const records = date 
+      const records = date
         ? await storage.getRecordsByUserAndDate(userId, date as string)
         : await storage.getRecordsByUser(userId);
       res.json(records);
@@ -896,7 +1076,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/study-records", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";
-      const validated = insertStudyRecordSchema.parse({ ...req.body, userId: userId });
+      const validated = insertStudyRecordSchema.parse({
+        ...req.body,
+        userId: userId,
+      });
       const record = await storage.createRecord(validated);
       res.status(201).json(record);
     } catch (error) {
