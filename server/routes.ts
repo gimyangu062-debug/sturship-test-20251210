@@ -102,6 +102,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       prompt: "consent",
       state: state,
     });
+    console.log(authUrl);
     res.redirect(authUrl);
   });
 
