@@ -30,7 +30,8 @@ const SCOPES = [
 const userOauth2Client = new google.auth.OAuth2(
   process.env.GOOGLE_CLIENT_ID,
   process.env.GOOGLE_CLIENT_SECRET,
-  `${process.env.REPL_SLUG ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co` : "http://localhost:5000"}/auth/user-login/google/callback`,
+  // `${process.env.REPL_SLUG ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co` : "http://localhost:5000"}/auth/user-login/google/callback`,
+  "https://sturship-gimyangu062.replit.app/auth/user-login/google/callback"
 );
 
 const USER_SCOPES = [
