@@ -102,23 +102,36 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/auth/user-login/google", (req, res) => {
     // Generate cryptographically secure random state for CSRF protection
     const state = randomBytes(32).toString("hex");
-    req.session.oauthState = state;
+    req.session.regenerate((err) => {
+      if (err) {
+        console.error("[User Login] Failed to regenerate session during state generation:", err);
+        return res.redirect("/?error=session_error");
+      }
+      req.session.oauthState = state;
 
-    const authUrl = userOauth2Client.generateAuthUrl({
-      access_type: "offline",
-      scope: USER_SCOPES,
-      prompt: "consent",
-      state: state,
-      redirect_uri: REDIRECT_URI,
+      const authUrl = userOauth2Client.generateAuthUrl({
+        access_type: "offline",
+        scope: USER_SCOPES,
+        prompt: "consent",
+        state: state,
+        redirect_uri: REDIRECT_URI,
+      });
+      req.session.save((saveErr) => {
+        if (saveErr) {
+          console.error("[User Login] Failed to save session:", saveErr);
+          return res.redirect("/?error=session_error");
+        }
+        res.redirect(authUrl);
+      });
     });
-    console.log(authUrl);
-    res.redirect(authUrl);
   });
 
   app.get("/auth/user-login/google/callback", async (req, res) => {
     const { code, state } = req.query;
 
-    console.log(code, state, req.session);
+    console.log("code: ", code);
+    console.log("state: ", state);
+    console.log("session: ", req.session);
     // Verify state parameter for CSRF protection
     if (!state || state !== req.session.oauthState) {
       console.error("[User Login] Invalid or missing state parameter");
