@@ -15,7 +15,8 @@ import { google } from "googleapis";
 import { randomBytes } from "crypto";
 
 const REDIRECT_URI =
-  "https://sturship-gimyangu062.replit.app/auth/user-login/google/callback";
+  //"https://sturship-gimyangu062.replit.app/auth/user-login/google/callback";
+  "https://054bc8b7-bb98-4138-852c-2a831d9e52e6-00-2zu28h585lnka.sisko.replit.dev/auth/user-login/google/callback";
 
 // OAuth2 클라이언트 설정 (Calendar API용)
 const oauth2Client = new google.auth.OAuth2(
@@ -114,6 +115,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/auth/user-login/google/callback", async (req, res) => {
     const { code, state } = req.query;
 
+    console.log(code, state, req.session);
     // Verify state parameter for CSRF protection
     if (!state || state !== req.session.oauthState) {
       console.error("[User Login] Invalid or missing state parameter");
