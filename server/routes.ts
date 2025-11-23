@@ -104,7 +104,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
     const state = randomBytes(32).toString("hex");
     req.session.regenerate((err) => {
       if (err) {
-        console.error("[User Login] Failed to regenerate session during state generation:", err);
+        console.error(
+          "[User Login] Failed to regenerate session during state generation:",
+          err,
+        );
         return res.redirect("/?error=session_error");
       }
       req.session.oauthState = state;
@@ -205,10 +208,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       "[Google OAuth] Client ID:",
       process.env.GOOGLE_CLIENT_ID?.substring(0, 20) + "...",
     );
-    console.log(
-      "[Google OAuth] Redirect URI:",
-      `${process.env.REPL_SLUG ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co` : "http://localhost:5000"}/auth/google/callback`,
-    );
+    console.log("[Google OAuth] Redirect URI:", REDIRECT_URI);
 
     const authUrl = oauth2Client.generateAuthUrl({
       access_type: "offline",
