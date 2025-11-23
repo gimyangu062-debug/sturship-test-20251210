@@ -14,10 +14,13 @@ import {
 import { google } from "googleapis";
 import { randomBytes } from "crypto";
 
+const REDIRECT_URI =
+  "https://sturship-gimyangu062.replit.app/auth/user-login/google/callback";
+
 // OAuth2 클라이언트 설정 (Calendar API용)
 const oauth2Client = new google.auth.OAuth2(
   process.env.GOOGLE_CLIENT_ID,
-  process.env.GOOGLE_CLIENT_SECRET,
+  process.env.GOOGLE_CLIENT_SECRET,  
   `${process.env.REPL_SLUG ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co` : "http://localhost:5000"}/auth/google/callback`,
 );
 
@@ -31,7 +34,7 @@ const userOauth2Client = new google.auth.OAuth2(
   process.env.GOOGLE_CLIENT_ID,
   process.env.GOOGLE_CLIENT_SECRET,
   // `${process.env.REPL_SLUG ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co` : "http://localhost:5000"}/auth/user-login/google/callback`,
-  "https://sturship-gimyangu062.replit.app/auth/user-login/google/callback"
+  REDIRECT_URI,
 );
 
 const USER_SCOPES = [
@@ -102,6 +105,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       scope: USER_SCOPES,
       prompt: "consent",
       state: state,
+      redirect_uri: REDIRECT_URI,
     });
     console.log(authUrl);
     res.redirect(authUrl);
