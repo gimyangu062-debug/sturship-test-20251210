@@ -15,20 +15,23 @@ import { google } from "googleapis";
 import { randomBytes } from "crypto";
 
 const REDIRECT_URI =
-  //"https://sturship-gimyangu062.replit.app/auth/user-login/google/callback";
-  "https://054bc8b7-bb98-4138-852c-2a831d9e52e6-00-2zu28h585lnka.sisko.replit.dev/auth/user-login/google/callback";
+  process.env.NODE_ENV === "development"
+    ? "https://054bc8b7-bb98-4138-852c-2a831d9e52e6-00-2zu28h585lnka.sisko.replit.dev/auth/user-login/google/callback"
+    : "https://sturship-gimyangu062.replit.app/auth/user-login/google/callback";
 
 // OAuth2 클라이언트 설정 (Calendar API용)
 const oauth2Client = new google.auth.OAuth2(
   process.env.GOOGLE_CLIENT_ID,
-  process.env.GOOGLE_CLIENT_SECRET,  
-  `${process.env.REPL_SLUG ? `https://${process.env.REPL_SLUG}.${process.env.REPL_OWNER}.repl.co` : "http://localhost:5000"}/auth/google/callback`,
+  process.env.GOOGLE_CLIENT_SECRET,
+  REDIRECT_URI,
 );
 
 const SCOPES = [
   "https://www.googleapis.com/auth/calendar.readonly",
   "https://www.googleapis.com/auth/calendar.events.readonly",
 ];
+
+console.log("REDIRECT_URI: ", REDIRECT_URI);
 
 // OAuth2 클라이언트 설정 (사용자 로그인용)
 const userOauth2Client = new google.auth.OAuth2(
