@@ -18,6 +18,8 @@ import { insertSubjectSchema, insertStudyTodoSchema, insertStudyRecordSchema } f
 import { z } from "zod";
 import { 
   BookOpen, 
+  Calendar,
+  CalendarDays,
   Calendar as CalendarIcon, 
   CheckSquare, 
   ClipboardList, 
@@ -34,7 +36,15 @@ import {
   Edit3,
   CheckCircle2,
   AlertCircle,
-  Lightbulb
+  Lightbulb,
+  FileText,
+  Award,
+  ChevronLeft,
+  ChevronRight,
+  TrendingUp,
+  BarChart3,
+  BookMarked,
+  Flame
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -336,7 +346,23 @@ export default function Planner() {
           </TabsTrigger>
           <TabsTrigger value="daily-plan" data-testid="tab-daily-plan">
             <Target className="h-4 w-4 mr-2" />
-            일일 계획
+            일일
+          </TabsTrigger>
+          <TabsTrigger value="weekly-plan" data-testid="tab-weekly-plan">
+            <Calendar className="h-4 w-4 mr-2" />
+            주간
+          </TabsTrigger>
+          <TabsTrigger value="monthly-plan" data-testid="tab-monthly-plan">
+            <CalendarDays className="h-4 w-4 mr-2" />
+            월간
+          </TabsTrigger>
+          <TabsTrigger value="midterm-plan" data-testid="tab-midterm-plan">
+            <FileText className="h-4 w-4 mr-2" />
+            중간고사
+          </TabsTrigger>
+          <TabsTrigger value="final-plan" data-testid="tab-final-plan">
+            <Award className="h-4 w-4 mr-2" />
+            기말고사
           </TabsTrigger>
           <TabsTrigger value="timetable" data-testid="tab-timetable">
             <CalendarIcon className="h-4 w-4 mr-2" />
@@ -715,6 +741,22 @@ export default function Planner() {
 
         <TabsContent value="daily-plan" className="space-y-4">
           <DailyPlanTab subjects={subjects} />
+        </TabsContent>
+
+        <TabsContent value="weekly-plan" className="space-y-4">
+          <WeeklyPlanTab subjects={subjects} />
+        </TabsContent>
+
+        <TabsContent value="monthly-plan" className="space-y-4">
+          <MonthlyPlanTab subjects={subjects} />
+        </TabsContent>
+
+        <TabsContent value="midterm-plan" className="space-y-4">
+          <ExamPlanTab subjects={subjects} examType="midterm" />
+        </TabsContent>
+
+        <TabsContent value="final-plan" className="space-y-4">
+          <ExamPlanTab subjects={subjects} examType="final" />
         </TabsContent>
 
         <TabsContent value="timetable" className="space-y-4">
@@ -1366,7 +1408,7 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
                               <span className="font-mono text-sm text-muted-foreground">
                                 {block.startTime} - {block.endTime}
                               </span>
-                              {subject && (
+                              {subject && subject.color && (
                                 <Badge variant="secondary" style={{ backgroundColor: subject.color + "20", color: subject.color }}>
                                   {subject.name}
                                 </Badge>
@@ -1553,7 +1595,7 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
             <DialogDescription>오늘의 학습을 돌아보세요</DialogDescription>
           </DialogHeader>
           <ReflectionForm
-            existingReflection={reflection}
+            existingReflection={reflection ?? null}
             selectedDate={selectedDate}
             onSubmit={(data) => {
               if (reflection?.id) {
@@ -1908,5 +1950,670 @@ function ReviewScheduleForm({
         복습 예약 생성
       </Button>
     </form>
+  );
+}
+
+function getWeekDates(date: Date): Date[] {
+  const day = date.getDay();
+  const diff = date.getDate() - day + (day === 0 ? -6 : 1);
+  const monday = new Date(date);
+  monday.setDate(diff);
+  
+  return Array.from({ length: 7 }, (_, i) => {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
+    return d;
+  });
+}
+
+function formatDateKR(date: Date): string {
+  return `${date.getMonth() + 1}/${date.getDate()}`;
+}
+
+function WeeklyPlanTab({ subjects }: { subjects: Subject[] }) {
+  const { toast } = useToast();
+  const [currentWeekStart, setCurrentWeekStart] = useState(() => {
+    const today = new Date();
+    const day = today.getDay();
+    const diff = today.getDate() - day + (day === 0 ? -6 : 1);
+    const monday = new Date(today);
+    monday.setDate(diff);
+    return monday;
+  });
+  
+  const [weeklyGoal, setWeeklyGoal] = useState("");
+  const [weeklyReflectionOpen, setWeeklyReflectionOpen] = useState(false);
+  
+  const weekDates = getWeekDates(currentWeekStart);
+  const dayNames = ["월", "화", "수", "목", "금", "토", "일"];
+  
+  const weekStart = weekDates[0].toISOString().split("T")[0];
+  const weekEnd = weekDates[6].toISOString().split("T")[0];
+
+  const { data: weeklyBlocks = [] } = useQuery<TimeBlock[]>({
+    queryKey: ["/api/time-blocks/range", weekStart, weekEnd],
+    queryFn: async () => {
+      const allBlocks: TimeBlock[] = [];
+      for (const date of weekDates) {
+        const dateStr = date.toISOString().split("T")[0];
+        const res = await fetch(`/api/time-blocks/${dateStr}`);
+        const blocks = await res.json();
+        allBlocks.push(...blocks);
+      }
+      return allBlocks;
+    },
+  });
+
+  const { data: weeklyReflection } = useQuery<Reflection | null>({
+    queryKey: ["/api/reflections", weekStart, "weekly"],
+    queryFn: async () => {
+      const res = await fetch(`/api/reflections/${weekStart}/weekly`);
+      return res.json();
+    },
+  });
+
+  const createReflectionMutation = useMutation({
+    mutationFn: async (data: { reflectionDate: string; reflectionType: string; goodPoints?: string; improvements?: string; tomorrowChanges?: string; weeklyGoal?: string }) => {
+      return await apiRequest("POST", "/api/reflections", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/reflections", weekStart, "weekly"] });
+      setWeeklyReflectionOpen(false);
+      toast({ title: "주간 회고가 저장되었습니다" });
+    },
+  });
+
+  const updateReflectionMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<Reflection> }) => {
+      return await apiRequest("PATCH", `/api/reflections/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/reflections", weekStart, "weekly"] });
+      setWeeklyReflectionOpen(false);
+      toast({ title: "주간 회고가 업데이트되었습니다" });
+    },
+  });
+
+  const navigateWeek = (direction: number) => {
+    const newStart = new Date(currentWeekStart);
+    newStart.setDate(newStart.getDate() + direction * 7);
+    setCurrentWeekStart(newStart);
+  };
+
+  const getBlocksForDate = (date: Date) => {
+    const dateStr = date.toISOString().split("T")[0];
+    return weeklyBlocks.filter(b => b.blockDate === dateStr).sort((a, b) => a.startTime.localeCompare(b.startTime));
+  };
+
+  const completedCount = weeklyBlocks.filter(b => b.isCompleted).length;
+  const totalCount = weeklyBlocks.length;
+  const completionRate = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Button variant="outline" size="icon" onClick={() => navigateWeek(-1)} data-testid="button-prev-week">
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          <div className="text-center">
+            <p className="font-bold text-lg">
+              {currentWeekStart.getFullYear()}년 {currentWeekStart.getMonth() + 1}월
+            </p>
+            <p className="text-sm text-muted-foreground">
+              {formatDateKR(weekDates[0])} ~ {formatDateKR(weekDates[6])}
+            </p>
+          </div>
+          <Button variant="outline" size="icon" onClick={() => navigateWeek(1)} data-testid="button-next-week">
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            onClick={() => {
+              const today = new Date();
+              const day = today.getDay();
+              const diff = today.getDate() - day + (day === 0 ? -6 : 1);
+              const monday = new Date(today);
+              monday.setDate(diff);
+              setCurrentWeekStart(monday);
+            }}
+            data-testid="button-this-week"
+          >
+            이번 주
+          </Button>
+          <Dialog open={weeklyReflectionOpen} onOpenChange={setWeeklyReflectionOpen}>
+            <DialogTrigger asChild>
+              <Button data-testid="button-weekly-reflection">
+                <Brain className="h-4 w-4 mr-2" />
+                주간 회고
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>주간 회고</DialogTitle>
+                <DialogDescription>이번 주 학습을 돌아보세요</DialogDescription>
+              </DialogHeader>
+              <ReflectionForm
+                existingReflection={weeklyReflection ?? null}
+                selectedDate={weekStart}
+                onSubmit={(data) => {
+                  if (weeklyReflection?.id) {
+                    updateReflectionMutation.mutate({ id: weeklyReflection.id, data });
+                  } else {
+                    createReflectionMutation.mutate({ ...data, reflectionDate: weekStart, reflectionType: "weekly" });
+                  }
+                }}
+                isPending={createReflectionMutation.isPending || updateReflectionMutation.isPending}
+              />
+            </DialogContent>
+          </Dialog>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+        <Card className="lg:col-span-1">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <TrendingUp className="h-5 w-5 text-primary" />
+              <CardTitle className="text-lg">주간 현황</CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="text-center">
+              <p className="text-4xl font-bold text-primary">{completionRate}%</p>
+              <p className="text-sm text-muted-foreground">완료율</p>
+            </div>
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">계획된 블록</span>
+                <span className="font-medium">{totalCount}개</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">완료</span>
+                <span className="font-medium text-green-600">{completedCount}개</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">미완료</span>
+                <span className="font-medium text-amber-600">{totalCount - completedCount}개</span>
+              </div>
+            </div>
+            {weeklyReflection && (
+              <div className="pt-4 border-t">
+                <p className="text-sm font-medium mb-2">주간 회고 요약</p>
+                {weeklyReflection.goodPoints && (
+                  <p className="text-xs text-muted-foreground line-clamp-2">{weeklyReflection.goodPoints}</p>
+                )}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-3">
+          <CardHeader>
+            <CardTitle className="text-lg">주간 시간표</CardTitle>
+            <CardDescription>일별 학습 계획을 확인하세요</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-7 gap-2">
+              {weekDates.map((date, idx) => {
+                const blocks = getBlocksForDate(date);
+                const isToday = date.toDateString() === new Date().toDateString();
+                const completed = blocks.filter(b => b.isCompleted).length;
+                
+                return (
+                  <div
+                    key={idx}
+                    className={`border rounded-lg p-2 min-h-[200px] ${isToday ? "border-primary bg-primary/5" : ""}`}
+                    data-testid={`week-day-${idx}`}
+                  >
+                    <div className="text-center mb-2">
+                      <p className={`text-xs ${idx >= 5 ? "text-red-500" : "text-muted-foreground"}`}>{dayNames[idx]}</p>
+                      <p className={`font-bold ${isToday ? "text-primary" : ""}`}>{date.getDate()}</p>
+                      {blocks.length > 0 && (
+                        <Badge variant="secondary" className="text-xs mt-1">
+                          {completed}/{blocks.length}
+                        </Badge>
+                      )}
+                    </div>
+                    <div className="space-y-1">
+                      {blocks.slice(0, 4).map((block) => {
+                        const subject = subjects.find(s => s.id === block.subjectId);
+                        return (
+                          <div
+                            key={block.id}
+                            className={`text-xs p-1 rounded ${block.isCompleted ? "bg-green-100 dark:bg-green-900/30" : "bg-muted/50"}`}
+                            title={block.title}
+                          >
+                            <p className="truncate font-medium" style={{ color: subject?.color || undefined }}>
+                              {block.startTime.slice(0, 5)}
+                            </p>
+                            <p className="truncate text-muted-foreground">{block.title}</p>
+                          </div>
+                        );
+                      })}
+                      {blocks.length > 4 && (
+                        <p className="text-xs text-center text-muted-foreground">+{blocks.length - 4}개</p>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function MonthlyPlanTab({ subjects }: { subjects: Subject[] }) {
+  const [currentMonth, setCurrentMonth] = useState(() => new Date());
+  
+  const year = currentMonth.getFullYear();
+  const month = currentMonth.getMonth();
+  
+  const firstDay = new Date(year, month, 1);
+  const lastDay = new Date(year, month + 1, 0);
+  const startPadding = (firstDay.getDay() + 6) % 7;
+  
+  const monthStart = firstDay.toISOString().split("T")[0];
+  const monthEnd = lastDay.toISOString().split("T")[0];
+
+  const { data: monthlyBlocks = [] } = useQuery<TimeBlock[]>({
+    queryKey: ["/api/time-blocks/month", monthStart],
+    queryFn: async () => {
+      const allBlocks: TimeBlock[] = [];
+      for (let d = 1; d <= lastDay.getDate(); d++) {
+        const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+        const res = await fetch(`/api/time-blocks/${dateStr}`);
+        const blocks = await res.json();
+        if (Array.isArray(blocks)) {
+          allBlocks.push(...blocks);
+        }
+      }
+      return allBlocks;
+    },
+  });
+
+  const { data: monthlyReflection } = useQuery<Reflection | null>({
+    queryKey: ["/api/reflections", monthStart, "monthly"],
+    queryFn: async () => {
+      const res = await fetch(`/api/reflections/${monthStart}/monthly`);
+      return res.json();
+    },
+  });
+
+  const navigateMonth = (direction: number) => {
+    const newMonth = new Date(currentMonth);
+    newMonth.setMonth(newMonth.getMonth() + direction);
+    setCurrentMonth(newMonth);
+  };
+
+  const getBlocksForDate = (day: number) => {
+    const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+    return monthlyBlocks.filter(b => b.blockDate === dateStr);
+  };
+
+  const daysInMonth = lastDay.getDate();
+  const totalDays = startPadding + daysInMonth;
+  const weeks = Math.ceil(totalDays / 7);
+  
+  const completedCount = monthlyBlocks.filter(b => b.isCompleted).length;
+  const totalCount = monthlyBlocks.length;
+  const completionRate = totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0;
+
+  const subjectStats = subjects.map(subject => {
+    const subjectBlocks = monthlyBlocks.filter(b => b.subjectId === subject.id);
+    const completed = subjectBlocks.filter(b => b.isCompleted).length;
+    return {
+      subject,
+      total: subjectBlocks.length,
+      completed,
+      rate: subjectBlocks.length > 0 ? Math.round((completed / subjectBlocks.length) * 100) : 0,
+    };
+  }).filter(s => s.total > 0).sort((a, b) => b.total - a.total);
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Button variant="outline" size="icon" onClick={() => navigateMonth(-1)} data-testid="button-prev-month">
+            <ChevronLeft className="h-4 w-4" />
+          </Button>
+          <div className="text-center">
+            <p className="font-bold text-xl">{year}년 {month + 1}월</p>
+          </div>
+          <Button variant="outline" size="icon" onClick={() => navigateMonth(1)} data-testid="button-next-month">
+            <ChevronRight className="h-4 w-4" />
+          </Button>
+        </div>
+        <Button
+          variant="outline"
+          onClick={() => setCurrentMonth(new Date())}
+          data-testid="button-this-month"
+        >
+          이번 달
+        </Button>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
+        <Card className="lg:col-span-1">
+          <CardHeader>
+            <div className="flex items-center gap-2">
+              <BarChart3 className="h-5 w-5 text-primary" />
+              <CardTitle className="text-lg">월간 통계</CardTitle>
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="text-center">
+              <p className="text-4xl font-bold text-primary">{completionRate}%</p>
+              <p className="text-sm text-muted-foreground">월간 완료율</p>
+            </div>
+            <div className="space-y-2 text-sm">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">총 학습 블록</span>
+                <span className="font-medium">{totalCount}개</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">완료</span>
+                <span className="font-medium text-green-600">{completedCount}개</span>
+              </div>
+            </div>
+            <div className="pt-4 border-t">
+              <p className="text-sm font-medium mb-2">과목별 학습량</p>
+              <div className="space-y-2">
+                {subjectStats.slice(0, 5).map(({ subject, total, rate }) => (
+                  <div key={subject.id} className="flex items-center gap-2">
+                    <div className="h-2 w-2 rounded-full" style={{ backgroundColor: subject.color || undefined }} />
+                    <span className="flex-1 text-xs truncate">{subject.name}</span>
+                    <Badge variant="secondary" className="text-xs">{total}개</Badge>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-3">
+          <CardHeader>
+            <CardTitle className="text-lg">월간 캘린더</CardTitle>
+            <CardDescription>월별 학습 현황을 확인하세요</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-7 gap-1">
+              {["월", "화", "수", "목", "금", "토", "일"].map((day, idx) => (
+                <div key={day} className={`text-center text-sm font-medium py-2 ${idx >= 5 ? "text-red-500" : "text-muted-foreground"}`}>
+                  {day}
+                </div>
+              ))}
+              {Array.from({ length: weeks * 7 }, (_, i) => {
+                const dayNum = i - startPadding + 1;
+                const isValidDay = dayNum > 0 && dayNum <= daysInMonth;
+                const blocks = isValidDay ? getBlocksForDate(dayNum) : [];
+                const isToday = isValidDay && 
+                  new Date().getFullYear() === year &&
+                  new Date().getMonth() === month &&
+                  new Date().getDate() === dayNum;
+                const completed = blocks.filter(b => b.isCompleted).length;
+                
+                return (
+                  <div
+                    key={i}
+                    className={`border rounded p-1 min-h-[60px] ${!isValidDay ? "bg-muted/20" : ""} ${isToday ? "border-primary bg-primary/5" : ""}`}
+                    data-testid={isValidDay ? `month-day-${dayNum}` : undefined}
+                  >
+                    {isValidDay && (
+                      <>
+                        <p className={`text-xs font-medium ${isToday ? "text-primary" : ""}`}>{dayNum}</p>
+                        {blocks.length > 0 && (
+                          <div className="mt-1">
+                            <div className={`h-1.5 rounded-full ${completed === blocks.length ? "bg-green-500" : completed > 0 ? "bg-amber-500" : "bg-muted"}`} />
+                            <p className="text-[10px] text-muted-foreground mt-0.5">{completed}/{blocks.length}</p>
+                          </div>
+                        )}
+                      </>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+function ExamPlanTab({ subjects, examType }: { subjects: Subject[]; examType: "midterm" | "final" }) {
+  const { toast } = useToast();
+  const examName = examType === "midterm" ? "중간고사" : "기말고사";
+  
+  const [examDate, setExamDate] = useState(() => {
+    const today = new Date();
+    if (examType === "midterm") {
+      if (today.getMonth() < 4) {
+        return `${today.getFullYear()}-04-20`;
+      } else if (today.getMonth() < 10) {
+        return `${today.getFullYear()}-10-15`;
+      }
+    } else {
+      if (today.getMonth() < 7) {
+        return `${today.getFullYear()}-07-10`;
+      } else {
+        return `${today.getFullYear()}-12-15`;
+      }
+    }
+    return today.toISOString().split("T")[0];
+  });
+
+  const [subjectPlans, setSubjectPlans] = useState<Record<string, { targetScore: string; studyPlan: string; weakPoints: string }>>({});
+  const [saveExamPlanOpen, setSaveExamPlanOpen] = useState(false);
+
+  const daysUntilExam = Math.ceil((new Date(examDate).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
+
+  const { data: examBlocks = [] } = useQuery<TimeBlock[]>({
+    queryKey: ["/api/time-blocks/exam", examDate, examType],
+    queryFn: async () => {
+      const allBlocks: TimeBlock[] = [];
+      const endDate = new Date(examDate);
+      const startDate = new Date(examDate);
+      startDate.setDate(startDate.getDate() - 14);
+      
+      for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
+        const dateStr = d.toISOString().split("T")[0];
+        const res = await fetch(`/api/time-blocks/${dateStr}`);
+        const blocks = await res.json();
+        if (Array.isArray(blocks)) {
+          allBlocks.push(...blocks);
+        }
+      }
+      return allBlocks;
+    },
+  });
+
+  const handleSubjectPlanChange = (subjectId: string, field: string, value: string) => {
+    setSubjectPlans(prev => ({
+      ...prev,
+      [subjectId]: {
+        ...prev[subjectId],
+        [field]: value,
+      },
+    }));
+  };
+
+  const subjectStats = subjects.map(subject => {
+    const subjectBlocks = examBlocks.filter(b => b.subjectId === subject.id);
+    const completed = subjectBlocks.filter(b => b.isCompleted).length;
+    const plan = subjectPlans[subject.id] || { targetScore: "", studyPlan: "", weakPoints: "" };
+    return {
+      subject,
+      total: subjectBlocks.length,
+      completed,
+      ...plan,
+    };
+  });
+
+  const totalStudyBlocks = examBlocks.length;
+  const completedBlocks = examBlocks.filter(b => b.isCompleted).length;
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between flex-wrap gap-4">
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
+            {examType === "midterm" ? (
+              <FileText className="h-6 w-6 text-primary" />
+            ) : (
+              <Award className="h-6 w-6 text-primary" />
+            )}
+            <h2 className="text-xl font-bold">{examName} 플래너</h2>
+          </div>
+        </div>
+        <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
+            <Label>시험일:</Label>
+            <Input
+              type="date"
+              value={examDate}
+              onChange={(e) => setExamDate(e.target.value)}
+              className="w-40"
+              data-testid="input-exam-date"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-center">
+              <Flame className={`h-8 w-8 mx-auto mb-2 ${daysUntilExam <= 7 ? "text-red-500" : daysUntilExam <= 14 ? "text-amber-500" : "text-primary"}`} />
+              <p className="text-4xl font-bold">D-{Math.max(0, daysUntilExam)}</p>
+              <p className="text-sm text-muted-foreground mt-1">{examName}까지</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-center">
+              <BookMarked className="h-8 w-8 mx-auto mb-2 text-primary" />
+              <p className="text-4xl font-bold">{totalStudyBlocks}</p>
+              <p className="text-sm text-muted-foreground mt-1">시험 대비 학습 블록</p>
+            </div>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="pt-6">
+            <div className="text-center">
+              <CheckCircle2 className="h-8 w-8 mx-auto mb-2 text-green-500" />
+              <p className="text-4xl font-bold">{completedBlocks}/{totalStudyBlocks}</p>
+              <p className="text-sm text-muted-foreground mt-1">완료한 학습</p>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">과목별 시험 대비 계획</CardTitle>
+          <CardDescription>각 과목의 목표 점수와 학습 계획을 세우세요</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="space-y-4">
+            {subjects.length === 0 ? (
+              <p className="text-muted-foreground text-center py-8">등록된 과목이 없습니다. 과목을 먼저 추가해주세요.</p>
+            ) : (
+              subjects.map((subject) => {
+                const stats = subjectStats.find(s => s.subject.id === subject.id);
+                return (
+                  <div key={subject.id} className="border rounded-lg p-4" data-testid={`exam-subject-${subject.id}`}>
+                    <div className="flex items-center gap-3 mb-3">
+                      <div className="h-4 w-4 rounded-full" style={{ backgroundColor: subject.color || undefined }} />
+                      <h3 className="font-medium">{subject.name}</h3>
+                      {stats && stats.total > 0 && (
+                        <Badge variant="secondary">{stats.completed}/{stats.total} 완료</Badge>
+                      )}
+                    </div>
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                      <div className="space-y-1">
+                        <Label className="text-xs">목표 점수</Label>
+                        <Input
+                          placeholder="예: 90점"
+                          value={subjectPlans[subject.id]?.targetScore || ""}
+                          onChange={(e) => handleSubjectPlanChange(subject.id, "targetScore", e.target.value)}
+                          data-testid={`input-target-${subject.id}`}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">학습 계획</Label>
+                        <Input
+                          placeholder="예: 문제집 2회독"
+                          value={subjectPlans[subject.id]?.studyPlan || ""}
+                          onChange={(e) => handleSubjectPlanChange(subject.id, "studyPlan", e.target.value)}
+                          data-testid={`input-plan-${subject.id}`}
+                        />
+                      </div>
+                      <div className="space-y-1">
+                        <Label className="text-xs">취약 단원</Label>
+                        <Input
+                          placeholder="예: 함수의 극한"
+                          value={subjectPlans[subject.id]?.weakPoints || ""}
+                          onChange={(e) => handleSubjectPlanChange(subject.id, "weakPoints", e.target.value)}
+                          data-testid={`input-weak-${subject.id}`}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg">시험 대비 팁</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="p-4 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+              <h4 className="font-medium text-blue-700 dark:text-blue-300 mb-2">2주 전</h4>
+              <ul className="text-sm space-y-1 text-blue-600 dark:text-blue-400">
+                <li>• 시험 범위 전체 복습 시작</li>
+                <li>• 취약 단원 파악 및 보충</li>
+                <li>• 기출 문제 풀이 시작</li>
+              </ul>
+            </div>
+            <div className="p-4 bg-amber-50 dark:bg-amber-900/20 rounded-lg">
+              <h4 className="font-medium text-amber-700 dark:text-amber-300 mb-2">1주 전</h4>
+              <ul className="text-sm space-y-1 text-amber-600 dark:text-amber-400">
+                <li>• 오답 노트 정리 및 반복</li>
+                <li>• 실전 모의고사 풀이</li>
+                <li>• 시간 분배 연습</li>
+              </ul>
+            </div>
+            <div className="p-4 bg-red-50 dark:bg-red-900/20 rounded-lg">
+              <h4 className="font-medium text-red-700 dark:text-red-300 mb-2">시험 전날</h4>
+              <ul className="text-sm space-y-1 text-red-600 dark:text-red-400">
+                <li>• 핵심 개념 빠르게 훑기</li>
+                <li>• 자주 틀리는 문제 확인</li>
+                <li>• 충분한 수면 취하기</li>
+              </ul>
+            </div>
+            <div className="p-4 bg-green-50 dark:bg-green-900/20 rounded-lg">
+              <h4 className="font-medium text-green-700 dark:text-green-300 mb-2">시험 당일</h4>
+              <ul className="text-sm space-y-1 text-green-600 dark:text-green-400">
+                <li>• 여유있게 기상 및 아침 식사</li>
+                <li>• 필기구, 신분증 확인</li>
+                <li>• 긍정적인 마음가짐 유지</li>
+              </ul>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+    </div>
   );
 }
