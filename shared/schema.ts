@@ -218,6 +218,73 @@ export const weeklyContents = pgTable("weekly_contents", {
   createdAt: text("created_at").notNull(),
 });
 
+// 일일 계획 테이블
+export const dailyPlans = pgTable("daily_plans", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  planDate: text("plan_date").notNull(),
+  top3Tasks: jsonb("top3_tasks"),
+  bufferStart: text("buffer_start"),
+  bufferEnd: text("buffer_end"),
+  bufferNote: text("buffer_note"),
+  createdAt: text("created_at").notNull(),
+});
+
+// 시간 블록 테이블 (구체적인 학습 활동)
+export const timeBlocks = pgTable("time_blocks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  dailyPlanId: varchar("daily_plan_id"),
+  subjectId: varchar("subject_id"),
+  blockDate: text("block_date").notNull(),
+  startTime: text("start_time").notNull(),
+  endTime: text("end_time").notNull(),
+  title: text("title").notNull(),
+  mission: text("mission"),
+  isBuffer: integer("is_buffer").default(0),
+  isCompleted: integer("is_completed").default(0),
+  actualStartTime: text("actual_start_time"),
+  actualEndTime: text("actual_end_time"),
+  completedAmount: text("completed_amount"),
+  difficulty: text("difficulty"),
+  focusLevel: integer("focus_level"),
+  distractions: text("distractions"),
+  nextSteps: text("next_steps"),
+  completedAt: text("completed_at"),
+  createdAt: text("created_at").notNull(),
+});
+
+// 학습 회고 테이블 (일일/주간)
+export const reflections = pgTable("reflections", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  reflectionType: text("reflection_type").notNull(),
+  reflectionDate: text("reflection_date").notNull(),
+  weekNumber: integer("week_number"),
+  goodPoints: text("good_points"),
+  improvements: text("improvements"),
+  tomorrowChanges: text("tomorrow_changes"),
+  bestMethod: text("best_method"),
+  timeWasters: text("time_wasters"),
+  insights: text("insights"),
+  createdAt: text("created_at").notNull(),
+});
+
+// 분산 복습 예약 테이블
+export const reviewSchedules = pgTable("review_schedules", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  subjectId: varchar("subject_id"),
+  originalDate: text("original_date").notNull(),
+  originalContent: text("original_content").notNull(),
+  reviewType: text("review_type").notNull(),
+  scheduledDate: text("scheduled_date").notNull(),
+  reviewContent: text("review_content"),
+  isCompleted: integer("is_completed").default(0),
+  completedAt: text("completed_at"),
+  createdAt: text("created_at").notNull(),
+});
+
 // Insert Schemas
 export const insertStudentSchema = createInsertSchema(students).omit({
   id: true,
@@ -315,6 +382,28 @@ export const insertWeeklyContentSchema = createInsertSchema(weeklyContents).omit
 
 export const updateWeeklyContentSchema = insertWeeklyContentSchema.omit({ subjectId: true }).partial();
 
+export const insertDailyPlanSchema = createInsertSchema(dailyPlans).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertTimeBlockSchema = createInsertSchema(timeBlocks).omit({
+  id: true,
+  createdAt: true,
+  completedAt: true,
+});
+
+export const insertReflectionSchema = createInsertSchema(reflections).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertReviewScheduleSchema = createInsertSchema(reviewSchedules).omit({
+  id: true,
+  createdAt: true,
+  completedAt: true,
+});
+
 // Types
 export type Student = typeof students.$inferSelect;
 export type InsertStudent = z.infer<typeof insertStudentSchema>;
@@ -351,6 +440,14 @@ export type InsertUserTestResult = z.infer<typeof insertUserTestResultSchema>;
 export type WeeklyContent = typeof weeklyContents.$inferSelect;
 export type InsertWeeklyContent = z.infer<typeof insertWeeklyContentSchema>;
 export type UpdateWeeklyContent = z.infer<typeof updateWeeklyContentSchema>;
+export type DailyPlan = typeof dailyPlans.$inferSelect;
+export type InsertDailyPlan = z.infer<typeof insertDailyPlanSchema>;
+export type TimeBlock = typeof timeBlocks.$inferSelect;
+export type InsertTimeBlock = z.infer<typeof insertTimeBlockSchema>;
+export type Reflection = typeof reflections.$inferSelect;
+export type InsertReflection = z.infer<typeof insertReflectionSchema>;
+export type ReviewSchedule = typeof reviewSchedules.$inferSelect;
+export type InsertReviewSchedule = z.infer<typeof insertReviewScheduleSchema>;
 
 // 동물 유형 정의 (테스트1)
 export const animalTypes = [
