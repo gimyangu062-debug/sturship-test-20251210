@@ -1212,6 +1212,32 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  app.post("/api/time-blocks/bulk", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const { blocks } = req.body;
+      
+      if (!Array.isArray(blocks)) {
+        return res.status(400).json({ error: "Invalid request: blocks must be an array" });
+      }
+
+      const createdBlocks = [];
+      for (const block of blocks) {
+        const validated = insertTimeBlockSchema.parse({
+          ...block,
+          userId: userId,
+        });
+        const created = await storage.createTimeBlock(validated);
+        createdBlocks.push(created);
+      }
+      
+      res.status(201).json({ created: createdBlocks.length, blocks: createdBlocks });
+    } catch (error) {
+      console.error("Bulk time block creation error:", error);
+      res.status(400).json({ error: "Invalid request data" });
+    }
+  });
+
   app.patch("/api/time-blocks/:id", async (req, res) => {
     try {
       const block = await storage.updateTimeBlock(req.params.id, req.body);
