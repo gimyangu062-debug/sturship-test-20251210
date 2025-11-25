@@ -209,6 +209,8 @@ export const weeklyContents = pgTable("weekly_contents", {
   subjectId: varchar("subject_id").notNull(),
   semester: text("semester").notNull(),
   week: integer("week").notNull(),
+  weekLabel: text("week_label"),
+  dateRange: text("date_range"),
   title: text("title").notNull(),
   content: text("content"),
   objectives: text("objectives"),
