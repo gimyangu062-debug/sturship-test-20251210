@@ -7,6 +7,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useToast } from "@/hooks/use-toast";
@@ -84,6 +85,9 @@ export default function Planner() {
   const [selectedCurriculum, setSelectedCurriculum] = useState<CurriculumSubject | null>(null);
   const [selectedSemester, setSelectedSemester] = useState<string>("2025-1");
   const [autoFillWeeklyContent, setAutoFillWeeklyContent] = useState(true);
+  const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
+  const [pendingSubjectData, setPendingSubjectData] = useState<SubjectFormData | null>(null);
+  const [existingSubjectId, setExistingSubjectId] = useState<string | null>(null);
 
   const filteredCurriculum = curriculumSearch 
     ? searchCurriculum(curriculumSearch)
@@ -122,18 +126,71 @@ export default function Planner() {
   const { data: todos = [] } = useQuery<StudyTodo[]>({ queryKey: ["/api/study-todos"] });
   const { data: records = [] } = useQuery<StudyRecord[]>({ queryKey: ["/api/study-records"] });
 
+  const handleSubjectSubmit = async (data: SubjectFormData) => {
+    const existingSubject = subjects.find(s => s.name === data.name);
+    if (existingSubject) {
+      setPendingSubjectData(data);
+      setExistingSubjectId(existingSubject.id);
+      setDuplicateDialogOpen(true);
+    } else {
+      createSubjectMutation.mutate(data);
+    }
+  };
+
+  const replaceSubjectMutation = useMutation({
+    mutationFn: async ({ existingId, data }: { existingId: string; data: SubjectFormData }) => {
+      await apiRequest("DELETE", `/api/subjects/${existingId}`, {});
+      
+      const response = await apiRequest("POST", "/api/subjects", data);
+      const result = await response.json() as { id: string };
+      
+      if (autoFillWeeklyContent && selectedCurriculum) {
+        for (const semesterData of selectedCurriculum.semesters) {
+          for (const week of semesterData.weeks) {
+            await apiRequest("POST", "/api/weekly-contents", {
+              subjectId: result.id,
+              semester: semesterData.semester,
+              week: week.week,
+              title: week.title,
+              content: week.content,
+              objectives: week.objectives,
+              resources: week.resources,
+            });
+          }
+        }
+      }
+      return result;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/weekly-contents"] });
+      subjectForm.reset();
+      setSubjectDialogOpen(false);
+      setDuplicateDialogOpen(false);
+      setSelectedCurriculum(null);
+      setCurriculumSearch("");
+      setPendingSubjectData(null);
+      setExistingSubjectId(null);
+      toast({ 
+        title: "과목이 교체되었습니다",
+        description: autoFillWeeklyContent && selectedCurriculum 
+          ? "1학기와 2학기 주차별 학습 내용이 모두 추가되었습니다."
+          : undefined
+      });
+    },
+  });
+
   const createSubjectMutation = useMutation({
     mutationFn: async (data: SubjectFormData) => {
       const response = await apiRequest("POST", "/api/subjects", data);
       const result = await response.json() as { id: string };
       
       if (autoFillWeeklyContent && selectedCurriculum) {
-        const semesterData = selectedCurriculum.semesters.find(s => s.semester === selectedSemester);
-        if (semesterData && result.id) {
+        for (const semesterData of selectedCurriculum.semesters) {
           for (const week of semesterData.weeks) {
             await apiRequest("POST", "/api/weekly-contents", {
               subjectId: result.id,
-              semester: selectedSemester,
+              semester: semesterData.semester,
               week: week.week,
               title: week.title,
               content: week.content,
@@ -155,7 +212,7 @@ export default function Planner() {
       toast({ 
         title: "과목이 추가되었습니다",
         description: autoFillWeeklyContent && selectedCurriculum 
-          ? `${selectedSemester} 주차별 학습 내용이 자동으로 추가되었습니다.`
+          ? "1학기와 2학기 주차별 학습 내용이 모두 추가되었습니다."
           : undefined
       });
     },
@@ -446,7 +503,7 @@ export default function Planner() {
                           </div>
 
                           <Form {...subjectForm}>
-                            <form onSubmit={subjectForm.handleSubmit((data) => createSubjectMutation.mutate(data))} className="space-y-4">
+                            <form onSubmit={subjectForm.handleSubmit(handleSubjectSubmit)} className="space-y-4">
                               <div className="grid grid-cols-2 gap-4">
                                 <FormField
                                   control={subjectForm.control}
@@ -492,10 +549,10 @@ export default function Planner() {
                               <Button 
                                 type="submit" 
                                 className="w-full" 
-                                disabled={createSubjectMutation.isPending}
+                                disabled={createSubjectMutation.isPending || replaceSubjectMutation.isPending}
                                 data-testid="button-submit-subject"
                               >
-                                {createSubjectMutation.isPending ? "추가 중..." : "과목 추가"}
+                                {createSubjectMutation.isPending || replaceSubjectMutation.isPending ? "추가 중..." : "과목 추가"}
                               </Button>
                             </form>
                           </Form>
@@ -506,7 +563,7 @@ export default function Planner() {
                         <div className="pt-4 border-t">
                           <p className="text-sm text-muted-foreground mb-3">또는 직접 과목 정보를 입력하세요:</p>
                           <Form {...subjectForm}>
-                            <form onSubmit={subjectForm.handleSubmit((data) => createSubjectMutation.mutate(data))} className="space-y-4">
+                            <form onSubmit={subjectForm.handleSubmit(handleSubjectSubmit)} className="space-y-4">
                               <div className="grid grid-cols-2 gap-4">
                                 <FormField
                                   control={subjectForm.control}
@@ -564,6 +621,45 @@ export default function Planner() {
                     </div>
                   </DialogContent>
                 </Dialog>
+
+                <AlertDialog open={duplicateDialogOpen} onOpenChange={setDuplicateDialogOpen}>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>중복된 과목이 있습니다</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        "{pendingSubjectData?.name}" 과목이 이미 존재합니다. 기존 과목을 삭제하고 새로운 교육과정 데이터로 교체하시겠습니까?
+                        <br /><br />
+                        <span className="text-destructive font-medium">주의: 기존 과목의 모든 주차별 학습 내용, 시간표, 할 일, 학습 기록이 삭제됩니다.</span>
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel 
+                        onClick={() => {
+                          setDuplicateDialogOpen(false);
+                          setPendingSubjectData(null);
+                          setExistingSubjectId(null);
+                        }}
+                        data-testid="button-cancel-replace"
+                      >
+                        취소
+                      </AlertDialogCancel>
+                      <AlertDialogAction
+                        onClick={() => {
+                          if (existingSubjectId && pendingSubjectData) {
+                            replaceSubjectMutation.mutate({ 
+                              existingId: existingSubjectId, 
+                              data: pendingSubjectData 
+                            });
+                          }
+                        }}
+                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                        data-testid="button-confirm-replace"
+                      >
+                        교체하기
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
               </div>
             </CardHeader>
             <CardContent>
