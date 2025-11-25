@@ -22,8 +22,15 @@ import {
   ClipboardList, 
   Plus, 
   Trash2,
-  Clock
+  Clock,
+  Search,
+  GraduationCap,
+  Sparkles
 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import { HIGH_SCHOOL_CURRICULUM, searchCurriculum, type CurriculumSubject } from "@/data/high-school-curriculum";
 import type { Subject, Timetable, StudyTodo, StudyRecord } from "@shared/schema";
 
 const DAYS = ["월", "화", "수", "목", "금"];
@@ -73,6 +80,14 @@ export default function Planner() {
   const [subjectDialogOpen, setSubjectDialogOpen] = useState(false);
   const [todoDialogOpen, setTodoDialogOpen] = useState(false);
   const [recordDialogOpen, setRecordDialogOpen] = useState(false);
+  const [curriculumSearch, setCurriculumSearch] = useState("");
+  const [selectedCurriculum, setSelectedCurriculum] = useState<CurriculumSubject | null>(null);
+  const [selectedSemester, setSelectedSemester] = useState<string>("2025-1");
+  const [autoFillWeeklyContent, setAutoFillWeeklyContent] = useState(true);
+
+  const filteredCurriculum = curriculumSearch 
+    ? searchCurriculum(curriculumSearch)
+    : HIGH_SCHOOL_CURRICULUM;
 
   const subjectForm = useForm<SubjectFormData>({
     resolver: zodResolver(subjectFormSchema),
@@ -109,13 +124,40 @@ export default function Planner() {
 
   const createSubjectMutation = useMutation({
     mutationFn: async (data: SubjectFormData) => {
-      return await apiRequest("POST", "/api/subjects", data);
+      const response = await apiRequest("POST", "/api/subjects", data);
+      const result = await response.json() as { id: string };
+      
+      if (autoFillWeeklyContent && selectedCurriculum) {
+        const semesterData = selectedCurriculum.semesters.find(s => s.semester === selectedSemester);
+        if (semesterData && result.id) {
+          for (const week of semesterData.weeks) {
+            await apiRequest("POST", "/api/weekly-contents", {
+              subjectId: result.id,
+              semester: selectedSemester,
+              week: week.week,
+              title: week.title,
+              content: week.content,
+              objectives: week.objectives,
+              resources: week.resources,
+            });
+          }
+        }
+      }
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/weekly-contents"] });
       subjectForm.reset();
       setSubjectDialogOpen(false);
-      toast({ title: "과목이 추가되었습니다" });
+      setSelectedCurriculum(null);
+      setCurriculumSearch("");
+      toast({ 
+        title: "과목이 추가되었습니다",
+        description: autoFillWeeklyContent && selectedCurriculum 
+          ? `${selectedSemester} 주차별 학습 내용이 자동으로 추가되었습니다.`
+          : undefined
+      });
     },
   });
 
@@ -247,65 +289,279 @@ export default function Planner() {
                   <CardTitle>과목 관리</CardTitle>
                   <CardDescription>학습할 과목을 추가하고 관리하세요</CardDescription>
                 </div>
-                <Dialog open={subjectDialogOpen} onOpenChange={setSubjectDialogOpen}>
+                <Dialog open={subjectDialogOpen} onOpenChange={(open) => {
+                  setSubjectDialogOpen(open);
+                  if (!open) {
+                    setSelectedCurriculum(null);
+                    setCurriculumSearch("");
+                  }
+                }}>
                   <DialogTrigger asChild>
                     <Button data-testid="button-add-subject">
                       <Plus className="h-4 w-4 mr-2" />
                       과목 추가
                     </Button>
                   </DialogTrigger>
-                  <DialogContent>
+                  <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden flex flex-col">
                     <DialogHeader>
                       <DialogTitle>새 과목 추가</DialogTitle>
-                      <DialogDescription>학습할 과목을 추가하세요</DialogDescription>
+                      <DialogDescription>교육과정에서 과목을 검색하거나 직접 입력하세요</DialogDescription>
                     </DialogHeader>
-                    <Form {...subjectForm}>
-                      <form onSubmit={subjectForm.handleSubmit((data) => createSubjectMutation.mutate(data))} className="space-y-4">
-                        <FormField
-                          control={subjectForm.control}
-                          name="name"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>과목명 *</FormLabel>
-                              <FormControl>
-                                <Input {...field} data-testid="input-subject-name" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <FormField
-                          control={subjectForm.control}
-                          name="color"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>색상</FormLabel>
-                              <Select onValueChange={field.onChange} value={field.value || undefined}>
-                                <FormControl>
-                                  <SelectTrigger data-testid="select-subject-color">
-                                    <SelectValue placeholder="색상 선택" />
-                                  </SelectTrigger>
-                                </FormControl>
-                                <SelectContent>
-                                  {COLORS.map((color) => (
-                                    <SelectItem key={color} value={color}>
-                                      <div className="flex items-center gap-2">
-                                        <div className="h-4 w-4 rounded-full" style={{ backgroundColor: color }} />
-                                        {color}
-                                      </div>
-                                    </SelectItem>
+                    
+                    <div className="space-y-4 flex-1 overflow-hidden flex flex-col">
+                      <div className="space-y-3">
+                        <div className="flex items-center gap-2">
+                          <GraduationCap className="h-4 w-4 text-muted-foreground" />
+                          <span className="text-sm font-medium">고등학교 1학년 교육과정</span>
+                        </div>
+                        <div className="relative">
+                          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                          <Input
+                            placeholder="과목명 또는 성취기준 검색..."
+                            value={curriculumSearch}
+                            onChange={(e) => setCurriculumSearch(e.target.value)}
+                            className="pl-9"
+                            data-testid="input-curriculum-search"
+                          />
+                        </div>
+                      </div>
+
+                      {!selectedCurriculum ? (
+                        <ScrollArea className="flex-1 border rounded-lg">
+                          <div className="p-2 space-y-1">
+                            {filteredCurriculum.map((curriculum) => (
+                              <div
+                                key={curriculum.id}
+                                className="p-3 rounded-lg border cursor-pointer hover-elevate"
+                                onClick={() => {
+                                  setSelectedCurriculum(curriculum);
+                                  subjectForm.setValue("name", curriculum.name);
+                                  subjectForm.setValue("color", curriculum.color);
+                                }}
+                                data-testid={`curriculum-item-${curriculum.id}`}
+                              >
+                                <div className="flex items-center gap-3">
+                                  <span className="text-xl">{curriculum.icon}</span>
+                                  <div className="flex-1">
+                                    <div className="flex items-center gap-2">
+                                      <span className="font-medium">{curriculum.name}</span>
+                                      <Badge variant="secondary" className="text-xs">{curriculum.category}</Badge>
+                                    </div>
+                                    <p className="text-sm text-muted-foreground mt-1">{curriculum.description}</p>
+                                  </div>
+                                  <div className="h-4 w-4 rounded-full" style={{ backgroundColor: curriculum.color }} />
+                                </div>
+                              </div>
+                            ))}
+                            {filteredCurriculum.length === 0 && (
+                              <p className="text-center text-muted-foreground py-8">검색 결과가 없습니다</p>
+                            )}
+                          </div>
+                        </ScrollArea>
+                      ) : (
+                        <div className="flex-1 overflow-hidden flex flex-col space-y-4">
+                          <div className="p-4 border rounded-lg bg-muted/30">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-3">
+                                <span className="text-2xl">{selectedCurriculum.icon}</span>
+                                <div>
+                                  <div className="flex items-center gap-2">
+                                    <span className="font-semibold text-lg">{selectedCurriculum.name}</span>
+                                    <Badge variant="secondary">{selectedCurriculum.category}</Badge>
+                                  </div>
+                                  <p className="text-sm text-muted-foreground">{selectedCurriculum.description}</p>
+                                </div>
+                              </div>
+                              <Button variant="ghost" size="sm" onClick={() => setSelectedCurriculum(null)} data-testid="button-change-curriculum">
+                                변경
+                              </Button>
+                            </div>
+                          </div>
+
+                          <Accordion type="single" collapsible className="border rounded-lg">
+                            <AccordionItem value="standards" className="border-none">
+                              <AccordionTrigger className="px-4 py-3 hover:no-underline">
+                                <div className="flex items-center gap-2">
+                                  <Sparkles className="h-4 w-4" />
+                                  <span>성취기준 ({selectedCurriculum.achievementStandards.length}개)</span>
+                                </div>
+                              </AccordionTrigger>
+                              <AccordionContent className="px-4 pb-4">
+                                <ul className="space-y-2 text-sm">
+                                  {selectedCurriculum.achievementStandards.map((std, idx) => (
+                                    <li key={idx} className="text-muted-foreground">{std}</li>
                                   ))}
-                                </SelectContent>
-                              </Select>
-                              <FormMessage />
-                            </FormItem>
-                          )}
-                        />
-                        <Button type="submit" className="w-full" data-testid="button-submit-subject">
-                          추가
-                        </Button>
-                      </form>
-                    </Form>
+                                </ul>
+                              </AccordionContent>
+                            </AccordionItem>
+                          </Accordion>
+
+                          <div className="space-y-3">
+                            <div className="flex items-center gap-4">
+                              <div className="flex-1">
+                                <label className="text-sm font-medium">학기 선택</label>
+                                <Select value={selectedSemester} onValueChange={setSelectedSemester}>
+                                  <SelectTrigger className="mt-1" data-testid="select-semester">
+                                    <SelectValue />
+                                  </SelectTrigger>
+                                  <SelectContent>
+                                    <SelectItem value="2025-1">2025년 1학기</SelectItem>
+                                    <SelectItem value="2025-2">2025년 2학기</SelectItem>
+                                  </SelectContent>
+                                </Select>
+                              </div>
+                              <div className="flex items-center gap-2 pt-6">
+                                <input
+                                  type="checkbox"
+                                  id="autoFill"
+                                  checked={autoFillWeeklyContent}
+                                  onChange={(e) => setAutoFillWeeklyContent(e.target.checked)}
+                                  className="h-4 w-4 rounded"
+                                  data-testid="checkbox-auto-fill"
+                                />
+                                <label htmlFor="autoFill" className="text-sm">주차별 내용 자동 입력</label>
+                              </div>
+                            </div>
+
+                            {autoFillWeeklyContent && (
+                              <div className="border rounded-lg p-3 bg-muted/30">
+                                <p className="text-sm text-muted-foreground mb-2">
+                                  {selectedSemester === "2025-1" ? "1학기" : "2학기"} 주차별 학습 내용 미리보기:
+                                </p>
+                                <ScrollArea className="h-32">
+                                  <div className="space-y-1 text-xs">
+                                    {selectedCurriculum.semesters
+                                      .find(s => s.semester === selectedSemester)
+                                      ?.weeks.slice(0, 8).map((week) => (
+                                        <div key={week.week} className="flex gap-2">
+                                          <span className="text-muted-foreground w-12">{week.week}주차:</span>
+                                          <span>{week.title}</span>
+                                        </div>
+                                      ))}
+                                    <p className="text-muted-foreground mt-2">... 총 16주차</p>
+                                  </div>
+                                </ScrollArea>
+                              </div>
+                            )}
+                          </div>
+
+                          <Form {...subjectForm}>
+                            <form onSubmit={subjectForm.handleSubmit((data) => createSubjectMutation.mutate(data))} className="space-y-4">
+                              <div className="grid grid-cols-2 gap-4">
+                                <FormField
+                                  control={subjectForm.control}
+                                  name="name"
+                                  render={({ field }) => (
+                                    <FormItem>
+                                      <FormLabel>과목명 *</FormLabel>
+                                      <FormControl>
+                                        <Input {...field} data-testid="input-subject-name" />
+                                      </FormControl>
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+                                <FormField
+                                  control={subjectForm.control}
+                                  name="color"
+                                  render={({ field }) => (
+                                    <FormItem>
+                                      <FormLabel>색상</FormLabel>
+                                      <Select onValueChange={field.onChange} value={field.value || undefined}>
+                                        <FormControl>
+                                          <SelectTrigger data-testid="select-subject-color">
+                                            <SelectValue placeholder="색상 선택" />
+                                          </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                          {COLORS.map((color) => (
+                                            <SelectItem key={color} value={color}>
+                                              <div className="flex items-center gap-2">
+                                                <div className="h-4 w-4 rounded-full" style={{ backgroundColor: color }} />
+                                                {color}
+                                              </div>
+                                            </SelectItem>
+                                          ))}
+                                        </SelectContent>
+                                      </Select>
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+                              </div>
+                              <Button 
+                                type="submit" 
+                                className="w-full" 
+                                disabled={createSubjectMutation.isPending}
+                                data-testid="button-submit-subject"
+                              >
+                                {createSubjectMutation.isPending ? "추가 중..." : "과목 추가"}
+                              </Button>
+                            </form>
+                          </Form>
+                        </div>
+                      )}
+
+                      {!selectedCurriculum && (
+                        <div className="pt-4 border-t">
+                          <p className="text-sm text-muted-foreground mb-3">또는 직접 과목 정보를 입력하세요:</p>
+                          <Form {...subjectForm}>
+                            <form onSubmit={subjectForm.handleSubmit((data) => createSubjectMutation.mutate(data))} className="space-y-4">
+                              <div className="grid grid-cols-2 gap-4">
+                                <FormField
+                                  control={subjectForm.control}
+                                  name="name"
+                                  render={({ field }) => (
+                                    <FormItem>
+                                      <FormLabel>과목명 *</FormLabel>
+                                      <FormControl>
+                                        <Input {...field} placeholder="예: 물리학" data-testid="input-subject-name-direct" />
+                                      </FormControl>
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+                                <FormField
+                                  control={subjectForm.control}
+                                  name="color"
+                                  render={({ field }) => (
+                                    <FormItem>
+                                      <FormLabel>색상</FormLabel>
+                                      <Select onValueChange={field.onChange} value={field.value || undefined}>
+                                        <FormControl>
+                                          <SelectTrigger data-testid="select-subject-color-direct">
+                                            <SelectValue placeholder="색상 선택" />
+                                          </SelectTrigger>
+                                        </FormControl>
+                                        <SelectContent>
+                                          {COLORS.map((color) => (
+                                            <SelectItem key={color} value={color}>
+                                              <div className="flex items-center gap-2">
+                                                <div className="h-4 w-4 rounded-full" style={{ backgroundColor: color }} />
+                                                {color}
+                                              </div>
+                                            </SelectItem>
+                                          ))}
+                                        </SelectContent>
+                                      </Select>
+                                      <FormMessage />
+                                    </FormItem>
+                                  )}
+                                />
+                              </div>
+                              <Button 
+                                type="submit" 
+                                className="w-full" 
+                                disabled={createSubjectMutation.isPending}
+                                data-testid="button-submit-subject-direct"
+                              >
+                                {createSubjectMutation.isPending ? "추가 중..." : "직접 추가"}
+                              </Button>
+                            </form>
+                          </Form>
+                        </div>
+                      )}
+                    </div>
                   </DialogContent>
                 </Dialog>
               </div>
