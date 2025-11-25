@@ -1636,6 +1636,45 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Seed metacognition checks with curriculum data
+  app.post("/api/metacognition-checks/seed", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const { seedData } = req.body;
+      
+      if (!Array.isArray(seedData)) {
+        return res.status(400).json({ error: "seedData must be an array" });
+      }
+
+      const subjects = await storage.getSubjectsByUser(userId);
+      const subjectMap = new Map(subjects.map(s => [s.name, s.id]));
+
+      const createdChecks = [];
+      for (const item of seedData) {
+        const subjectId = subjectMap.get(item.subjectName);
+        const check = await storage.createMetacognitionCheck({
+          userId,
+          subjectId: subjectId || null,
+          conceptName: item.conceptName,
+          chapter: item.chapter,
+          predictedScore: item.predictedScore,
+          checkType: item.checkType,
+          studyMethod: item.studyMethod,
+          questions: item.questions,
+        });
+        createdChecks.push(check);
+      }
+
+      res.status(201).json({ 
+        message: `${createdChecks.length}개의 메타인지 체크가 생성되었습니다`,
+        count: createdChecks.length 
+      });
+    } catch (error) {
+      console.error("Seed error:", error);
+      res.status(500).json({ error: "Failed to seed metacognition checks" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

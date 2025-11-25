@@ -288,6 +288,16 @@ export const reviewSchedules = pgTable("review_schedules", {
 });
 
 // 메타인지 체크 테이블
+// 메타인지 확인 문제 타입
+export type MetacognitionQuestion = {
+  difficulty: "상" | "중" | "하";
+  prompt: string;
+  format: "short-answer" | "multiple-choice";
+  options?: string[];
+  answerKey: string;
+  explanation?: string;
+};
+
 export const metacognitionChecks = pgTable("metacognition_checks", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
   userId: varchar("user_id").notNull(),
@@ -302,6 +312,7 @@ export const metacognitionChecks = pgTable("metacognition_checks", {
   studyMethod: text("study_method"), // 사용한 학습 방법
   reflection: text("reflection"), // 학습 후 성찰
   nextAction: text("next_action"), // 다음 액션 플랜
+  questions: jsonb("questions").$type<MetacognitionQuestion[]>(), // 상/중/하 확인 문제
   isVerified: integer("is_verified").default(0), // 실제 확인 완료 여부
   verifiedAt: text("verified_at"),
   createdAt: text("created_at").notNull(),

@@ -1148,6 +1148,7 @@ function MetacognitionTab({ subjects }: { subjects: Subject[] }) {
   const { toast } = useToast();
   const [addCheckOpen, setAddCheckOpen] = useState(false);
   const [verifyCheckOpen, setVerifyCheckOpen] = useState(false);
+  const [questionsDialogOpen, setQuestionsDialogOpen] = useState(false);
   const [selectedCheck, setSelectedCheck] = useState<MetacognitionCheck | null>(null);
   const [conceptName, setConceptName] = useState("");
   const [chapter, setChapter] = useState("");
@@ -1158,6 +1159,21 @@ function MetacognitionTab({ subjects }: { subjects: Subject[] }) {
 
   const { data: metacognitionChecks = [], isLoading } = useQuery<MetacognitionCheck[]>({
     queryKey: ["/api/metacognition-checks"],
+  });
+
+  const seedMutation = useMutation({
+    mutationFn: async () => {
+      const { METACOGNITION_SEED_DATA } = await import("@/data/metacognition-seed-data");
+      const res = await apiRequest("POST", "/api/metacognition-checks/seed", { seedData: METACOGNITION_SEED_DATA });
+      return res.json();
+    },
+    onSuccess: (data) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/metacognition-checks"] });
+      toast({ title: data.message || "샘플 데이터가 추가되었습니다" });
+    },
+    onError: () => {
+      toast({ title: "샘플 데이터 추가 실패", variant: "destructive" });
+    },
   });
 
   const createCheckMutation = useMutation({
@@ -1302,13 +1318,23 @@ function MetacognitionTab({ subjects }: { subjects: Subject[] }) {
               </CardTitle>
               <CardDescription>개념별 이해도를 예측하고 실제로 확인해보세요</CardDescription>
             </div>
-            <Dialog open={addCheckOpen} onOpenChange={setAddCheckOpen}>
-              <DialogTrigger asChild>
-                <Button data-testid="button-add-metacognition">
-                  <Plus className="h-4 w-4 mr-2" />
-                  개념 추가
-                </Button>
-              </DialogTrigger>
+            <div className="flex gap-2 flex-wrap">
+              <Button
+                variant="outline"
+                onClick={() => seedMutation.mutate()}
+                disabled={seedMutation.isPending}
+                data-testid="button-seed-metacognition"
+              >
+                <Sparkles className="h-4 w-4 mr-2" />
+                {seedMutation.isPending ? "추가 중..." : "샘플 데이터 추가"}
+              </Button>
+              <Dialog open={addCheckOpen} onOpenChange={setAddCheckOpen}>
+                <DialogTrigger asChild>
+                  <Button data-testid="button-add-metacognition">
+                    <Plus className="h-4 w-4 mr-2" />
+                    개념 추가
+                  </Button>
+                </DialogTrigger>
               <DialogContent>
                 <DialogHeader>
                   <DialogTitle>새 개념 추가</DialogTitle>
@@ -1404,6 +1430,7 @@ function MetacognitionTab({ subjects }: { subjects: Subject[] }) {
                 </div>
               </DialogContent>
             </Dialog>
+            </div>
           </div>
         </CardHeader>
         <CardContent>
@@ -1450,11 +1477,29 @@ function MetacognitionTab({ subjects }: { subjects: Subject[] }) {
                             <p className="font-medium mt-1">{check.conceptName}</p>
                             <p className="text-xs text-muted-foreground mt-1">
                               예측: {getConfidenceLabel(check.predictedScore)} ({check.predictedScore}/5)
+                              {check.studyMethod && ` · ${check.studyMethod}`}
                             </p>
                           </div>
-                          <Button variant="outline" size="sm" data-testid={`button-verify-${check.id}`}>
-                            확인하기
-                          </Button>
+                          <div className="flex gap-2">
+                            {check.questions && (check.questions as any[]).length > 0 && (
+                              <Button 
+                                variant="secondary" 
+                                size="sm" 
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setSelectedCheck(check);
+                                  setQuestionsDialogOpen(true);
+                                }}
+                                data-testid={`button-questions-${check.id}`}
+                              >
+                                <FileText className="h-4 w-4 mr-1" />
+                                문제 풀기
+                              </Button>
+                            )}
+                            <Button variant="outline" size="sm" data-testid={`button-verify-${check.id}`}>
+                              확인하기
+                            </Button>
+                          </div>
                         </div>
                       );
                     })}
@@ -1551,6 +1596,197 @@ function MetacognitionTab({ subjects }: { subjects: Subject[] }) {
           )}
         </DialogContent>
       </Dialog>
+
+      <Dialog open={questionsDialogOpen} onOpenChange={setQuestionsDialogOpen}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <FileText className="h-5 w-5" />
+              확인 문제
+            </DialogTitle>
+            <DialogDescription>
+              {selectedCheck?.conceptName} - 아래 문제를 풀어 자신의 이해도를 확인해보세요
+            </DialogDescription>
+          </DialogHeader>
+          {selectedCheck?.questions && (
+            <QuestionsPanel 
+              questions={selectedCheck.questions as any[]} 
+              onComplete={(correctCount, totalCount) => {
+                setQuestionsDialogOpen(false);
+                verifyCheckMutation.mutate({
+                  id: selectedCheck.id,
+                  data: {
+                    questionCount: totalCount,
+                    correctCount: correctCount,
+                    actualScore: Math.round(1 + (correctCount / totalCount) * 4),
+                    isVerified: 1,
+                    verifiedAt: new Date().toISOString(),
+                  },
+                });
+              }}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function QuestionsPanel({ 
+  questions, 
+  onComplete 
+}: { 
+  questions: Array<{ difficulty: string; prompt: string; format: string; options?: string[]; answerKey: string; explanation?: string }>; 
+  onComplete: (correctCount: number, totalCount: number) => void;
+}) {
+  const [answers, setAnswers] = useState<Record<number, string>>({});
+  const [submitted, setSubmitted] = useState(false);
+  const [showExplanations, setShowExplanations] = useState(false);
+
+  const getDifficultyColor = (difficulty: string) => {
+    switch (difficulty) {
+      case "상": return "bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300";
+      case "중": return "bg-amber-100 text-amber-700 dark:bg-amber-900 dark:text-amber-300";
+      case "하": return "bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300";
+      default: return "bg-gray-100 text-gray-700";
+    }
+  };
+
+  const getDifficultyLabel = (difficulty: string) => {
+    switch (difficulty) {
+      case "상": return "어려움";
+      case "중": return "보통";
+      case "하": return "쉬움";
+      default: return difficulty;
+    }
+  };
+
+  const checkAnswer = (index: number, userAnswer: string) => {
+    const question = questions[index];
+    const normalizedUser = userAnswer.trim().toLowerCase();
+    const normalizedAnswer = question.answerKey.trim().toLowerCase();
+    
+    if (question.format === "multiple-choice") {
+      return normalizedUser === normalizedAnswer;
+    }
+    
+    return normalizedAnswer.includes(normalizedUser) || normalizedUser.includes(normalizedAnswer);
+  };
+
+  const handleSubmit = () => {
+    setSubmitted(true);
+    setShowExplanations(true);
+  };
+
+  const getCorrectCount = () => {
+    return questions.reduce((count, _, index) => {
+      return count + (checkAnswer(index, answers[index] || "") ? 1 : 0);
+    }, 0);
+  };
+
+  const handleComplete = () => {
+    onComplete(getCorrectCount(), questions.length);
+  };
+
+  return (
+    <div className="space-y-6 pt-4">
+      {questions.map((q, index) => (
+        <div key={index} className="space-y-3 p-4 rounded-lg border">
+          <div className="flex items-center justify-between gap-2">
+            <Badge className={getDifficultyColor(q.difficulty)}>
+              {getDifficultyLabel(q.difficulty)}
+            </Badge>
+            <span className="text-sm text-muted-foreground">문제 {index + 1}</span>
+          </div>
+          
+          <p className="font-medium">{q.prompt}</p>
+          
+          {q.format === "multiple-choice" && q.options ? (
+            <div className="space-y-2">
+              {q.options.map((option, optIndex) => (
+                <label 
+                  key={optIndex} 
+                  className={`flex items-center gap-3 p-3 rounded-lg border cursor-pointer transition-colors
+                    ${answers[index] === option ? "border-primary bg-primary/5" : "hover:bg-muted/50"}
+                    ${submitted && option === q.answerKey ? "border-green-500 bg-green-50 dark:bg-green-900/20" : ""}
+                    ${submitted && answers[index] === option && option !== q.answerKey ? "border-red-500 bg-red-50 dark:bg-red-900/20" : ""}
+                  `}
+                >
+                  <input
+                    type="radio"
+                    name={`question-${index}`}
+                    value={option}
+                    checked={answers[index] === option}
+                    onChange={() => setAnswers({ ...answers, [index]: option })}
+                    disabled={submitted}
+                    className="h-4 w-4"
+                    data-testid={`radio-q${index}-opt${optIndex}`}
+                  />
+                  <span className={submitted && option === q.answerKey ? "font-medium text-green-700 dark:text-green-300" : ""}>
+                    {option}
+                  </span>
+                </label>
+              ))}
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <Input
+                placeholder="정답을 입력하세요"
+                value={answers[index] || ""}
+                onChange={(e) => setAnswers({ ...answers, [index]: e.target.value })}
+                disabled={submitted}
+                className={submitted ? (checkAnswer(index, answers[index] || "") ? "border-green-500" : "border-red-500") : ""}
+                data-testid={`input-answer-${index}`}
+              />
+              {submitted && (
+                <p className={`text-sm ${checkAnswer(index, answers[index] || "") ? "text-green-600" : "text-red-600"}`}>
+                  정답: {q.answerKey}
+                </p>
+              )}
+            </div>
+          )}
+          
+          {submitted && showExplanations && q.explanation && (
+            <div className="mt-3 p-3 bg-muted/50 rounded-lg">
+              <p className="text-sm flex items-start gap-2">
+                <Lightbulb className="h-4 w-4 mt-0.5 text-amber-500 shrink-0" />
+                <span>{q.explanation}</span>
+              </p>
+            </div>
+          )}
+        </div>
+      ))}
+      
+      {!submitted ? (
+        <Button 
+          className="w-full" 
+          onClick={handleSubmit}
+          disabled={Object.keys(answers).length < questions.length}
+          data-testid="button-submit-answers"
+        >
+          제출하기
+        </Button>
+      ) : (
+        <div className="space-y-4">
+          <div className="text-center p-4 rounded-lg bg-muted">
+            <p className="text-lg font-medium">
+              결과: {getCorrectCount()} / {questions.length} 정답
+            </p>
+            <p className="text-sm text-muted-foreground mt-1">
+              {getCorrectCount() === questions.length ? "완벽해요! 모두 맞혔습니다." :
+               getCorrectCount() >= questions.length / 2 ? "잘했어요! 조금 더 복습하면 완벽할 거예요." :
+               "더 공부가 필요해요. 해설을 잘 읽어보세요."}
+            </p>
+          </div>
+          <Button 
+            className="w-full" 
+            onClick={handleComplete}
+            data-testid="button-complete-questions"
+          >
+            완료 및 결과 저장
+          </Button>
+        </div>
+      )}
     </div>
   );
 }
