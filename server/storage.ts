@@ -1653,6 +1653,8 @@ export class DbStorage implements IStorage {
       distractions: insertBlock.distractions ?? null,
       nextSteps: insertBlock.nextSteps ?? null,
       completedAt: null,
+      strategyType: insertBlock.strategyType ?? null,
+      strategyLevel: insertBlock.strategyLevel ?? null,
       createdAt: now,
     };
     await db.insert(timeBlocks).values(block);

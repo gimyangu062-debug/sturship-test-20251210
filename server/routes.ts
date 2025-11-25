@@ -1382,6 +1382,120 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Strategy Progress API
+  app.get("/api/strategy-progress", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const progress = await storage.getStrategyProgressByUser(userId);
+      res.json(progress || null);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch strategy progress" });
+    }
+  });
+
+  app.post("/api/strategy-progress", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const existing = await storage.getStrategyProgressByUser(userId);
+      if (existing) {
+        return res.status(400).json({ error: "Strategy progress already exists for this user" });
+      }
+      const progress = await storage.createStrategyProgress({
+        userId,
+        ...req.body,
+      });
+      res.status(201).json(progress);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid request data" });
+    }
+  });
+
+  app.patch("/api/strategy-progress", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      let progress = await storage.getStrategyProgressByUser(userId);
+      
+      if (!progress) {
+        progress = await storage.createStrategyProgress({
+          userId,
+          ...req.body,
+        });
+      } else {
+        progress = await storage.updateStrategyProgress(userId, req.body);
+      }
+      
+      res.json(progress);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update strategy progress" });
+    }
+  });
+
+  // Strategy Progress Level Up API
+  app.post("/api/strategy-progress/record-completion", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const { strategyType, focusLevel } = req.body;
+      
+      if (!strategyType || focusLevel === undefined) {
+        return res.status(400).json({ error: "strategyType and focusLevel are required" });
+      }
+      
+      let progress = await storage.getStrategyProgressByUser(userId);
+      
+      if (!progress) {
+        progress = await storage.createStrategyProgress({ userId });
+      }
+      
+      const pointsEarned = focusLevel >= 4 ? 20 : focusLevel >= 3 ? 10 : focusLevel >= 2 ? 5 : 2;
+      const isHighFocus = focusLevel >= 4;
+      
+      const strategyLevelKey = `${strategyType}Level` as keyof typeof progress;
+      const strategyPointsKey = `${strategyType}Points` as keyof typeof progress;
+      
+      const currentLevel = (progress[strategyLevelKey] as number) || 1;
+      const currentPoints = (progress[strategyPointsKey] as number) || 0;
+      const newPoints = currentPoints + pointsEarned;
+      
+      const levelThresholds = [0, 100, 300, 600, 1000];
+      let newLevel = currentLevel;
+      
+      if (currentLevel < 5) {
+        for (let i = currentLevel; i < 5; i++) {
+          if (newPoints >= levelThresholds[i]) {
+            newLevel = i + 1;
+          }
+        }
+      }
+      
+      const leveledUp = newLevel > currentLevel;
+      
+      const updateData: Record<string, unknown> = {
+        [strategyPointsKey]: newPoints,
+        [strategyLevelKey]: newLevel,
+        totalCompletedBlocks: (progress.totalCompletedBlocks || 0) + 1,
+        highFocusCompletedBlocks: (progress.highFocusCompletedBlocks || 0) + (isHighFocus ? 1 : 0),
+        consecutiveHighFocus: isHighFocus ? (progress.consecutiveHighFocus || 0) + 1 : 0,
+      };
+      
+      if (leveledUp) {
+        updateData.lastLevelUpDate = new Date().toISOString().split("T")[0];
+      }
+      
+      const updated = await storage.updateStrategyProgress(userId, updateData);
+      
+      res.json({
+        progress: updated,
+        pointsEarned,
+        leveledUp,
+        newLevel: leveledUp ? newLevel : null,
+        strategyType,
+      });
+    } catch (error) {
+      console.error("Record completion error:", error);
+      res.status(400).json({ error: "Failed to record completion" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

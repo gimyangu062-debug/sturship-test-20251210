@@ -251,6 +251,8 @@ export const timeBlocks = pgTable("time_blocks", {
   distractions: text("distractions"),
   nextSteps: text("next_steps"),
   completedAt: text("completed_at"),
+  strategyType: text("strategy_type"),
+  strategyLevel: integer("strategy_level"),
   createdAt: text("created_at").notNull(),
 });
 

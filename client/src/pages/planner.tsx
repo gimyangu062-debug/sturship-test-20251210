@@ -50,9 +50,22 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { HIGH_SCHOOL_CURRICULUM, searchCurriculum, type CurriculumSubject } from "@/data/high-school-curriculum";
-import type { Subject, Timetable, StudyTodo, StudyRecord, TimeBlock, DailyPlan, Reflection, ReviewSchedule } from "@shared/schema";
+import { 
+  STUDY_METHODS, 
+  STRATEGY_LEVELS, 
+  STRATEGY_NAMES, 
+  LEARNING_STYLE_NAMES,
+  getStudyMethods,
+  getLevelName,
+  determinePrimaryLearningStyle,
+  type LearningStyleType,
+  type StrategyType,
+  type StrategyLevel,
+} from "@/data/learning-strategies";
+import type { Subject, Timetable, StudyTodo, StudyRecord, TimeBlock, DailyPlan, Reflection, ReviewSchedule, StrategyProgress, UserTestResult } from "@shared/schema";
 import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 
 const DAYS = ["월", "화", "수", "목", "금"];
 const COLORS = ["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#8b5cf6", "#ec4899"];
@@ -1179,9 +1192,28 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
     },
   });
 
+  const recordStrategyCompletionMutation = useMutation({
+    mutationFn: async ({ strategyType, focusLevel }: { strategyType: string; focusLevel: number }) => {
+      return await apiRequest("POST", "/api/strategy-progress/record-completion", { strategyType, focusLevel });
+    },
+    onSuccess: (_, variables) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/strategy-progress"] });
+      if (variables.focusLevel >= 4) {
+        toast({ 
+          title: "우수한 집중도! 경험치를 획득했습니다",
+          description: `${STRATEGY_NAMES[variables.strategyType as StrategyType]} +20P`
+        });
+      }
+    },
+  });
+
   const updateTimeBlockMutation = useMutation({
-    mutationFn: async ({ id, data }: { id: string; data: Partial<TimeBlock> }) => {
-      return await apiRequest("PATCH", `/api/time-blocks/${id}`, data);
+    mutationFn: async ({ id, data, strategyInfo }: { id: string; data: Partial<TimeBlock>; strategyInfo?: { strategyType: string; focusLevel: number } }) => {
+      const result = await apiRequest("PATCH", `/api/time-blocks/${id}`, data);
+      if (strategyInfo && strategyInfo.strategyType && data.isCompleted === 1) {
+        await recordStrategyCompletionMutation.mutateAsync(strategyInfo);
+      }
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/time-blocks", selectedDate] });
@@ -1382,6 +1414,8 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
               </Button>
             </CardContent>
           </Card>
+
+          <StrategyProgressCard />
 
           <Card>
             <CardHeader>
@@ -1585,7 +1619,16 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
           {selectedBlock && (
             <CompletionForm
               block={selectedBlock}
-              onSubmit={(data) => updateTimeBlockMutation.mutate({ id: selectedBlock.id, data })}
+              onSubmit={(data) => {
+                const strategyInfo = selectedBlock.strategyType 
+                  ? { strategyType: selectedBlock.strategyType, focusLevel: data.focusLevel || 3 }
+                  : undefined;
+                updateTimeBlockMutation.mutate({ 
+                  id: selectedBlock.id, 
+                  data,
+                  strategyInfo 
+                });
+              }}
               isPending={updateTimeBlockMutation.isPending}
             />
           )}
@@ -2643,6 +2686,172 @@ function ExamPlanTab({ subjects, examType }: { subjects: Subject[]; examType: "m
   );
 }
 
+function StrategyProgressCard() {
+  const { data: userTestResult } = useQuery<UserTestResult | null>({
+    queryKey: ["/api/user-test-results"],
+  });
+
+  const { data: strategyProgress, isLoading } = useQuery<StrategyProgress | null>({
+    queryKey: ["/api/strategy-progress"],
+  });
+
+  const learningStyle: LearningStyleType | null = userTestResult 
+    ? determinePrimaryLearningStyle(
+        userTestResult.visualScore ?? 0,
+        userTestResult.auditoryScore ?? 0,
+        userTestResult.readingScore ?? 0,
+        userTestResult.kinestheticScore ?? 0
+      )
+    : null;
+
+  const strategyTypes: StrategyType[] = ["distributed", "retrieval", "elaboration", "interleaved", "concrete"];
+
+  const getStrategyLevel = (strategy: StrategyType): StrategyLevel => {
+    if (!strategyProgress) return 1;
+    const levelKey = `${strategy}Level` as keyof StrategyProgress;
+    return (strategyProgress[levelKey] as number || 1) as StrategyLevel;
+  };
+
+  const getStrategyPoints = (strategy: StrategyType): number => {
+    if (!strategyProgress) return 0;
+    const pointsKey = `${strategy}Points` as keyof StrategyProgress;
+    return strategyProgress[pointsKey] as number || 0;
+  };
+
+  const getLevelColor = (level: number): string => {
+    switch (level) {
+      case 1: return "text-gray-600 dark:text-gray-400";
+      case 2: return "text-green-600 dark:text-green-400";
+      case 3: return "text-blue-600 dark:text-blue-400";
+      case 4: return "text-purple-600 dark:text-purple-400";
+      case 5: return "text-amber-600 dark:text-amber-400";
+      default: return "text-gray-600";
+    }
+  };
+
+  const getLevelBgColor = (level: number): string => {
+    switch (level) {
+      case 1: return "bg-gray-100 dark:bg-gray-800";
+      case 2: return "bg-green-100 dark:bg-green-900/30";
+      case 3: return "bg-blue-100 dark:bg-blue-900/30";
+      case 4: return "bg-purple-100 dark:bg-purple-900/30";
+      case 5: return "bg-amber-100 dark:bg-amber-900/30";
+      default: return "bg-gray-100";
+    }
+  };
+
+  const totalCompletedBlocks = strategyProgress?.totalCompletedBlocks || 0;
+  const highFocusBlocks = strategyProgress?.highFocusCompletedBlocks || 0;
+  const consecutiveHighFocus = strategyProgress?.consecutiveHighFocus || 0;
+
+  if (isLoading) {
+    return (
+      <Card>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Brain className="h-5 w-5 text-purple-600" />
+            학습 전략 레벨
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="h-32 flex items-center justify-center">
+            <div className="animate-pulse text-muted-foreground">로딩 중...</div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card>
+      <CardHeader className="pb-3">
+        <CardTitle className="text-lg flex items-center gap-2">
+          <Brain className="h-5 w-5 text-purple-600" />
+          학습 전략 레벨
+        </CardTitle>
+        <CardDescription>
+          {learningStyle 
+            ? `${LEARNING_STYLE_NAMES[learningStyle]} 맞춤 학습`
+            : "학습 성향 테스트를 완료하면 맞춤 학습법을 추천받을 수 있어요"
+          }
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          {strategyTypes.map((strategy) => {
+            const level = getStrategyLevel(strategy);
+            const points = getStrategyPoints(strategy);
+            const nextLevelPoints = STRATEGY_LEVELS.find(l => l.level === level + 1)?.requiredPoints || Infinity;
+            const progress = level < 5 ? ((points / nextLevelPoints) * 100) : 100;
+            
+            return (
+              <div
+                key={strategy}
+                className={`p-3 rounded-lg ${getLevelBgColor(level)} transition-all`}
+                data-testid={`strategy-progress-${strategy}`}
+              >
+                <div className="text-center">
+                  <p className="text-xs font-medium text-muted-foreground mb-1">
+                    {STRATEGY_NAMES[strategy]}
+                  </p>
+                  <div className={`text-2xl font-bold ${getLevelColor(level)}`}>
+                    Lv.{level}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    {getLevelName(level)}
+                  </p>
+                  <div className="mt-2 h-1 bg-muted rounded-full overflow-hidden">
+                    <div 
+                      className="h-full bg-primary transition-all"
+                      style={{ width: `${Math.min(progress, 100)}%` }}
+                    />
+                  </div>
+                  <p className="text-[10px] text-muted-foreground mt-1">
+                    {points}P
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="grid grid-cols-3 gap-3 pt-2 border-t">
+          <div className="text-center">
+            <div className="flex items-center justify-center gap-1">
+              <CheckCircle2 className="h-4 w-4 text-green-600" />
+              <span className="text-lg font-bold">{totalCompletedBlocks}</span>
+            </div>
+            <p className="text-xs text-muted-foreground">완료 블록</p>
+          </div>
+          <div className="text-center">
+            <div className="flex items-center justify-center gap-1">
+              <Target className="h-4 w-4 text-blue-600" />
+              <span className="text-lg font-bold">{highFocusBlocks}</span>
+            </div>
+            <p className="text-xs text-muted-foreground">고집중 블록</p>
+          </div>
+          <div className="text-center">
+            <div className="flex items-center justify-center gap-1">
+              <Flame className="h-4 w-4 text-orange-600" />
+              <span className="text-lg font-bold">{consecutiveHighFocus}</span>
+            </div>
+            <p className="text-xs text-muted-foreground">연속 고집중</p>
+          </div>
+        </div>
+
+        {!learningStyle && (
+          <div className="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg">
+            <p className="text-sm text-amber-700 dark:text-amber-300 flex items-center gap-2">
+              <Lightbulb className="h-4 w-4 flex-shrink-0" />
+              학습 성향 테스트를 완료하면 나에게 맞는 학습법으로 시간표를 자동 생성할 수 있어요!
+            </p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
 function AutoGenerateDialog({
   subjects,
   selectedDate,
@@ -2657,11 +2866,42 @@ function AutoGenerateDialog({
   const [blockDuration, setBlockDuration] = useState("90");
   const [breakDuration, setBreakDuration] = useState("30");
   const [includeBuffer, setIncludeBuffer] = useState(true);
+  const [useStrategyMode, setUseStrategyMode] = useState(false);
+  const [selectedStrategy, setSelectedStrategy] = useState<StrategyType>("distributed");
   const { toast } = useToast();
 
   const dayOfWeek = new Date(selectedDate).getDay();
   const dayName = ["일", "월", "화", "수", "목", "금", "토"][dayOfWeek];
   const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+
+  const { data: userTestResult } = useQuery<UserTestResult | null>({
+    queryKey: ["/api/user-test-results"],
+  });
+
+  const { data: strategyProgress } = useQuery<StrategyProgress | null>({
+    queryKey: ["/api/strategy-progress"],
+  });
+
+  const learningStyle: LearningStyleType | null = userTestResult 
+    ? determinePrimaryLearningStyle(
+        userTestResult.visualScore ?? 0,
+        userTestResult.auditoryScore ?? 0,
+        userTestResult.readingScore ?? 0,
+        userTestResult.kinestheticScore ?? 0
+      )
+    : null;
+
+  const getStrategyLevel = (strategy: StrategyType): StrategyLevel => {
+    if (!strategyProgress) return 1;
+    const levelKey = `${strategy}Level` as keyof StrategyProgress;
+    return (strategyProgress[levelKey] as number || 1) as StrategyLevel;
+  };
+
+  const getStrategyPoints = (strategy: StrategyType): number => {
+    if (!strategyProgress) return 0;
+    const pointsKey = `${strategy}Points` as keyof StrategyProgress;
+    return strategyProgress[pointsKey] as number || 0;
+  };
 
   const subjectMissions: Record<string, string[]> = {
     "국어": ["교과서 읽기", "문학 작품 분석", "비문학 독해 연습", "문법 정리", "기출 문제 풀이"],
@@ -2674,7 +2914,7 @@ function AutoGenerateDialog({
   };
 
   const bulkCreateMutation = useMutation({
-    mutationFn: async (blocks: { blockDate: string; startTime: string; endTime: string; title: string; subjectId?: string; mission?: string; isBuffer?: number }[]): Promise<{ created: number; blocks: TimeBlock[] }> => {
+    mutationFn: async (blocks: { blockDate: string; startTime: string; endTime: string; title: string; subjectId?: string; mission?: string; isBuffer?: number; strategyType?: string; strategyLevel?: number }[]): Promise<{ created: number; blocks: TimeBlock[] }> => {
       const res = await apiRequest("POST", "/api/time-blocks/bulk", { blocks });
       return res.json();
     },
@@ -2694,56 +2934,121 @@ function AutoGenerateDialog({
       return;
     }
 
-    const blocks: { blockDate: string; startTime: string; endTime: string; title: string; subjectId?: string; mission?: string; isBuffer?: number }[] = [];
+    const blocks: { blockDate: string; startTime: string; endTime: string; title: string; subjectId?: string; mission?: string; isBuffer?: number; strategyType?: string; strategyLevel?: number }[] = [];
     let currentMinutes = parseInt(startHour) * 60;
     const endMinutes = parseInt(endHour) * 60;
-    const blockMin = parseInt(blockDuration);
-    const breakMin = parseInt(breakDuration);
     let subjectIndex = 0;
 
-    while (currentMinutes + blockMin <= endMinutes) {
-      const subjectId = selectedSubjects[subjectIndex % selectedSubjects.length];
-      const subject = subjects.find(s => s.id === subjectId);
-      const subjectName = subject?.name || "학습";
+    if (useStrategyMode && learningStyle) {
+      const level = getStrategyLevel(selectedStrategy);
+      const studyMethods = getStudyMethods(learningStyle, selectedStrategy, level);
       
-      const missions = subjectMissions[subjectName] || ["학습하기"];
-      const mission = missions[Math.floor(Math.random() * missions.length)];
+      if (studyMethods.length === 0) {
+        toast({ title: "해당 조합의 학습 방법이 없습니다", variant: "destructive" });
+        return;
+      }
 
-      const startH = Math.floor(currentMinutes / 60).toString().padStart(2, "0");
-      const startM = (currentMinutes % 60).toString().padStart(2, "0");
-      const endM = currentMinutes + blockMin;
-      const endH = Math.floor(endM / 60).toString().padStart(2, "0");
-      const endMM = (endM % 60).toString().padStart(2, "0");
+      let methodIndex = 0;
+      const breakMin = parseInt(breakDuration);
 
-      blocks.push({
-        blockDate: selectedDate,
-        startTime: `${startH}:${startM}`,
-        endTime: `${endH}:${endMM}`,
-        title: `${subjectName}: ${mission}`,
-        subjectId,
-        mission,
-        isBuffer: 0,
-      });
+      while (currentMinutes + 25 <= endMinutes) {
+        const subjectId = selectedSubjects[subjectIndex % selectedSubjects.length];
+        const subject = subjects.find(s => s.id === subjectId);
+        const subjectName = subject?.name || "학습";
+        
+        const method = studyMethods[methodIndex % studyMethods.length];
+        const blockMin = method.duration;
 
-      currentMinutes += blockMin;
-      subjectIndex++;
+        if (currentMinutes + blockMin > endMinutes) break;
 
-      if (includeBuffer && currentMinutes + breakMin + blockMin <= endMinutes) {
-        const breakStartH = Math.floor(currentMinutes / 60).toString().padStart(2, "0");
-        const breakStartM = (currentMinutes % 60).toString().padStart(2, "0");
-        const breakEndM = currentMinutes + breakMin;
-        const breakEndH = Math.floor(breakEndM / 60).toString().padStart(2, "0");
-        const breakEndMM = (breakEndM % 60).toString().padStart(2, "0");
+        const startH = Math.floor(currentMinutes / 60).toString().padStart(2, "0");
+        const startM = (currentMinutes % 60).toString().padStart(2, "0");
+        const endM = currentMinutes + blockMin;
+        const endH = Math.floor(endM / 60).toString().padStart(2, "0");
+        const endMM = (endM % 60).toString().padStart(2, "0");
 
         blocks.push({
           blockDate: selectedDate,
-          startTime: `${breakStartH}:${breakStartM}`,
-          endTime: `${breakEndH}:${breakEndMM}`,
-          title: "휴식 및 스트레칭",
-          isBuffer: 1,
+          startTime: `${startH}:${startM}`,
+          endTime: `${endH}:${endMM}`,
+          title: `[${STRATEGY_NAMES[selectedStrategy]}] ${subjectName}: ${method.name}`,
+          subjectId,
+          mission: method.description,
+          isBuffer: 0,
+          strategyType: selectedStrategy,
+          strategyLevel: level,
         });
 
-        currentMinutes += breakMin;
+        currentMinutes += blockMin;
+        subjectIndex++;
+        methodIndex++;
+
+        if (includeBuffer && currentMinutes + breakMin + 25 <= endMinutes) {
+          const breakStartH = Math.floor(currentMinutes / 60).toString().padStart(2, "0");
+          const breakStartM = (currentMinutes % 60).toString().padStart(2, "0");
+          const breakEndM = currentMinutes + breakMin;
+          const breakEndH = Math.floor(breakEndM / 60).toString().padStart(2, "0");
+          const breakEndMM = (breakEndM % 60).toString().padStart(2, "0");
+
+          blocks.push({
+            blockDate: selectedDate,
+            startTime: `${breakStartH}:${breakStartM}`,
+            endTime: `${breakEndH}:${breakEndMM}`,
+            title: "휴식 및 스트레칭",
+            isBuffer: 1,
+          });
+
+          currentMinutes += breakMin;
+        }
+      }
+    } else {
+      const blockMin = parseInt(blockDuration);
+      const breakMin = parseInt(breakDuration);
+
+      while (currentMinutes + blockMin <= endMinutes) {
+        const subjectId = selectedSubjects[subjectIndex % selectedSubjects.length];
+        const subject = subjects.find(s => s.id === subjectId);
+        const subjectName = subject?.name || "학습";
+        
+        const missions = subjectMissions[subjectName] || ["학습하기"];
+        const mission = missions[Math.floor(Math.random() * missions.length)];
+
+        const startH = Math.floor(currentMinutes / 60).toString().padStart(2, "0");
+        const startM = (currentMinutes % 60).toString().padStart(2, "0");
+        const endM = currentMinutes + blockMin;
+        const endH = Math.floor(endM / 60).toString().padStart(2, "0");
+        const endMM = (endM % 60).toString().padStart(2, "0");
+
+        blocks.push({
+          blockDate: selectedDate,
+          startTime: `${startH}:${startM}`,
+          endTime: `${endH}:${endMM}`,
+          title: `${subjectName}: ${mission}`,
+          subjectId,
+          mission,
+          isBuffer: 0,
+        });
+
+        currentMinutes += blockMin;
+        subjectIndex++;
+
+        if (includeBuffer && currentMinutes + breakMin + blockMin <= endMinutes) {
+          const breakStartH = Math.floor(currentMinutes / 60).toString().padStart(2, "0");
+          const breakStartM = (currentMinutes % 60).toString().padStart(2, "0");
+          const breakEndM = currentMinutes + breakMin;
+          const breakEndH = Math.floor(breakEndM / 60).toString().padStart(2, "0");
+          const breakEndMM = (breakEndM % 60).toString().padStart(2, "0");
+
+          blocks.push({
+            blockDate: selectedDate,
+            startTime: `${breakStartH}:${breakStartM}`,
+            endTime: `${breakEndH}:${breakEndMM}`,
+            title: "휴식 및 스트레칭",
+            isBuffer: 1,
+          });
+
+          currentMinutes += breakMin;
+        }
       }
     }
 
@@ -2758,6 +3063,8 @@ function AutoGenerateDialog({
     );
   };
 
+  const strategyTypes: StrategyType[] = ["distributed", "retrieval", "elaboration", "interleaved", "concrete"];
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogTrigger asChild>
@@ -2766,7 +3073,7 @@ function AutoGenerateDialog({
           자동 생성
         </Button>
       </DialogTrigger>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>시간표 자동 생성</DialogTitle>
           <DialogDescription>
@@ -2774,6 +3081,78 @@ function AutoGenerateDialog({
           </DialogDescription>
         </DialogHeader>
         <div className="space-y-4">
+          <div className="flex items-center justify-between p-3 bg-gradient-to-r from-purple-50 to-blue-50 dark:from-purple-900/20 dark:to-blue-900/20 rounded-lg">
+            <div className="flex items-center gap-2">
+              <Brain className="h-5 w-5 text-purple-600" />
+              <div>
+                <Label className="text-sm font-medium">학습 전략 기반 생성</Label>
+                <p className="text-xs text-muted-foreground">
+                  {learningStyle ? `${LEARNING_STYLE_NAMES[learningStyle]} 스타일` : "학습 성향 테스트를 먼저 완료해주세요"}
+                </p>
+              </div>
+            </div>
+            <Switch
+              checked={useStrategyMode}
+              onCheckedChange={setUseStrategyMode}
+              disabled={!learningStyle}
+              data-testid="switch-strategy-mode"
+            />
+          </div>
+
+          {useStrategyMode && learningStyle && (
+            <div className="space-y-3 p-3 border rounded-lg">
+              <Label className="text-sm font-medium">학습 전략 선택</Label>
+              <div className="grid grid-cols-1 gap-2">
+                {strategyTypes.map((strategy) => {
+                  const level = getStrategyLevel(strategy);
+                  const points = getStrategyPoints(strategy);
+                  const nextLevelPoints = STRATEGY_LEVELS.find(l => l.level === level + 1)?.requiredPoints || Infinity;
+                  const progress = level < 5 ? ((points / nextLevelPoints) * 100) : 100;
+                  
+                  return (
+                    <div
+                      key={strategy}
+                      className={`p-3 rounded-lg border cursor-pointer transition-all ${
+                        selectedStrategy === strategy
+                          ? "border-primary bg-primary/5"
+                          : "border-border hover-elevate"
+                      }`}
+                      onClick={() => setSelectedStrategy(strategy)}
+                      data-testid={`strategy-${strategy}`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium">{STRATEGY_NAMES[strategy]}</span>
+                          <Badge variant="secondary" className="text-xs">
+                            Lv.{level} {getLevelName(level)}
+                          </Badge>
+                        </div>
+                        <span className="text-xs text-muted-foreground">{points}P</span>
+                      </div>
+                      <div className="mt-2 h-1.5 bg-muted rounded-full overflow-hidden">
+                        <div 
+                          className="h-full bg-primary transition-all"
+                          style={{ width: `${Math.min(progress, 100)}%` }}
+                        />
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              
+              {learningStyle && (
+                <div className="mt-3 p-2 bg-muted/50 rounded text-xs">
+                  <div className="flex items-center gap-1 text-muted-foreground">
+                    <Lightbulb className="h-3 w-3" />
+                    <span>
+                      {LEARNING_STYLE_NAMES[learningStyle]} 맞춤 {STRATEGY_NAMES[selectedStrategy]} 학습법이 적용됩니다
+                    </span>
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           <div>
             <Label className="text-sm font-medium mb-2 block">학습할 과목 선택</Label>
             <div className="flex flex-wrap gap-2">
@@ -2828,25 +3207,44 @@ function AutoGenerateDialog({
             </div>
           </div>
 
-          <div className="grid grid-cols-2 gap-4">
-            <div className="space-y-1">
-              <Label className="text-xs">블록 길이 (분)</Label>
-              <Select value={blockDuration} onValueChange={setBlockDuration}>
-                <SelectTrigger data-testid="select-block-duration">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="45">45분</SelectItem>
-                  <SelectItem value="60">60분</SelectItem>
-                  <SelectItem value="90">90분</SelectItem>
-                  <SelectItem value="120">120분</SelectItem>
-                </SelectContent>
-              </Select>
+          {!useStrategyMode && (
+            <div className="grid grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <Label className="text-xs">블록 길이 (분)</Label>
+                <Select value={blockDuration} onValueChange={setBlockDuration}>
+                  <SelectTrigger data-testid="select-block-duration">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="45">45분</SelectItem>
+                    <SelectItem value="60">60분</SelectItem>
+                    <SelectItem value="90">90분</SelectItem>
+                    <SelectItem value="120">120분</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs">휴식 시간 (분)</Label>
+                <Select value={breakDuration} onValueChange={setBreakDuration}>
+                  <SelectTrigger data-testid="select-break-duration">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="10">10분</SelectItem>
+                    <SelectItem value="15">15분</SelectItem>
+                    <SelectItem value="20">20분</SelectItem>
+                    <SelectItem value="30">30분</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
+          )}
+
+          {useStrategyMode && (
             <div className="space-y-1">
               <Label className="text-xs">휴식 시간 (분)</Label>
               <Select value={breakDuration} onValueChange={setBreakDuration}>
-                <SelectTrigger data-testid="select-break-duration">
+                <SelectTrigger data-testid="select-break-duration-strategy">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -2857,7 +3255,7 @@ function AutoGenerateDialog({
                 </SelectContent>
               </Select>
             </div>
-          </div>
+          )}
 
           <div className="flex items-center gap-2">
             <input
@@ -2877,7 +3275,7 @@ function AutoGenerateDialog({
             className="w-full"
             data-testid="button-generate-schedule"
           >
-            {bulkCreateMutation.isPending ? "생성 중..." : "시간표 생성"}
+            {bulkCreateMutation.isPending ? "생성 중..." : useStrategyMode ? "학습 전략 기반 시간표 생성" : "시간표 생성"}
           </Button>
         </div>
       </DialogContent>
