@@ -1213,6 +1213,23 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  const hasTimeOverlap = (
+    newStart: string,
+    newEnd: string,
+    existingStart: string,
+    existingEnd: string
+  ): boolean => {
+    const toMinutes = (time: string) => {
+      const [h, m] = time.split(":").map(Number);
+      return h * 60 + m;
+    };
+    const newStartMin = toMinutes(newStart);
+    const newEndMin = toMinutes(newEnd);
+    const existingStartMin = toMinutes(existingStart);
+    const existingEndMin = toMinutes(existingEnd);
+    return newStartMin < existingEndMin && newEndMin > existingStartMin;
+  };
+
   app.post("/api/time-blocks", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";
@@ -1220,6 +1237,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
         ...req.body,
         userId: userId,
       });
+      
+      const existingBlocks = await storage.getTimeBlocksByUserAndDate(userId, validated.blockDate);
+      const hasConflict = existingBlocks.some(existing => 
+        hasTimeOverlap(validated.startTime, validated.endTime, existing.startTime, existing.endTime)
+      );
+      
+      if (hasConflict) {
+        return res.status(409).json({ error: "해당 시간대에 이미 다른 블록이 존재합니다" });
+      }
+      
       const block = await storage.createTimeBlock(validated);
       res.status(201).json(block);
     } catch (error) {
@@ -1233,21 +1260,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const userId = req.session.userId || "guest-user";
       const { blocks } = req.body;
       
-      if (!Array.isArray(blocks)) {
-        return res.status(400).json({ error: "Invalid request: blocks must be an array" });
+      if (!Array.isArray(blocks) || blocks.length === 0) {
+        return res.status(400).json({ error: "Invalid request: blocks must be a non-empty array" });
+      }
+
+      const uniqueDates = Array.from(new Set(blocks.map((b: { blockDate: string }) => b.blockDate)));
+      const existingBlocksByDate: Record<string, typeof blocks> = {};
+      
+      for (const date of uniqueDates) {
+        const existing = await storage.getTimeBlocksByUserAndDate(userId, date);
+        existingBlocksByDate[date] = [...existing];
       }
 
       const createdBlocks = [];
+      let skippedCount = 0;
+      
       for (const block of blocks) {
         const validated = insertTimeBlockSchema.parse({
           ...block,
           userId: userId,
         });
+        
+        const dateBlocks = existingBlocksByDate[validated.blockDate] || [];
+        const hasConflict = dateBlocks.some(existing => 
+          hasTimeOverlap(validated.startTime, validated.endTime, existing.startTime, existing.endTime)
+        );
+        
+        if (hasConflict) {
+          skippedCount++;
+          continue;
+        }
+        
         const created = await storage.createTimeBlock(validated);
         createdBlocks.push(created);
+        existingBlocksByDate[validated.blockDate].push(created);
       }
       
-      res.status(201).json({ created: createdBlocks.length, blocks: createdBlocks });
+      res.status(201).json({ 
+        created: createdBlocks.length, 
+        skipped: skippedCount,
+        blocks: createdBlocks 
+      });
     } catch (error) {
       console.error("Bulk time block creation error:", error);
       res.status(400).json({ error: "Invalid request data" });
