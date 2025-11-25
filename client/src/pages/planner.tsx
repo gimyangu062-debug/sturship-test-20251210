@@ -2023,6 +2023,254 @@ function formatDateKR(date: Date): string {
   return `${date.getMonth() + 1}/${date.getDate()}`;
 }
 
+function DateDetailDialog({
+  open,
+  onOpenChange,
+  date,
+  blocks,
+  subjects,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  date: Date | null;
+  blocks: TimeBlock[];
+  subjects: Subject[];
+}) {
+  if (!date) return null;
+  
+  const dateStr = date.toLocaleDateString("ko-KR", { year: "numeric", month: "long", day: "numeric", weekday: "long" });
+  const completedCount = blocks.filter(b => b.isCompleted).length;
+  const totalCount = blocks.length;
+  
+  const subjectBreakdown = subjects.map(subject => {
+    const subjectBlocks = blocks.filter(b => b.subjectId === subject.id);
+    return { subject, blocks: subjectBlocks };
+  }).filter(s => s.blocks.length > 0);
+  
+  const unassignedBlocks = blocks.filter(b => !b.subjectId);
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+        <DialogHeader>
+          <DialogTitle>{dateStr}</DialogTitle>
+          <DialogDescription>
+            총 {totalCount}개 학습 블록 중 {completedCount}개 완료
+          </DialogDescription>
+        </DialogHeader>
+        <ScrollArea className="flex-1">
+          <div className="space-y-4 pr-4">
+            {totalCount === 0 ? (
+              <p className="text-center text-muted-foreground py-8">이 날짜에 계획된 학습이 없습니다</p>
+            ) : (
+              <>
+                {subjectBreakdown.map(({ subject, blocks: subjectBlocks }) => (
+                  <div key={subject.id} className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <div className="h-3 w-3 rounded-full" style={{ backgroundColor: subject.color || undefined }} />
+                      <span className="font-medium">{subject.name}</span>
+                      <Badge variant="secondary" className="text-xs">
+                        {subjectBlocks.filter(b => b.isCompleted).length}/{subjectBlocks.length}
+                      </Badge>
+                    </div>
+                    <div className="space-y-2 pl-5">
+                      {subjectBlocks.sort((a, b) => a.startTime.localeCompare(b.startTime)).map(block => (
+                        <div
+                          key={block.id}
+                          className={`p-3 border rounded-lg ${block.isCompleted ? "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800" : ""}`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-medium">
+                              {block.startTime.slice(0, 5)} - {block.endTime.slice(0, 5)}
+                            </span>
+                            {block.isCompleted ? (
+                              <Badge variant="default" className="bg-green-600">완료</Badge>
+                            ) : (
+                              <Badge variant="secondary">미완료</Badge>
+                            )}
+                          </div>
+                          <p className="text-sm mt-1">{block.title}</p>
+                          {block.mission && (
+                            <p className="text-xs text-muted-foreground mt-1">미션: {block.mission}</p>
+                          )}
+                          {block.isCompleted && block.completedAmount && (
+                            <div className="mt-2 p-2 bg-muted/50 rounded text-xs space-y-1">
+                              <p><span className="font-medium">실제 학습:</span> {block.completedAmount}</p>
+                              {block.focusLevel && (
+                                <p><span className="font-medium">집중도:</span> {"★".repeat(block.focusLevel)}{"☆".repeat(5 - block.focusLevel)}</p>
+                              )}
+                              {block.difficulty && (
+                                <p><span className="font-medium">난이도:</span> {block.difficulty === "easy" ? "쉬움" : block.difficulty === "normal" ? "보통" : "어려움"}</p>
+                              )}
+                              {block.nextSteps && (
+                                <p><span className="font-medium">다음 할 일:</span> {block.nextSteps}</p>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                ))}
+                {unassignedBlocks.length > 0 && (
+                  <div className="space-y-2">
+                    <div className="flex items-center gap-2">
+                      <div className="h-3 w-3 rounded-full bg-muted" />
+                      <span className="font-medium">기타</span>
+                      <Badge variant="secondary" className="text-xs">
+                        {unassignedBlocks.filter(b => b.isCompleted).length}/{unassignedBlocks.length}
+                      </Badge>
+                    </div>
+                    <div className="space-y-2 pl-5">
+                      {unassignedBlocks.sort((a, b) => a.startTime.localeCompare(b.startTime)).map(block => (
+                        <div
+                          key={block.id}
+                          className={`p-3 border rounded-lg ${block.isCompleted ? "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800" : ""}`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-medium">
+                              {block.startTime.slice(0, 5)} - {block.endTime.slice(0, 5)}
+                            </span>
+                            {block.isCompleted ? (
+                              <Badge variant="default" className="bg-green-600">완료</Badge>
+                            ) : (
+                              <Badge variant="secondary">미완료</Badge>
+                            )}
+                          </div>
+                          <p className="text-sm mt-1">{block.title}</p>
+                          {block.mission && (
+                            <p className="text-xs text-muted-foreground mt-1">미션: {block.mission}</p>
+                          )}
+                          {block.isCompleted && block.completedAmount && (
+                            <div className="mt-2 p-2 bg-muted/50 rounded text-xs space-y-1">
+                              <p><span className="font-medium">실제 학습:</span> {block.completedAmount}</p>
+                              {block.focusLevel && (
+                                <p><span className="font-medium">집중도:</span> {"★".repeat(block.focusLevel)}{"☆".repeat(5 - block.focusLevel)}</p>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </>
+            )}
+          </div>
+        </ScrollArea>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function SubjectStudyDetailDialog({
+  open,
+  onOpenChange,
+  subject,
+  blocks,
+  monthYear,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  subject: Subject | null;
+  blocks: TimeBlock[];
+  monthYear: string;
+}) {
+  if (!subject) return null;
+  
+  const completedBlocks = blocks.filter(b => b.isCompleted);
+  const completedCount = completedBlocks.length;
+  const totalCount = blocks.length;
+  
+  const blocksByDate = blocks.reduce((acc, block) => {
+    if (!acc[block.blockDate]) {
+      acc[block.blockDate] = [];
+    }
+    acc[block.blockDate].push(block);
+    return acc;
+  }, {} as Record<string, TimeBlock[]>);
+  
+  const sortedDates = Object.keys(blocksByDate).sort();
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-w-2xl max-h-[80vh] overflow-hidden flex flex-col">
+        <DialogHeader>
+          <div className="flex items-center gap-2">
+            <div className="h-4 w-4 rounded-full" style={{ backgroundColor: subject.color || undefined }} />
+            <DialogTitle>{subject.name} - {monthYear} 학습 현황</DialogTitle>
+          </div>
+          <DialogDescription>
+            총 {totalCount}개 학습 블록 중 {completedCount}개 완료 ({totalCount > 0 ? Math.round((completedCount / totalCount) * 100) : 0}%)
+          </DialogDescription>
+        </DialogHeader>
+        <ScrollArea className="flex-1">
+          <div className="space-y-4 pr-4">
+            {sortedDates.length === 0 ? (
+              <p className="text-center text-muted-foreground py-8">이 과목의 학습 기록이 없습니다</p>
+            ) : (
+              sortedDates.map(dateStr => {
+                const dateBlocks = blocksByDate[dateStr].sort((a, b) => a.startTime.localeCompare(b.startTime));
+                const date = new Date(dateStr);
+                const dateLabel = date.toLocaleDateString("ko-KR", { month: "short", day: "numeric", weekday: "short" });
+                const dayCompleted = dateBlocks.filter(b => b.isCompleted).length;
+                
+                return (
+                  <div key={dateStr} className="space-y-2">
+                    <div className="flex items-center gap-2 sticky top-0 bg-background py-1">
+                      <span className="font-medium text-sm">{dateLabel}</span>
+                      <Badge variant="secondary" className="text-xs">
+                        {dayCompleted}/{dateBlocks.length}
+                      </Badge>
+                    </div>
+                    <div className="space-y-2 pl-2">
+                      {dateBlocks.map(block => (
+                        <div
+                          key={block.id}
+                          className={`p-3 border rounded-lg ${block.isCompleted ? "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800" : ""}`}
+                        >
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-medium">
+                              {block.startTime.slice(0, 5)} - {block.endTime.slice(0, 5)}
+                            </span>
+                            {block.isCompleted ? (
+                              <Badge variant="default" className="bg-green-600">완료</Badge>
+                            ) : (
+                              <Badge variant="secondary">미완료</Badge>
+                            )}
+                          </div>
+                          <p className="text-sm mt-1">{block.title}</p>
+                          {block.mission && (
+                            <p className="text-xs text-muted-foreground mt-1">미션: {block.mission}</p>
+                          )}
+                          {block.isCompleted && block.completedAmount && (
+                            <div className="mt-2 p-2 bg-muted/50 rounded text-xs space-y-1">
+                              <p><span className="font-medium">실제 학습:</span> {block.completedAmount}</p>
+                              {block.focusLevel && (
+                                <p><span className="font-medium">집중도:</span> {"★".repeat(block.focusLevel)}{"☆".repeat(5 - block.focusLevel)}</p>
+                              )}
+                              {block.difficulty && (
+                                <p><span className="font-medium">난이도:</span> {block.difficulty === "easy" ? "쉬움" : block.difficulty === "normal" ? "보통" : "어려움"}</p>
+                              )}
+                              {block.nextSteps && (
+                                <p><span className="font-medium">다음 할 일:</span> {block.nextSteps}</p>
+                              )}
+                            </div>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })
+            )}
+          </div>
+        </ScrollArea>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function WeeklyPlanTab({ subjects }: { subjects: Subject[] }) {
   const { toast } = useToast();
   const [currentWeekStart, setCurrentWeekStart] = useState(() => {
@@ -2036,6 +2284,8 @@ function WeeklyPlanTab({ subjects }: { subjects: Subject[] }) {
   
   const [weeklyGoal, setWeeklyGoal] = useState("");
   const [weeklyReflectionOpen, setWeeklyReflectionOpen] = useState(false);
+  const [selectedDayDate, setSelectedDayDate] = useState<Date | null>(null);
+  const [dayDetailOpen, setDayDetailOpen] = useState(false);
   
   const weekDates = getWeekDates(currentWeekStart);
   const dayNames = ["월", "화", "수", "목", "금", "토", "일"];
@@ -2218,7 +2468,11 @@ function WeeklyPlanTab({ subjects }: { subjects: Subject[] }) {
                 return (
                   <div
                     key={idx}
-                    className={`border rounded-lg p-2 min-h-[200px] ${isToday ? "border-primary bg-primary/5" : ""}`}
+                    className={`border rounded-lg p-2 min-h-[200px] cursor-pointer hover-elevate ${isToday ? "border-primary bg-primary/5" : ""}`}
+                    onClick={() => {
+                      setSelectedDayDate(date);
+                      setDayDetailOpen(true);
+                    }}
                     data-testid={`week-day-${idx}`}
                   >
                     <div className="text-center mb-2">
@@ -2254,6 +2508,14 @@ function WeeklyPlanTab({ subjects }: { subjects: Subject[] }) {
                 );
               })}
             </div>
+            
+            <DateDetailDialog
+              open={dayDetailOpen}
+              onOpenChange={setDayDetailOpen}
+              date={selectedDayDate}
+              blocks={selectedDayDate ? getBlocksForDate(selectedDayDate) : []}
+              subjects={subjects}
+            />
           </CardContent>
         </Card>
       </div>
@@ -2263,6 +2525,10 @@ function WeeklyPlanTab({ subjects }: { subjects: Subject[] }) {
 
 function MonthlyPlanTab({ subjects }: { subjects: Subject[] }) {
   const [currentMonth, setCurrentMonth] = useState(() => new Date());
+  const [selectedDayNum, setSelectedDayNum] = useState<number | null>(null);
+  const [dayDetailOpen, setDayDetailOpen] = useState(false);
+  const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
+  const [subjectDetailOpen, setSubjectDetailOpen] = useState(false);
   
   const year = currentMonth.getFullYear();
   const month = currentMonth.getMonth();
@@ -2376,9 +2642,18 @@ function MonthlyPlanTab({ subjects }: { subjects: Subject[] }) {
             </div>
             <div className="pt-4 border-t">
               <p className="text-sm font-medium mb-2">과목별 학습량</p>
+              <p className="text-xs text-muted-foreground mb-2">클릭하여 상세 보기</p>
               <div className="space-y-2">
                 {subjectStats.slice(0, 5).map(({ subject, total, rate }) => (
-                  <div key={subject.id} className="flex items-center gap-2">
+                  <div 
+                    key={subject.id} 
+                    className="flex items-center gap-2 cursor-pointer hover-elevate p-1 rounded"
+                    onClick={() => {
+                      setSelectedSubject(subject);
+                      setSubjectDetailOpen(true);
+                    }}
+                    data-testid={`subject-stat-${subject.id}`}
+                  >
                     <div className="h-2 w-2 rounded-full" style={{ backgroundColor: subject.color || undefined }} />
                     <span className="flex-1 text-xs truncate">{subject.name}</span>
                     <Badge variant="secondary" className="text-xs">{total}개</Badge>
@@ -2414,7 +2689,13 @@ function MonthlyPlanTab({ subjects }: { subjects: Subject[] }) {
                 return (
                   <div
                     key={i}
-                    className={`border rounded p-1 min-h-[60px] ${!isValidDay ? "bg-muted/20" : ""} ${isToday ? "border-primary bg-primary/5" : ""}`}
+                    className={`border rounded p-1 min-h-[60px] ${!isValidDay ? "bg-muted/20" : "cursor-pointer hover-elevate"} ${isToday ? "border-primary bg-primary/5" : ""}`}
+                    onClick={() => {
+                      if (isValidDay) {
+                        setSelectedDayNum(dayNum);
+                        setDayDetailOpen(true);
+                      }
+                    }}
                     data-testid={isValidDay ? `month-day-${dayNum}` : undefined}
                   >
                     {isValidDay && (
@@ -2435,6 +2716,22 @@ function MonthlyPlanTab({ subjects }: { subjects: Subject[] }) {
           </CardContent>
         </Card>
       </div>
+      
+      <DateDetailDialog
+        open={dayDetailOpen}
+        onOpenChange={setDayDetailOpen}
+        date={selectedDayNum ? new Date(year, month, selectedDayNum) : null}
+        blocks={selectedDayNum ? getBlocksForDate(selectedDayNum) : []}
+        subjects={subjects}
+      />
+      
+      <SubjectStudyDetailDialog
+        open={subjectDetailOpen}
+        onOpenChange={setSubjectDetailOpen}
+        subject={selectedSubject}
+        blocks={selectedSubject ? monthlyBlocks.filter(b => b.subjectId === selectedSubject.id) : []}
+        monthYear={`${year}년 ${month + 1}월`}
+      />
     </div>
   );
 }
