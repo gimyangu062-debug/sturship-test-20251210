@@ -111,6 +111,29 @@ Preferred communication style: Simple, everyday language.
 ## Integration Notes
 - **Google Calendar Integration**: User declined to use Replit's built-in Google Calendar connector. Manual OAuth2 integration with googleapis package will be implemented instead using user-provided credentials stored as secrets.
 
+### Metacognition Planner System
+- **Purpose**: Help students develop metacognitive skills by tracking their understanding predictions vs. actual performance
+- **Database Schema**: `metacognitionChecks` table with fields for subject, chapter, conceptName, checkType, studyMethod, predictedScore, actualScore, isVerified, verifiedAt, questions (jsonb), questionCount, correctCount
+- **Verification Questions**: Each concept can have associated verification questions with:
+    - Difficulty levels: 상 (hard), 중 (medium), 하 (easy)
+    - Formats: multiple-choice or short-answer
+    - Answer keys and optional explanations
+- **Features**:
+    - Self-assessment confidence prediction (1-5 scale)
+    - Verification questions with automatic scoring
+    - Calibration accuracy tracking (predicted vs. actual performance)
+    - Study method recommendations based on learning strategies
+- **Seed Data**: Comprehensive curriculum concepts from Korean, Math, English, and Korean History with verification questions
+
+## Recent Changes (November 25, 2025)
+- Added metacognition planner with verification questions feature
+- Created questions jsonb field in metacognitionChecks schema for storing verification problems
+- Implemented QuestionsPanel component for interactive question-answering experience
+- Added seed data with 30+ curriculum concepts covering all major subjects
+- Created difficulty-based question display (상/중/하) with color-coded badges
+- Implemented automatic score calculation based on question results
+- Connected questions completion to verification flow for seamless tracking
+
 ## Recent Changes (November 15, 2025)
 - Added learning resources section to learning test results page with accordion-based organization
 - Created comprehensive animal type guide page with both test types (4 types and 9 types)
