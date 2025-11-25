@@ -287,6 +287,26 @@ export const reviewSchedules = pgTable("review_schedules", {
   createdAt: text("created_at").notNull(),
 });
 
+// 메타인지 체크 테이블
+export const metacognitionChecks = pgTable("metacognition_checks", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  subjectId: varchar("subject_id"),
+  conceptName: text("concept_name").notNull(),
+  chapter: text("chapter"),
+  predictedScore: integer("predicted_score").notNull(), // 1-5 (자신감 예측)
+  actualScore: integer("actual_score"), // 1-5 (실제 테스트 결과)
+  checkType: text("check_type").notNull(), // "self-check", "quiz", "practice", "exam"
+  questionCount: integer("question_count"), // 문제 수
+  correctCount: integer("correct_count"), // 맞은 개수
+  studyMethod: text("study_method"), // 사용한 학습 방법
+  reflection: text("reflection"), // 학습 후 성찰
+  nextAction: text("next_action"), // 다음 액션 플랜
+  isVerified: integer("is_verified").default(0), // 실제 확인 완료 여부
+  verifiedAt: text("verified_at"),
+  createdAt: text("created_at").notNull(),
+});
+
 // 학습 전략 진행도 테이블
 export const strategyProgress = pgTable("strategy_progress", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
@@ -438,6 +458,12 @@ export const insertStrategyProgressSchema = createInsertSchema(strategyProgress)
   updatedAt: true,
 });
 
+export const insertMetacognitionCheckSchema = createInsertSchema(metacognitionChecks).omit({
+  id: true,
+  createdAt: true,
+  verifiedAt: true,
+});
+
 // Types
 export type Student = typeof students.$inferSelect;
 export type InsertStudent = z.infer<typeof insertStudentSchema>;
@@ -484,6 +510,8 @@ export type ReviewSchedule = typeof reviewSchedules.$inferSelect;
 export type InsertReviewSchedule = z.infer<typeof insertReviewScheduleSchema>;
 export type StrategyProgress = typeof strategyProgress.$inferSelect;
 export type InsertStrategyProgress = z.infer<typeof insertStrategyProgressSchema>;
+export type MetacognitionCheck = typeof metacognitionChecks.$inferSelect;
+export type InsertMetacognitionCheck = z.infer<typeof insertMetacognitionCheckSchema>;
 
 // 동물 유형 정의 (테스트1)
 export const animalTypes = [

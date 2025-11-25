@@ -62,7 +62,7 @@ import {
   type StrategyType,
   type StrategyLevel,
 } from "@/data/learning-strategies";
-import type { Subject, Timetable, StudyTodo, StudyRecord, TimeBlock, DailyPlan, Reflection, ReviewSchedule, StrategyProgress, UserTestResult } from "@shared/schema";
+import type { Subject, Timetable, StudyTodo, StudyRecord, TimeBlock, DailyPlan, Reflection, ReviewSchedule, StrategyProgress, UserTestResult, MetacognitionCheck } from "@shared/schema";
 import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -388,6 +388,10 @@ export default function Planner() {
           <TabsTrigger value="records" data-testid="tab-records">
             <ClipboardList className="h-4 w-4 mr-2" />
             학습 기록
+          </TabsTrigger>
+          <TabsTrigger value="metacognition" data-testid="tab-metacognition">
+            <Brain className="h-4 w-4 mr-2" />
+            메타인지
           </TabsTrigger>
         </TabsList>
 
@@ -1131,7 +1135,539 @@ export default function Planner() {
             </CardContent>
           </Card>
         </TabsContent>
+        
+        <TabsContent value="metacognition" className="space-y-4">
+          <MetacognitionTab subjects={subjects} />
+        </TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+function MetacognitionTab({ subjects }: { subjects: Subject[] }) {
+  const { toast } = useToast();
+  const [addCheckOpen, setAddCheckOpen] = useState(false);
+  const [verifyCheckOpen, setVerifyCheckOpen] = useState(false);
+  const [selectedCheck, setSelectedCheck] = useState<MetacognitionCheck | null>(null);
+  const [conceptName, setConceptName] = useState("");
+  const [chapter, setChapter] = useState("");
+  const [selectedSubjectId, setSelectedSubjectId] = useState("");
+  const [predictedScore, setPredictedScore] = useState(3);
+  const [checkType, setCheckType] = useState("self-check");
+  const [studyMethod, setStudyMethod] = useState("");
+
+  const { data: metacognitionChecks = [], isLoading } = useQuery<MetacognitionCheck[]>({
+    queryKey: ["/api/metacognition-checks"],
+  });
+
+  const createCheckMutation = useMutation({
+    mutationFn: async (data: {
+      conceptName: string;
+      chapter?: string;
+      subjectId?: string;
+      predictedScore: number;
+      checkType: string;
+      studyMethod?: string;
+    }) => {
+      const res = await apiRequest("POST", "/api/metacognition-checks", data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/metacognition-checks"] });
+      setAddCheckOpen(false);
+      resetForm();
+      toast({ title: "메타인지 체크가 추가되었습니다" });
+    },
+    onError: () => {
+      toast({ title: "추가 실패", variant: "destructive" });
+    },
+  });
+
+  const verifyCheckMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<MetacognitionCheck> }) => {
+      const res = await apiRequest("PATCH", `/api/metacognition-checks/${id}`, data);
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/metacognition-checks"] });
+      setVerifyCheckOpen(false);
+      setSelectedCheck(null);
+      toast({ title: "확인 결과가 저장되었습니다" });
+    },
+    onError: () => {
+      toast({ title: "저장 실패", variant: "destructive" });
+    },
+  });
+
+  const deleteCheckMutation = useMutation({
+    mutationFn: async (id: string) => {
+      await apiRequest("DELETE", `/api/metacognition-checks/${id}`);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/metacognition-checks"] });
+      toast({ title: "삭제되었습니다" });
+    },
+  });
+
+  const resetForm = () => {
+    setConceptName("");
+    setChapter("");
+    setSelectedSubjectId("");
+    setPredictedScore(3);
+    setCheckType("self-check");
+    setStudyMethod("");
+  };
+
+  const getConfidenceLabel = (score: number) => {
+    const labels = ["전혀 모름", "조금 알음", "보통", "잘 알음", "완벽히 이해"];
+    return labels[score - 1] || "";
+  };
+
+  const getAccuracyColor = (predicted: number, actual: number | null) => {
+    if (actual === null) return "text-muted-foreground";
+    const diff = Math.abs(predicted - actual);
+    if (diff === 0) return "text-green-600";
+    if (diff === 1) return "text-amber-600";
+    return "text-red-600";
+  };
+
+  const getAccuracyLabel = (predicted: number, actual: number | null) => {
+    if (actual === null) return "확인 필요";
+    const diff = Math.abs(predicted - actual);
+    if (diff === 0) return "정확한 예측";
+    if (diff === 1) return "거의 정확";
+    if (predicted > actual) return "과대평가";
+    return "과소평가";
+  };
+
+  const pendingChecks = metacognitionChecks.filter(c => c.isVerified === 0);
+  const verifiedChecks = metacognitionChecks.filter(c => c.isVerified === 1);
+
+  const calculateCalibrationScore = () => {
+    if (verifiedChecks.length === 0) return null;
+    const accurateCount = verifiedChecks.filter(c => 
+      c.actualScore !== null && Math.abs(c.predictedScore - c.actualScore) <= 1
+    ).length;
+    return Math.round((accurateCount / verifiedChecks.length) * 100);
+  };
+
+  const calibrationScore = calculateCalibrationScore();
+
+  return (
+    <div className="space-y-4">
+      <div className="grid gap-4 md:grid-cols-4">
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">총 체크 수</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-bold">{metacognitionChecks.length}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">확인 대기</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-bold text-amber-600">{pendingChecks.length}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">확인 완료</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-2xl font-bold text-green-600">{verifiedChecks.length}</p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm font-medium">예측 정확도</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className={`text-2xl font-bold ${calibrationScore !== null && calibrationScore >= 70 ? "text-green-600" : calibrationScore !== null && calibrationScore >= 50 ? "text-amber-600" : "text-muted-foreground"}`}>
+              {calibrationScore !== null ? `${calibrationScore}%` : "-"}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div>
+              <CardTitle className="flex items-center gap-2">
+                <Brain className="h-5 w-5" />
+                메타인지 플래너
+              </CardTitle>
+              <CardDescription>개념별 이해도를 예측하고 실제로 확인해보세요</CardDescription>
+            </div>
+            <Dialog open={addCheckOpen} onOpenChange={setAddCheckOpen}>
+              <DialogTrigger asChild>
+                <Button data-testid="button-add-metacognition">
+                  <Plus className="h-4 w-4 mr-2" />
+                  개념 추가
+                </Button>
+              </DialogTrigger>
+              <DialogContent>
+                <DialogHeader>
+                  <DialogTitle>새 개념 추가</DialogTitle>
+                  <DialogDescription>학습한 개념을 추가하고 자신감을 평가하세요</DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4 pt-4">
+                  <div className="space-y-2">
+                    <Label>과목</Label>
+                    <Select value={selectedSubjectId} onValueChange={setSelectedSubjectId}>
+                      <SelectTrigger data-testid="select-metacognition-subject">
+                        <SelectValue placeholder="과목 선택" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="none">과목 없음</SelectItem>
+                        {subjects.map((subject) => (
+                          <SelectItem key={subject.id} value={subject.id}>{subject.name}</SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>단원/챕터</Label>
+                    <Input
+                      value={chapter}
+                      onChange={(e) => setChapter(e.target.value)}
+                      placeholder="예: 1단원, Chapter 3"
+                      data-testid="input-metacognition-chapter"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>개념명 *</Label>
+                    <Input
+                      value={conceptName}
+                      onChange={(e) => setConceptName(e.target.value)}
+                      placeholder="예: 이차방정식의 근의 공식"
+                      data-testid="input-metacognition-concept"
+                    />
+                  </div>
+                  <div className="space-y-2">
+                    <Label>체크 유형</Label>
+                    <Select value={checkType} onValueChange={setCheckType}>
+                      <SelectTrigger data-testid="select-metacognition-type">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="self-check">자기 점검</SelectItem>
+                        <SelectItem value="quiz">퀴즈</SelectItem>
+                        <SelectItem value="practice">연습 문제</SelectItem>
+                        <SelectItem value="exam">시험</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+                  <div className="space-y-2">
+                    <Label>학습 방법</Label>
+                    <Input
+                      value={studyMethod}
+                      onChange={(e) => setStudyMethod(e.target.value)}
+                      placeholder="예: 교과서 읽기, 문제 풀기"
+                      data-testid="input-metacognition-method"
+                    />
+                  </div>
+                  <div className="space-y-3">
+                    <Label>나의 자신감 예측: {getConfidenceLabel(predictedScore)} ({predictedScore}/5)</Label>
+                    <Slider
+                      value={[predictedScore]}
+                      onValueChange={(v) => setPredictedScore(v[0])}
+                      min={1}
+                      max={5}
+                      step={1}
+                      className="py-2"
+                      data-testid="slider-metacognition-predicted"
+                    />
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span>전혀 모름</span>
+                      <span>완벽히 이해</span>
+                    </div>
+                  </div>
+                  <Button
+                    className="w-full"
+                    onClick={() => createCheckMutation.mutate({
+                      conceptName,
+                      chapter: chapter || undefined,
+                      subjectId: selectedSubjectId && selectedSubjectId !== "none" ? selectedSubjectId : undefined,
+                      predictedScore,
+                      checkType,
+                      studyMethod: studyMethod || undefined,
+                    })}
+                    disabled={!conceptName || createCheckMutation.isPending}
+                    data-testid="button-submit-metacognition"
+                  >
+                    {createCheckMutation.isPending ? "추가 중..." : "추가하기"}
+                  </Button>
+                </div>
+              </DialogContent>
+            </Dialog>
+          </div>
+        </CardHeader>
+        <CardContent>
+          {isLoading ? (
+            <p className="text-center text-muted-foreground py-8">로딩 중...</p>
+          ) : metacognitionChecks.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              <Brain className="h-12 w-12 mx-auto mb-4 opacity-50" />
+              <p>아직 추가된 개념이 없습니다</p>
+              <p className="text-sm mt-1">개념을 추가하고 자신감을 평가해보세요</p>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              {pendingChecks.length > 0 && (
+                <div>
+                  <h3 className="font-medium mb-3 flex items-center gap-2">
+                    <AlertCircle className="h-4 w-4 text-amber-500" />
+                    확인 대기 중 ({pendingChecks.length})
+                  </h3>
+                  <div className="space-y-2">
+                    {pendingChecks.map((check) => {
+                      const subject = subjects.find(s => s.id === check.subjectId);
+                      return (
+                        <div
+                          key={check.id}
+                          className="flex items-center justify-between p-3 rounded-lg border hover-elevate cursor-pointer"
+                          onClick={() => {
+                            setSelectedCheck(check);
+                            setVerifyCheckOpen(true);
+                          }}
+                          data-testid={`metacognition-check-${check.id}`}
+                        >
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2">
+                              {subject && (
+                                <Badge variant="outline" style={{ borderColor: subject.color || undefined, color: subject.color || undefined }}>
+                                  {subject.name}
+                                </Badge>
+                              )}
+                              {check.chapter && (
+                                <Badge variant="secondary" className="text-xs">{check.chapter}</Badge>
+                              )}
+                            </div>
+                            <p className="font-medium mt-1">{check.conceptName}</p>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              예측: {getConfidenceLabel(check.predictedScore)} ({check.predictedScore}/5)
+                            </p>
+                          </div>
+                          <Button variant="outline" size="sm" data-testid={`button-verify-${check.id}`}>
+                            확인하기
+                          </Button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {verifiedChecks.length > 0 && (
+                <div>
+                  <h3 className="font-medium mb-3 flex items-center gap-2">
+                    <CheckCircle2 className="h-4 w-4 text-green-500" />
+                    확인 완료 ({verifiedChecks.length})
+                  </h3>
+                  <div className="space-y-2">
+                    {verifiedChecks.map((check) => {
+                      const subject = subjects.find(s => s.id === check.subjectId);
+                      return (
+                        <div
+                          key={check.id}
+                          className="flex items-center justify-between p-3 rounded-lg border"
+                          data-testid={`metacognition-verified-${check.id}`}
+                        >
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2">
+                              {subject && (
+                                <Badge variant="outline" style={{ borderColor: subject.color || undefined, color: subject.color || undefined }}>
+                                  {subject.name}
+                                </Badge>
+                              )}
+                              {check.chapter && (
+                                <Badge variant="secondary" className="text-xs">{check.chapter}</Badge>
+                              )}
+                              <Badge className={getAccuracyColor(check.predictedScore, check.actualScore)}>
+                                {getAccuracyLabel(check.predictedScore, check.actualScore)}
+                              </Badge>
+                            </div>
+                            <p className="font-medium mt-1">{check.conceptName}</p>
+                            <div className="flex gap-4 text-xs text-muted-foreground mt-1">
+                              <span>예측: {check.predictedScore}/5</span>
+                              <span>실제: {check.actualScore}/5</span>
+                              {check.questionCount && check.correctCount !== null && (
+                                <span>정답률: {check.correctCount}/{check.questionCount}</span>
+                              )}
+                            </div>
+                            {check.reflection && (
+                              <p className="text-xs mt-2 bg-muted/50 p-2 rounded">{check.reflection}</p>
+                            )}
+                          </div>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              deleteCheckMutation.mutate(check.id);
+                            }}
+                            data-testid={`button-delete-metacognition-${check.id}`}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={verifyCheckOpen} onOpenChange={setVerifyCheckOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>이해도 확인</DialogTitle>
+            <DialogDescription>
+              {selectedCheck?.conceptName}에 대한 실제 이해도를 확인하세요
+            </DialogDescription>
+          </DialogHeader>
+          {selectedCheck && (
+            <VerifyCheckForm
+              check={selectedCheck}
+              onSubmit={(data) => {
+                verifyCheckMutation.mutate({
+                  id: selectedCheck.id,
+                  data: {
+                    ...data,
+                    isVerified: 1,
+                    verifiedAt: new Date().toISOString(),
+                  },
+                });
+              }}
+              isPending={verifyCheckMutation.isPending}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function VerifyCheckForm({
+  check,
+  onSubmit,
+  isPending,
+}: {
+  check: MetacognitionCheck;
+  onSubmit: (data: Partial<MetacognitionCheck>) => void;
+  isPending: boolean;
+}) {
+  const [actualScore, setActualScore] = useState(check.predictedScore);
+  const [questionCount, setQuestionCount] = useState<number | undefined>(undefined);
+  const [correctCount, setCorrectCount] = useState<number | undefined>(undefined);
+  const [reflection, setReflection] = useState("");
+  const [nextAction, setNextAction] = useState("");
+
+  const getConfidenceLabel = (score: number) => {
+    const labels = ["전혀 모름", "조금 알음", "보통", "잘 알음", "완벽히 이해"];
+    return labels[score - 1] || "";
+  };
+
+  const getDiff = () => {
+    const diff = check.predictedScore - actualScore;
+    if (diff === 0) return { label: "정확히 예측했어요!", color: "text-green-600" };
+    if (diff > 0) return { label: `${diff}점 과대평가했어요`, color: "text-amber-600" };
+    return { label: `${Math.abs(diff)}점 과소평가했어요`, color: "text-blue-600" };
+  };
+
+  const diffInfo = getDiff();
+
+  return (
+    <div className="space-y-4 pt-4">
+      <div className="p-3 rounded-lg bg-muted/50">
+        <p className="text-sm text-muted-foreground">예측한 자신감</p>
+        <p className="font-medium">{getConfidenceLabel(check.predictedScore)} ({check.predictedScore}/5)</p>
+      </div>
+
+      <div className="space-y-3">
+        <Label>실제 이해도: {getConfidenceLabel(actualScore)} ({actualScore}/5)</Label>
+        <Slider
+          value={[actualScore]}
+          onValueChange={(v) => setActualScore(v[0])}
+          min={1}
+          max={5}
+          step={1}
+          className="py-2"
+          data-testid="slider-actual-score"
+        />
+        <div className="flex justify-between text-xs text-muted-foreground">
+          <span>전혀 모름</span>
+          <span>완벽히 이해</span>
+        </div>
+        <p className={`text-sm font-medium ${diffInfo.color}`}>{diffInfo.label}</p>
+      </div>
+
+      {(check.checkType === "quiz" || check.checkType === "practice" || check.checkType === "exam") && (
+        <div className="grid grid-cols-2 gap-4">
+          <div className="space-y-2">
+            <Label>총 문제 수</Label>
+            <Input
+              type="number"
+              value={questionCount ?? ""}
+              onChange={(e) => setQuestionCount(e.target.value ? parseInt(e.target.value) : undefined)}
+              placeholder="예: 10"
+              data-testid="input-question-count"
+            />
+          </div>
+          <div className="space-y-2">
+            <Label>맞은 개수</Label>
+            <Input
+              type="number"
+              value={correctCount ?? ""}
+              onChange={(e) => setCorrectCount(e.target.value ? parseInt(e.target.value) : undefined)}
+              placeholder="예: 7"
+              data-testid="input-correct-count"
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="space-y-2">
+        <Label>성찰 기록</Label>
+        <Textarea
+          value={reflection}
+          onChange={(e) => setReflection(e.target.value)}
+          placeholder="왜 예측이 맞았거나 틀렸는지 생각해보세요..."
+          data-testid="textarea-reflection"
+        />
+      </div>
+
+      <div className="space-y-2">
+        <Label>다음 액션</Label>
+        <Textarea
+          value={nextAction}
+          onChange={(e) => setNextAction(e.target.value)}
+          placeholder="이 개념을 더 잘 이해하기 위해 무엇을 할지 적어보세요..."
+          data-testid="textarea-next-action"
+        />
+      </div>
+
+      <Button
+        className="w-full"
+        onClick={() => onSubmit({
+          actualScore,
+          questionCount,
+          correctCount,
+          reflection: reflection || undefined,
+          nextAction: nextAction || undefined,
+        })}
+        disabled={isPending}
+        data-testid="button-submit-verify"
+      >
+        {isPending ? "저장 중..." : "확인 완료"}
+      </Button>
     </div>
   );
 }

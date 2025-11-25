@@ -1565,6 +1565,77 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Metacognition Checks API
+  app.get("/api/metacognition-checks", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const checks = await storage.getMetacognitionChecksByUser(userId);
+      res.json(checks);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch metacognition checks" });
+    }
+  });
+
+  app.get("/api/metacognition-checks/subject/:subjectId", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const { subjectId } = req.params;
+      const checks = await storage.getMetacognitionChecksBySubject(userId, subjectId);
+      res.json(checks);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch metacognition checks by subject" });
+    }
+  });
+
+  app.get("/api/metacognition-checks/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const check = await storage.getMetacognitionCheckById(id);
+      if (!check) {
+        return res.status(404).json({ error: "Metacognition check not found" });
+      }
+      res.json(check);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch metacognition check" });
+    }
+  });
+
+  app.post("/api/metacognition-checks", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const check = await storage.createMetacognitionCheck({
+        userId,
+        ...req.body,
+      });
+      res.status(201).json(check);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to create metacognition check" });
+    }
+  });
+
+  app.patch("/api/metacognition-checks/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const check = await storage.updateMetacognitionCheck(id, req.body);
+      if (!check) {
+        return res.status(404).json({ error: "Metacognition check not found" });
+      }
+      res.json(check);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update metacognition check" });
+    }
+  });
+
+  app.delete("/api/metacognition-checks/:id", async (req, res) => {
+    try {
+      const { id } = req.params;
+      await storage.deleteMetacognitionCheck(id);
+      res.status(204).send();
+    } catch (error) {
+      res.status(500).json({ error: "Failed to delete metacognition check" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

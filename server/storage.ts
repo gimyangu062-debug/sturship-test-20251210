@@ -43,6 +43,8 @@ import {
   type InsertReviewSchedule,
   type StrategyProgress,
   type InsertStrategyProgress,
+  type MetacognitionCheck,
+  type InsertMetacognitionCheck,
   students,
   animalTest1Results,
   animalTest2Results,
@@ -65,6 +67,7 @@ import {
   reflections,
   reviewSchedules,
   strategyProgress,
+  metacognitionChecks,
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
@@ -248,6 +251,14 @@ export interface IStorage {
   getStrategyProgressByUser(userId: string): Promise<StrategyProgress | undefined>;
   createStrategyProgress(progress: InsertStrategyProgress): Promise<StrategyProgress>;
   updateStrategyProgress(userId: string, data: Partial<StrategyProgress>): Promise<StrategyProgress | undefined>;
+
+  // Metacognition Checks
+  getMetacognitionChecksByUser(userId: string): Promise<MetacognitionCheck[]>;
+  getMetacognitionChecksBySubject(userId: string, subjectId: string): Promise<MetacognitionCheck[]>;
+  getMetacognitionCheckById(id: string): Promise<MetacognitionCheck | undefined>;
+  createMetacognitionCheck(check: InsertMetacognitionCheck): Promise<MetacognitionCheck>;
+  updateMetacognitionCheck(id: string, data: Partial<MetacognitionCheck>): Promise<MetacognitionCheck | undefined>;
+  deleteMetacognitionCheck(id: string): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -938,6 +949,26 @@ export class MemStorage implements IStorage {
   }
   async updateStrategyProgress(_userId: string, _data: Partial<StrategyProgress>): Promise<StrategyProgress | undefined> {
     return undefined;
+  }
+
+  // Metacognition Checks (stub implementation)
+  async getMetacognitionChecksByUser(_userId: string): Promise<MetacognitionCheck[]> {
+    return [];
+  }
+  async getMetacognitionChecksBySubject(_userId: string, _subjectId: string): Promise<MetacognitionCheck[]> {
+    return [];
+  }
+  async getMetacognitionCheckById(_id: string): Promise<MetacognitionCheck | undefined> {
+    return undefined;
+  }
+  async createMetacognitionCheck(_check: InsertMetacognitionCheck): Promise<MetacognitionCheck> {
+    throw new Error("Not implemented in MemStorage");
+  }
+  async updateMetacognitionCheck(_id: string, _data: Partial<MetacognitionCheck>): Promise<MetacognitionCheck | undefined> {
+    return undefined;
+  }
+  async deleteMetacognitionCheck(_id: string): Promise<boolean> {
+    return false;
   }
 }
 
@@ -1818,6 +1849,60 @@ export class DbStorage implements IStorage {
     const updatedData = { ...data, updatedAt: new Date().toISOString() };
     await db.update(strategyProgress).set(updatedData).where(eq(strategyProgress.userId, userId));
     return await this.getStrategyProgressByUser(userId);
+  }
+
+  // Metacognition Checks
+  async getMetacognitionChecksByUser(userId: string): Promise<MetacognitionCheck[]> {
+    return await db.select().from(metacognitionChecks).where(eq(metacognitionChecks.userId, userId));
+  }
+
+  async getMetacognitionChecksBySubject(userId: string, subjectId: string): Promise<MetacognitionCheck[]> {
+    return await db.select().from(metacognitionChecks).where(
+      and(
+        eq(metacognitionChecks.userId, userId),
+        eq(metacognitionChecks.subjectId, subjectId)
+      )
+    );
+  }
+
+  async getMetacognitionCheckById(id: string): Promise<MetacognitionCheck | undefined> {
+    const result = await db.select().from(metacognitionChecks).where(eq(metacognitionChecks.id, id));
+    return result[0];
+  }
+
+  async createMetacognitionCheck(insertCheck: InsertMetacognitionCheck): Promise<MetacognitionCheck> {
+    const id = randomUUID();
+    const now = new Date().toISOString();
+    const check: MetacognitionCheck = {
+      id,
+      userId: insertCheck.userId,
+      subjectId: insertCheck.subjectId ?? null,
+      conceptName: insertCheck.conceptName,
+      chapter: insertCheck.chapter ?? null,
+      predictedScore: insertCheck.predictedScore,
+      actualScore: insertCheck.actualScore ?? null,
+      checkType: insertCheck.checkType,
+      questionCount: insertCheck.questionCount ?? null,
+      correctCount: insertCheck.correctCount ?? null,
+      studyMethod: insertCheck.studyMethod ?? null,
+      reflection: insertCheck.reflection ?? null,
+      nextAction: insertCheck.nextAction ?? null,
+      isVerified: insertCheck.isVerified ?? 0,
+      verifiedAt: null,
+      createdAt: now,
+    };
+    await db.insert(metacognitionChecks).values(check);
+    return check;
+  }
+
+  async updateMetacognitionCheck(id: string, data: Partial<MetacognitionCheck>): Promise<MetacognitionCheck | undefined> {
+    await db.update(metacognitionChecks).set(data).where(eq(metacognitionChecks.id, id));
+    return await this.getMetacognitionCheckById(id);
+  }
+
+  async deleteMetacognitionCheck(id: string): Promise<boolean> {
+    await db.delete(metacognitionChecks).where(eq(metacognitionChecks.id, id));
+    return true;
   }
 }
 
