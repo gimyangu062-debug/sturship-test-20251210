@@ -38,7 +38,7 @@ import {
 } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
-import { Plus, ArrowLeft, Pencil, Trash2, BookOpen } from "lucide-react";
+import { Plus, ArrowLeft, Pencil, Trash2, BookOpen, Umbrella, Snowflake } from "lucide-react";
 import { useState } from "react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -362,6 +362,31 @@ export default function SubjectDetail() {
       </div>
 
       <div className="space-y-6">
+        {/* 학사일정 안내 */}
+        <Card className="bg-muted/30">
+          <CardContent className="p-4">
+            <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
+              <span className="font-medium">학사일정</span>
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className="bg-blue-50 dark:bg-blue-900/20">1학기</Badge>
+                <span>3월 ~ 6월</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Umbrella className="h-4 w-4 text-yellow-500" />
+                <span>여름방학 7~8월</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Badge variant="outline" className="bg-green-50 dark:bg-green-900/20">2학기</Badge>
+                <span>8월 ~ 12월</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Snowflake className="h-4 w-4 text-blue-400" />
+                <span>겨울방학 12~2월</span>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+
         {Object.keys(groupedContents).length === 0 ? (
           <Card>
             <CardContent className="p-12 text-center">
@@ -376,14 +401,33 @@ export default function SubjectDetail() {
             </CardContent>
           </Card>
         ) : (
-          Object.entries(groupedContents).map(([semester, semesterContents]) => (
-            <Card key={semester} data-testid={`card-semester-${semester}`}>
+          <>
+          {Object.entries(groupedContents).map(([semester, semesterContents], index) => (
+            <div key={semester}>
+              {/* 학기 사이에 방학 표시 */}
+              {index === 1 && (
+                <Card className="mb-6 bg-gradient-to-r from-yellow-50 to-orange-50 dark:from-yellow-900/20 dark:to-orange-900/20 border-yellow-200 dark:border-yellow-800">
+                  <CardContent className="p-6 text-center">
+                    <div className="flex items-center justify-center gap-3">
+                      <Umbrella className="h-6 w-6 text-yellow-500" />
+                      <span className="text-lg font-medium">여름방학</span>
+                      <Badge variant="outline" className="bg-yellow-100 dark:bg-yellow-900/30 border-yellow-300">
+                        7월 21일 ~ 8월 24일
+                      </Badge>
+                    </div>
+                  </CardContent>
+                </Card>
+              )}
+              <Card data-testid={`card-semester-${semester}`}>
               <CardHeader>
                 <div className="flex items-center gap-3">
                   <Badge variant="default" className="text-base px-3 py-1">
-                    {semester}
+                    {semester.includes('1') ? '1학기' : '2학기'}
                   </Badge>
                   <CardTitle className="text-xl">총 {semesterContents.length}주차</CardTitle>
+                  <span className="text-sm text-muted-foreground">
+                    ({semester.includes('1') ? '3월 ~ 6월' : '8월 ~ 12월'})
+                  </span>
                 </div>
               </CardHeader>
               <CardContent>
@@ -395,7 +439,11 @@ export default function SubjectDetail() {
                         data-testid={`accordion-trigger-week-${content.week}`}
                       >
                         <div className="flex items-center gap-3 flex-1">
-                          <Badge variant="outline">{content.week}주차</Badge>
+                          <Badge variant="outline" className="min-w-fit">
+                            {(content as any).weekLabel 
+                              ? `${(content as any).weekLabel} (${(content as any).dateRange || ''})` 
+                              : `${content.week}주차`}
+                          </Badge>
                           <span className="text-left font-medium">{content.title}</span>
                         </div>
                       </AccordionTrigger>
@@ -453,7 +501,22 @@ export default function SubjectDetail() {
                 </Accordion>
               </CardContent>
             </Card>
-          ))
+            </div>
+          ))}
+          
+          {/* 학기 종료 후 겨울방학 표시 */}
+          <Card className="bg-gradient-to-r from-blue-50 to-cyan-50 dark:from-blue-900/20 dark:to-cyan-900/20 border-blue-200 dark:border-blue-800">
+            <CardContent className="p-6 text-center">
+              <div className="flex items-center justify-center gap-3">
+                <Snowflake className="h-6 w-6 text-blue-400" />
+                <span className="text-lg font-medium">겨울방학</span>
+                <Badge variant="outline" className="bg-blue-100 dark:bg-blue-900/30 border-blue-300">
+                  12월 15일 ~ 2월 28일
+                </Badge>
+              </div>
+            </CardContent>
+          </Card>
+          </>
         )}
       </div>
     </div>
