@@ -366,22 +366,22 @@ export default function SubjectDetail() {
         <Card className="bg-muted/30">
           <CardContent className="p-4">
             <div className="flex flex-wrap items-center gap-4 text-sm text-muted-foreground">
-              <span className="font-medium">학사일정</span>
+              <span className="font-medium">학사일정 (20주/학기)</span>
               <div className="flex items-center gap-2">
                 <Badge variant="outline" className="bg-blue-50 dark:bg-blue-900/20">1학기</Badge>
-                <span>3월 ~ 6월</span>
+                <span>3/3 ~ 7/18</span>
               </div>
               <div className="flex items-center gap-2">
                 <Umbrella className="h-4 w-4 text-yellow-500" />
-                <span>여름방학 7~8월</span>
+                <span>여름방학 7/21~8/8</span>
               </div>
               <div className="flex items-center gap-2">
                 <Badge variant="outline" className="bg-green-50 dark:bg-green-900/20">2학기</Badge>
-                <span>8월 ~ 12월</span>
+                <span>8/11 ~ 12/26</span>
               </div>
               <div className="flex items-center gap-2">
                 <Snowflake className="h-4 w-4 text-blue-400" />
-                <span>겨울방학 12~2월</span>
+                <span>겨울방학 12/29~2/28</span>
               </div>
             </div>
           </CardContent>
@@ -412,7 +412,7 @@ export default function SubjectDetail() {
                       <Umbrella className="h-6 w-6 text-yellow-500" />
                       <span className="text-lg font-medium">여름방학</span>
                       <Badge variant="outline" className="bg-yellow-100 dark:bg-yellow-900/30 border-yellow-300">
-                        7월 21일 ~ 8월 24일
+                        7월 21일 ~ 8월 8일
                       </Badge>
                     </div>
                   </CardContent>
@@ -426,7 +426,7 @@ export default function SubjectDetail() {
                   </Badge>
                   <CardTitle className="text-xl">총 {semesterContents.length}주차</CardTitle>
                   <span className="text-sm text-muted-foreground">
-                    ({semester.includes('1') ? '3월 ~ 6월' : '8월 ~ 12월'})
+                    ({semester.includes('1') ? '3/3 ~ 7/18' : '8/11 ~ 12/26'})
                   </span>
                 </div>
               </CardHeader>
@@ -511,7 +511,7 @@ export default function SubjectDetail() {
                 <Snowflake className="h-6 w-6 text-blue-400" />
                 <span className="text-lg font-medium">겨울방학</span>
                 <Badge variant="outline" className="bg-blue-100 dark:bg-blue-900/30 border-blue-300">
-                  12월 15일 ~ 2월 28일
+                  12월 29일 ~ 2월 28일
                 </Badge>
               </div>
             </CardContent>
