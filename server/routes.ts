@@ -487,14 +487,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
-  // User Test Result API Routes
+  // User Test Result API Routes (supporting both singular and plural endpoints)
   app.get("/api/user-test-result", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";
 
       const result = await storage.getUserTestResult(userId);
       if (!result) {
-        return res.status(404).json({ error: "Test result not found" });
+        return res.json(null);
+      }
+
+      res.json(result);
+    } catch (error) {
+      console.error("Error fetching test result:", error);
+      res.status(500).json({ error: "Failed to fetch test result" });
+    }
+  });
+  
+  app.get("/api/user-test-results", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+
+      const result = await storage.getUserTestResult(userId);
+      if (!result) {
+        return res.json(null);
       }
 
       res.json(result);
