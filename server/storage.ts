@@ -33,6 +33,14 @@ import {
   type InsertUserTestResult,
   type WeeklyContent,
   type InsertWeeklyContent,
+  type DailyPlan,
+  type InsertDailyPlan,
+  type TimeBlock,
+  type InsertTimeBlock,
+  type Reflection,
+  type InsertReflection,
+  type ReviewSchedule,
+  type InsertReviewSchedule,
   students,
   animalTest1Results,
   animalTest2Results,
@@ -50,6 +58,10 @@ import {
   studyRecords,
   userTestResults,
   weeklyContents,
+  dailyPlans,
+  timeBlocks,
+  reflections,
+  reviewSchedules,
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
@@ -202,6 +214,32 @@ export interface IStorage {
   createWeeklyContent(content: InsertWeeklyContent): Promise<WeeklyContent>;
   updateWeeklyContent(id: string, data: Partial<WeeklyContent>): Promise<WeeklyContent | undefined>;
   deleteWeeklyContent(id: string): Promise<boolean>;
+
+  // Daily Plans
+  getDailyPlanByUserAndDate(userId: string, date: string): Promise<DailyPlan | undefined>;
+  createDailyPlan(plan: InsertDailyPlan): Promise<DailyPlan>;
+  updateDailyPlan(id: string, data: Partial<DailyPlan>): Promise<DailyPlan | undefined>;
+
+  // Time Blocks
+  getTimeBlocksByUserAndDate(userId: string, date: string): Promise<TimeBlock[]>;
+  getTimeBlockById(id: string): Promise<TimeBlock | undefined>;
+  createTimeBlock(block: InsertTimeBlock): Promise<TimeBlock>;
+  updateTimeBlock(id: string, data: Partial<TimeBlock>): Promise<TimeBlock | undefined>;
+  deleteTimeBlock(id: string): Promise<boolean>;
+
+  // Reflections
+  getReflectionsByUser(userId: string): Promise<Reflection[]>;
+  getReflectionByUserAndDate(userId: string, date: string, type: string): Promise<Reflection | undefined>;
+  createReflection(reflection: InsertReflection): Promise<Reflection>;
+  updateReflection(id: string, data: Partial<Reflection>): Promise<Reflection | undefined>;
+
+  // Review Schedules
+  getReviewSchedulesByUser(userId: string): Promise<ReviewSchedule[]>;
+  getReviewSchedulesByDate(userId: string, date: string): Promise<ReviewSchedule[]>;
+  createReviewSchedule(schedule: InsertReviewSchedule): Promise<ReviewSchedule>;
+  createBulkReviewSchedules(schedules: InsertReviewSchedule[]): Promise<ReviewSchedule[]>;
+  updateReviewSchedule(id: string, data: Partial<ReviewSchedule>): Promise<ReviewSchedule | undefined>;
+  deleteReviewSchedule(id: string): Promise<boolean>;
 }
 
 export class MemStorage implements IStorage {
@@ -796,6 +834,8 @@ export class MemStorage implements IStorage {
       subjectId: insertContent.subjectId,
       semester: insertContent.semester,
       week: insertContent.week,
+      weekLabel: insertContent.weekLabel ?? null,
+      dateRange: insertContent.dateRange ?? null,
       title: insertContent.title,
       content: insertContent.content ?? null,
       objectives: insertContent.objectives ?? null,
@@ -817,6 +857,68 @@ export class MemStorage implements IStorage {
 
   async deleteWeeklyContent(id: string): Promise<boolean> {
     return this.weeklyContents.delete(id);
+  }
+
+  // Daily Plans (stub implementation)
+  async getDailyPlanByUserAndDate(_userId: string, _date: string): Promise<DailyPlan | undefined> {
+    return undefined;
+  }
+  async createDailyPlan(_plan: InsertDailyPlan): Promise<DailyPlan> {
+    throw new Error("Not implemented in MemStorage");
+  }
+  async updateDailyPlan(_id: string, _data: Partial<DailyPlan>): Promise<DailyPlan | undefined> {
+    return undefined;
+  }
+
+  // Time Blocks (stub implementation)
+  async getTimeBlocksByUserAndDate(_userId: string, _date: string): Promise<TimeBlock[]> {
+    return [];
+  }
+  async getTimeBlockById(_id: string): Promise<TimeBlock | undefined> {
+    return undefined;
+  }
+  async createTimeBlock(_block: InsertTimeBlock): Promise<TimeBlock> {
+    throw new Error("Not implemented in MemStorage");
+  }
+  async updateTimeBlock(_id: string, _data: Partial<TimeBlock>): Promise<TimeBlock | undefined> {
+    return undefined;
+  }
+  async deleteTimeBlock(_id: string): Promise<boolean> {
+    return false;
+  }
+
+  // Reflections (stub implementation)
+  async getReflectionsByUser(_userId: string): Promise<Reflection[]> {
+    return [];
+  }
+  async getReflectionByUserAndDate(_userId: string, _date: string, _type: string): Promise<Reflection | undefined> {
+    return undefined;
+  }
+  async createReflection(_reflection: InsertReflection): Promise<Reflection> {
+    throw new Error("Not implemented in MemStorage");
+  }
+  async updateReflection(_id: string, _data: Partial<Reflection>): Promise<Reflection | undefined> {
+    return undefined;
+  }
+
+  // Review Schedules (stub implementation)
+  async getReviewSchedulesByUser(_userId: string): Promise<ReviewSchedule[]> {
+    return [];
+  }
+  async getReviewSchedulesByDate(_userId: string, _date: string): Promise<ReviewSchedule[]> {
+    return [];
+  }
+  async createReviewSchedule(_schedule: InsertReviewSchedule): Promise<ReviewSchedule> {
+    throw new Error("Not implemented in MemStorage");
+  }
+  async createBulkReviewSchedules(_schedules: InsertReviewSchedule[]): Promise<ReviewSchedule[]> {
+    return [];
+  }
+  async updateReviewSchedule(_id: string, _data: Partial<ReviewSchedule>): Promise<ReviewSchedule | undefined> {
+    return undefined;
+  }
+  async deleteReviewSchedule(_id: string): Promise<boolean> {
+    return false;
   }
 }
 
@@ -1440,6 +1542,8 @@ export class DbStorage implements IStorage {
       subjectId: insertContent.subjectId,
       semester: insertContent.semester,
       week: insertContent.week,
+      weekLabel: insertContent.weekLabel ?? null,
+      dateRange: insertContent.dateRange ?? null,
       title: insertContent.title,
       content: insertContent.content ?? null,
       objectives: insertContent.objectives ?? null,
@@ -1462,6 +1566,196 @@ export class DbStorage implements IStorage {
 
   async deleteWeeklyContent(id: string): Promise<boolean> {
     await db.delete(weeklyContents).where(eq(weeklyContents.id, id));
+    return true;
+  }
+
+  // Daily Plans
+  async getDailyPlanByUserAndDate(userId: string, date: string): Promise<DailyPlan | undefined> {
+    const result = await db.select().from(dailyPlans).where(
+      and(eq(dailyPlans.userId, userId), eq(dailyPlans.planDate, date))
+    );
+    return result[0];
+  }
+
+  async createDailyPlan(insertPlan: InsertDailyPlan): Promise<DailyPlan> {
+    const id = randomUUID();
+    const now = new Date().toISOString();
+    const plan: DailyPlan = {
+      id,
+      userId: insertPlan.userId,
+      planDate: insertPlan.planDate,
+      top3Tasks: insertPlan.top3Tasks ?? null,
+      bufferStart: insertPlan.bufferStart ?? null,
+      bufferEnd: insertPlan.bufferEnd ?? null,
+      bufferNote: insertPlan.bufferNote ?? null,
+      createdAt: now,
+    };
+    await db.insert(dailyPlans).values(plan);
+    return plan;
+  }
+
+  async updateDailyPlan(id: string, data: Partial<DailyPlan>): Promise<DailyPlan | undefined> {
+    const result = await db.update(dailyPlans).set(data).where(eq(dailyPlans.id, id)).returning();
+    return result[0];
+  }
+
+  // Time Blocks
+  async getTimeBlocksByUserAndDate(userId: string, date: string): Promise<TimeBlock[]> {
+    return db.select().from(timeBlocks).where(
+      and(eq(timeBlocks.userId, userId), eq(timeBlocks.blockDate, date))
+    );
+  }
+
+  async getTimeBlockById(id: string): Promise<TimeBlock | undefined> {
+    const result = await db.select().from(timeBlocks).where(eq(timeBlocks.id, id));
+    return result[0];
+  }
+
+  async createTimeBlock(insertBlock: InsertTimeBlock): Promise<TimeBlock> {
+    const id = randomUUID();
+    const now = new Date().toISOString();
+    const block: TimeBlock = {
+      id,
+      userId: insertBlock.userId,
+      dailyPlanId: insertBlock.dailyPlanId ?? null,
+      subjectId: insertBlock.subjectId ?? null,
+      blockDate: insertBlock.blockDate,
+      startTime: insertBlock.startTime,
+      endTime: insertBlock.endTime,
+      title: insertBlock.title,
+      mission: insertBlock.mission ?? null,
+      isBuffer: insertBlock.isBuffer ?? 0,
+      isCompleted: insertBlock.isCompleted ?? 0,
+      actualStartTime: insertBlock.actualStartTime ?? null,
+      actualEndTime: insertBlock.actualEndTime ?? null,
+      completedAmount: insertBlock.completedAmount ?? null,
+      difficulty: insertBlock.difficulty ?? null,
+      focusLevel: insertBlock.focusLevel ?? null,
+      distractions: insertBlock.distractions ?? null,
+      nextSteps: insertBlock.nextSteps ?? null,
+      completedAt: null,
+      createdAt: now,
+    };
+    await db.insert(timeBlocks).values(block);
+    return block;
+  }
+
+  async updateTimeBlock(id: string, data: Partial<TimeBlock>): Promise<TimeBlock | undefined> {
+    const result = await db.update(timeBlocks).set(data).where(eq(timeBlocks.id, id)).returning();
+    return result[0];
+  }
+
+  async deleteTimeBlock(id: string): Promise<boolean> {
+    await db.delete(timeBlocks).where(eq(timeBlocks.id, id));
+    return true;
+  }
+
+  // Reflections
+  async getReflectionsByUser(userId: string): Promise<Reflection[]> {
+    return db.select().from(reflections).where(eq(reflections.userId, userId));
+  }
+
+  async getReflectionByUserAndDate(userId: string, date: string, type: string): Promise<Reflection | undefined> {
+    const result = await db.select().from(reflections).where(
+      and(
+        eq(reflections.userId, userId),
+        eq(reflections.reflectionDate, date),
+        eq(reflections.reflectionType, type)
+      )
+    );
+    return result[0];
+  }
+
+  async createReflection(insertReflection: InsertReflection): Promise<Reflection> {
+    const id = randomUUID();
+    const now = new Date().toISOString();
+    const reflection: Reflection = {
+      id,
+      userId: insertReflection.userId,
+      reflectionType: insertReflection.reflectionType,
+      reflectionDate: insertReflection.reflectionDate,
+      weekNumber: insertReflection.weekNumber ?? null,
+      goodPoints: insertReflection.goodPoints ?? null,
+      improvements: insertReflection.improvements ?? null,
+      tomorrowChanges: insertReflection.tomorrowChanges ?? null,
+      bestMethod: insertReflection.bestMethod ?? null,
+      timeWasters: insertReflection.timeWasters ?? null,
+      insights: insertReflection.insights ?? null,
+      createdAt: now,
+    };
+    await db.insert(reflections).values(reflection);
+    return reflection;
+  }
+
+  async updateReflection(id: string, data: Partial<Reflection>): Promise<Reflection | undefined> {
+    const result = await db.update(reflections).set(data).where(eq(reflections.id, id)).returning();
+    return result[0];
+  }
+
+  // Review Schedules
+  async getReviewSchedulesByUser(userId: string): Promise<ReviewSchedule[]> {
+    return db.select().from(reviewSchedules).where(eq(reviewSchedules.userId, userId));
+  }
+
+  async getReviewSchedulesByDate(userId: string, date: string): Promise<ReviewSchedule[]> {
+    return db.select().from(reviewSchedules).where(
+      and(eq(reviewSchedules.userId, userId), eq(reviewSchedules.scheduledDate, date))
+    );
+  }
+
+  async createReviewSchedule(insertSchedule: InsertReviewSchedule): Promise<ReviewSchedule> {
+    const id = randomUUID();
+    const now = new Date().toISOString();
+    const schedule: ReviewSchedule = {
+      id,
+      userId: insertSchedule.userId,
+      subjectId: insertSchedule.subjectId ?? null,
+      originalDate: insertSchedule.originalDate,
+      originalContent: insertSchedule.originalContent,
+      reviewType: insertSchedule.reviewType,
+      scheduledDate: insertSchedule.scheduledDate,
+      reviewContent: insertSchedule.reviewContent ?? null,
+      isCompleted: insertSchedule.isCompleted ?? 0,
+      completedAt: null,
+      createdAt: now,
+    };
+    await db.insert(reviewSchedules).values(schedule);
+    return schedule;
+  }
+
+  async createBulkReviewSchedules(schedules: InsertReviewSchedule[]): Promise<ReviewSchedule[]> {
+    const now = new Date().toISOString();
+    const results: ReviewSchedule[] = [];
+    
+    for (const insertSchedule of schedules) {
+      const id = randomUUID();
+      const schedule: ReviewSchedule = {
+        id,
+        userId: insertSchedule.userId,
+        subjectId: insertSchedule.subjectId ?? null,
+        originalDate: insertSchedule.originalDate,
+        originalContent: insertSchedule.originalContent,
+        reviewType: insertSchedule.reviewType,
+        scheduledDate: insertSchedule.scheduledDate,
+        reviewContent: insertSchedule.reviewContent ?? null,
+        isCompleted: insertSchedule.isCompleted ?? 0,
+        completedAt: null,
+        createdAt: now,
+      };
+      await db.insert(reviewSchedules).values(schedule);
+      results.push(schedule);
+    }
+    
+    return results;
+  }
+
+  async updateReviewSchedule(id: string, data: Partial<ReviewSchedule>): Promise<ReviewSchedule | undefined> {
+    const result = await db.update(reviewSchedules).set(data).where(eq(reviewSchedules.id, id)).returning();
+    return result[0];
+  }
+
+  async deleteReviewSchedule(id: string): Promise<boolean> {
+    await db.delete(reviewSchedules).where(eq(reviewSchedules.id, id));
     return true;
   }
 }

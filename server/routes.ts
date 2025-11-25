@@ -10,6 +10,10 @@ import {
   insertUserTestResultSchema,
   insertWeeklyContentSchema,
   updateWeeklyContentSchema,
+  insertDailyPlanSchema,
+  insertTimeBlockSchema,
+  insertReflectionSchema,
+  insertReviewScheduleSchema,
 } from "@shared/schema";
 import { google } from "googleapis";
 import { randomBytes } from "crypto";
@@ -1145,6 +1149,210 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Failed to create sample test result:", error);
       res.status(500).json({ error: "Failed to create sample test result" });
+    }
+  });
+
+  // Daily Plans API
+  app.get("/api/daily-plans/:date", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const plan = await storage.getDailyPlanByUserAndDate(userId, req.params.date);
+      res.json(plan || null);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch daily plan" });
+    }
+  });
+
+  app.post("/api/daily-plans", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const validated = insertDailyPlanSchema.parse({
+        ...req.body,
+        userId: userId,
+      });
+      const plan = await storage.createDailyPlan(validated);
+      res.status(201).json(plan);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid request data" });
+    }
+  });
+
+  app.patch("/api/daily-plans/:id", async (req, res) => {
+    try {
+      const plan = await storage.updateDailyPlan(req.params.id, req.body);
+      res.json(plan);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update daily plan" });
+    }
+  });
+
+  // Time Blocks API
+  app.get("/api/time-blocks/:date", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const blocks = await storage.getTimeBlocksByUserAndDate(userId, req.params.date);
+      res.json(blocks);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch time blocks" });
+    }
+  });
+
+  app.post("/api/time-blocks", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const validated = insertTimeBlockSchema.parse({
+        ...req.body,
+        userId: userId,
+      });
+      const block = await storage.createTimeBlock(validated);
+      res.status(201).json(block);
+    } catch (error) {
+      console.error("Time block creation error:", error);
+      res.status(400).json({ error: "Invalid request data" });
+    }
+  });
+
+  app.patch("/api/time-blocks/:id", async (req, res) => {
+    try {
+      const block = await storage.updateTimeBlock(req.params.id, req.body);
+      res.json(block);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update time block" });
+    }
+  });
+
+  app.delete("/api/time-blocks/:id", async (req, res) => {
+    try {
+      await storage.deleteTimeBlock(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(400).json({ error: "Failed to delete time block" });
+    }
+  });
+
+  // Reflections API
+  app.get("/api/reflections", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const reflections = await storage.getReflectionsByUser(userId);
+      res.json(reflections);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch reflections" });
+    }
+  });
+
+  app.get("/api/reflections/:date/:type", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const reflection = await storage.getReflectionByUserAndDate(userId, req.params.date, req.params.type);
+      res.json(reflection || null);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch reflection" });
+    }
+  });
+
+  app.post("/api/reflections", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const validated = insertReflectionSchema.parse({
+        ...req.body,
+        userId: userId,
+      });
+      const reflection = await storage.createReflection(validated);
+      res.status(201).json(reflection);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid request data" });
+    }
+  });
+
+  app.patch("/api/reflections/:id", async (req, res) => {
+    try {
+      const reflection = await storage.updateReflection(req.params.id, req.body);
+      res.json(reflection);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update reflection" });
+    }
+  });
+
+  // Review Schedules API
+  app.get("/api/review-schedules", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const { date } = req.query;
+      const schedules = date
+        ? await storage.getReviewSchedulesByDate(userId, date as string)
+        : await storage.getReviewSchedulesByUser(userId);
+      res.json(schedules);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch review schedules" });
+    }
+  });
+
+  app.post("/api/review-schedules", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const validated = insertReviewScheduleSchema.parse({
+        ...req.body,
+        userId: userId,
+      });
+      const schedule = await storage.createReviewSchedule(validated);
+      res.status(201).json(schedule);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid request data" });
+    }
+  });
+
+  app.post("/api/review-schedules/bulk", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const { originalDate, originalContent, subjectId } = req.body;
+      
+      // D+1, D+3, D+7, D+30 분산 복습 예약 생성
+      const reviewTypes = [
+        { type: "D+1", days: 1 },
+        { type: "D+3", days: 3 },
+        { type: "D+7", days: 7 },
+        { type: "D+30", days: 30 },
+      ];
+
+      const baseDate = new Date(originalDate);
+      const schedules = reviewTypes.map(({ type, days }) => {
+        const scheduledDate = new Date(baseDate);
+        scheduledDate.setDate(scheduledDate.getDate() + days);
+        return {
+          userId,
+          subjectId: subjectId || null,
+          originalDate,
+          originalContent,
+          reviewType: type,
+          scheduledDate: scheduledDate.toISOString().split("T")[0],
+        };
+      });
+
+      const validatedSchedules = schedules.map(s => insertReviewScheduleSchema.parse(s));
+      const results = await storage.createBulkReviewSchedules(validatedSchedules);
+      res.status(201).json(results);
+    } catch (error) {
+      console.error("Bulk review schedule creation error:", error);
+      res.status(400).json({ error: "Invalid request data" });
+    }
+  });
+
+  app.patch("/api/review-schedules/:id", async (req, res) => {
+    try {
+      const schedule = await storage.updateReviewSchedule(req.params.id, req.body);
+      res.json(schedule);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update review schedule" });
+    }
+  });
+
+  app.delete("/api/review-schedules/:id", async (req, res) => {
+    try {
+      await storage.deleteReviewSchedule(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(400).json({ error: "Failed to delete review schedule" });
     }
   });
 
