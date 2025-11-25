@@ -26,13 +26,23 @@ import {
   Clock,
   Search,
   GraduationCap,
-  Sparkles
+  Sparkles,
+  Target,
+  Timer,
+  Brain,
+  RefreshCw,
+  Edit3,
+  CheckCircle2,
+  AlertCircle,
+  Lightbulb
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { HIGH_SCHOOL_CURRICULUM, searchCurriculum, type CurriculumSubject } from "@/data/high-school-curriculum";
-import type { Subject, Timetable, StudyTodo, StudyRecord } from "@shared/schema";
+import type { Subject, Timetable, StudyTodo, StudyRecord, TimeBlock, DailyPlan, Reflection, ReviewSchedule } from "@shared/schema";
+import { Slider } from "@/components/ui/slider";
+import { Label } from "@/components/ui/label";
 
 const DAYS = ["월", "화", "수", "목", "금"];
 const COLORS = ["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#8b5cf6", "#ec4899"];
@@ -319,10 +329,14 @@ export default function Planner() {
       </div>
 
       <Tabs defaultValue="subjects" className="space-y-6">
-        <TabsList>
+        <TabsList className="flex-wrap h-auto gap-1">
           <TabsTrigger value="subjects" data-testid="tab-subjects">
             <BookOpen className="h-4 w-4 mr-2" />
             과목
+          </TabsTrigger>
+          <TabsTrigger value="daily-plan" data-testid="tab-daily-plan">
+            <Target className="h-4 w-4 mr-2" />
+            일일 계획
           </TabsTrigger>
           <TabsTrigger value="timetable" data-testid="tab-timetable">
             <CalendarIcon className="h-4 w-4 mr-2" />
@@ -699,6 +713,10 @@ export default function Planner() {
           </Card>
         </TabsContent>
 
+        <TabsContent value="daily-plan" className="space-y-4">
+          <DailyPlanTab subjects={subjects} />
+        </TabsContent>
+
         <TabsContent value="timetable" className="space-y-4">
           <Card>
             <CardHeader>
@@ -1060,5 +1078,835 @@ export default function Planner() {
         </TabsContent>
       </Tabs>
     </div>
+  );
+}
+
+function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
+  const { toast } = useToast();
+  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().split("T")[0]);
+  const [timeBlockDialogOpen, setTimeBlockDialogOpen] = useState(false);
+  const [reflectionDialogOpen, setReflectionDialogOpen] = useState(false);
+  const [reviewDialogOpen, setReviewDialogOpen] = useState(false);
+  const [completionDialogOpen, setCompletionDialogOpen] = useState(false);
+  const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
+  const [top3Tasks, setTop3Tasks] = useState<string[]>(["", "", ""]);
+
+  const { data: timeBlocks = [], isLoading: blocksLoading } = useQuery<TimeBlock[]>({
+    queryKey: ["/api/time-blocks", selectedDate],
+    queryFn: async () => {
+      const res = await fetch(`/api/time-blocks/${selectedDate}`);
+      return res.json();
+    },
+  });
+
+  const { data: dailyPlan } = useQuery<DailyPlan | null>({
+    queryKey: ["/api/daily-plans", selectedDate],
+    queryFn: async () => {
+      const res = await fetch(`/api/daily-plans/${selectedDate}`);
+      return res.json();
+    },
+  });
+
+  const { data: reflection } = useQuery<Reflection | null>({
+    queryKey: ["/api/reflections", selectedDate, "daily"],
+    queryFn: async () => {
+      const res = await fetch(`/api/reflections/${selectedDate}/daily`);
+      return res.json();
+    },
+  });
+
+  const { data: reviewSchedules = [] } = useQuery<ReviewSchedule[]>({
+    queryKey: ["/api/review-schedules", { date: selectedDate }],
+    queryFn: async () => {
+      const res = await fetch(`/api/review-schedules?date=${selectedDate}`);
+      return res.json();
+    },
+  });
+
+  const createTimeBlockMutation = useMutation({
+    mutationFn: async (data: { blockDate: string; startTime: string; endTime: string; title: string; subjectId?: string; mission?: string; isBuffer?: number }) => {
+      return await apiRequest("POST", "/api/time-blocks", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/time-blocks", selectedDate] });
+      setTimeBlockDialogOpen(false);
+      toast({ title: "시간 블록이 추가되었습니다" });
+    },
+    onError: () => {
+      toast({ title: "시간 블록 추가 실패", variant: "destructive" });
+    },
+  });
+
+  const updateTimeBlockMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<TimeBlock> }) => {
+      return await apiRequest("PATCH", `/api/time-blocks/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/time-blocks", selectedDate] });
+      setCompletionDialogOpen(false);
+      setSelectedBlockId(null);
+      toast({ title: "학습 기록이 저장되었습니다" });
+    },
+  });
+
+  const deleteTimeBlockMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("DELETE", `/api/time-blocks/${id}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/time-blocks", selectedDate] });
+      toast({ title: "시간 블록이 삭제되었습니다" });
+    },
+  });
+
+  const createDailyPlanMutation = useMutation({
+    mutationFn: async (data: { planDate: string; top3Tasks: string[] }) => {
+      return await apiRequest("POST", "/api/daily-plans", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/daily-plans", selectedDate] });
+      toast({ title: "일일 계획이 저장되었습니다" });
+    },
+  });
+
+  const updateDailyPlanMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<DailyPlan> }) => {
+      return await apiRequest("PATCH", `/api/daily-plans/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/daily-plans", selectedDate] });
+      toast({ title: "일일 계획이 저장되었습니다" });
+    },
+  });
+
+  const createReflectionMutation = useMutation({
+    mutationFn: async (data: { reflectionDate: string; reflectionType: string; goodPoints?: string; improvements?: string; tomorrowChanges?: string }) => {
+      return await apiRequest("POST", "/api/reflections", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/reflections", selectedDate, "daily"] });
+      setReflectionDialogOpen(false);
+      toast({ title: "회고가 저장되었습니다" });
+    },
+  });
+
+  const updateReflectionMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<Reflection> }) => {
+      return await apiRequest("PATCH", `/api/reflections/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/reflections", selectedDate, "daily"] });
+      setReflectionDialogOpen(false);
+      toast({ title: "회고가 업데이트되었습니다" });
+    },
+  });
+
+  const createBulkReviewMutation = useMutation({
+    mutationFn: async (data: { originalDate: string; originalContent: string; subjectId?: string }) => {
+      return await apiRequest("POST", "/api/review-schedules/bulk", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/review-schedules"] });
+      setReviewDialogOpen(false);
+      toast({ title: "분산 복습이 예약되었습니다 (D+1, D+3, D+7, D+30)" });
+    },
+  });
+
+  const updateReviewMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<ReviewSchedule> }) => {
+      return await apiRequest("PATCH", `/api/review-schedules/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/review-schedules", { date: selectedDate }] });
+      toast({ title: "복습 상태가 업데이트되었습니다" });
+    },
+  });
+
+  const handleSaveTop3 = () => {
+    const filteredTasks = top3Tasks.filter(t => t.trim() !== "");
+    if (dailyPlan?.id) {
+      updateDailyPlanMutation.mutate({ id: dailyPlan.id, data: { top3Tasks: filteredTasks } });
+    } else {
+      createDailyPlanMutation.mutate({ planDate: selectedDate, top3Tasks: filteredTasks });
+    }
+  };
+
+  const selectedBlock = timeBlocks.find(b => b.id === selectedBlockId);
+
+  const sortedBlocks = [...timeBlocks].sort((a, b) => a.startTime.localeCompare(b.startTime));
+
+  return (
+    <div className="space-y-6">
+      <div className="flex items-center justify-between">
+        <div className="flex items-center gap-4">
+          <Input
+            type="date"
+            value={selectedDate}
+            onChange={(e) => setSelectedDate(e.target.value)}
+            className="w-40"
+            data-testid="input-daily-date"
+          />
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => setSelectedDate(new Date().toISOString().split("T")[0])}
+            data-testid="button-today"
+          >
+            오늘
+          </Button>
+        </div>
+        <div className="flex gap-2">
+          <Dialog open={timeBlockDialogOpen} onOpenChange={setTimeBlockDialogOpen}>
+            <DialogTrigger asChild>
+              <Button data-testid="button-add-timeblock">
+                <Plus className="h-4 w-4 mr-2" />
+                시간 블록 추가
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>시간 블록 추가</DialogTitle>
+                <DialogDescription>구체적인 학습 시간과 내용을 계획하세요</DialogDescription>
+              </DialogHeader>
+              <TimeBlockForm
+                subjects={subjects}
+                onSubmit={(data) => createTimeBlockMutation.mutate({ ...data, blockDate: selectedDate })}
+                isPending={createTimeBlockMutation.isPending}
+              />
+            </DialogContent>
+          </Dialog>
+          <Dialog open={reviewDialogOpen} onOpenChange={setReviewDialogOpen}>
+            <DialogTrigger asChild>
+              <Button variant="outline" data-testid="button-add-review">
+                <RefreshCw className="h-4 w-4 mr-2" />
+                복습 예약
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>분산 복습 예약</DialogTitle>
+                <DialogDescription>오늘 배운 내용을 D+1, D+3, D+7, D+30에 자동 복습 예약</DialogDescription>
+              </DialogHeader>
+              <ReviewScheduleForm
+                subjects={subjects}
+                selectedDate={selectedDate}
+                onSubmit={(data) => createBulkReviewMutation.mutate(data)}
+                isPending={createBulkReviewMutation.isPending}
+              />
+            </DialogContent>
+          </Dialog>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 space-y-4">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Target className="h-5 w-5 text-primary" />
+                <CardTitle className="text-lg">오늘의 TOP 3</CardTitle>
+              </div>
+              <CardDescription>오늘 반드시 해야 할 가장 중요한 3가지</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-3">
+              {[0, 1, 2].map((idx) => (
+                <div key={idx} className="flex items-center gap-3">
+                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-sm font-bold text-primary">
+                    {idx + 1}
+                  </div>
+                  <Input
+                    placeholder={`${idx + 1}번째 중요 목표`}
+                    value={top3Tasks[idx] || (dailyPlan?.top3Tasks as string[] || [])[idx] || ""}
+                    onChange={(e) => {
+                      const newTasks = [...top3Tasks];
+                      newTasks[idx] = e.target.value;
+                      setTop3Tasks(newTasks);
+                    }}
+                    data-testid={`input-top3-${idx}`}
+                  />
+                </div>
+              ))}
+              <Button
+                onClick={handleSaveTop3}
+                disabled={createDailyPlanMutation.isPending || updateDailyPlanMutation.isPending}
+                className="w-full mt-2"
+                data-testid="button-save-top3"
+              >
+                저장
+              </Button>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Timer className="h-5 w-5 text-primary" />
+                <CardTitle className="text-lg">시간 블록</CardTitle>
+              </div>
+              <CardDescription>구체적인 학습 시간표 (예: 20:00-21:00 수학: 내신 프린트 p.10~15)</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {blocksLoading ? (
+                <p className="text-muted-foreground text-center py-4">로딩 중...</p>
+              ) : sortedBlocks.length === 0 ? (
+                <p className="text-muted-foreground text-center py-8">등록된 시간 블록이 없습니다</p>
+              ) : (
+                <div className="space-y-2">
+                  {sortedBlocks.map((block) => {
+                    const subject = subjects.find(s => s.id === block.subjectId);
+                    return (
+                      <div
+                        key={block.id}
+                        className={`p-4 border rounded-lg ${block.isCompleted ? "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800" : ""} ${block.isBuffer ? "bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800" : ""}`}
+                        data-testid={`timeblock-${block.id}`}
+                      >
+                        <div className="flex items-start justify-between">
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2">
+                              <span className="font-mono text-sm text-muted-foreground">
+                                {block.startTime} - {block.endTime}
+                              </span>
+                              {subject && (
+                                <Badge variant="secondary" style={{ backgroundColor: subject.color + "20", color: subject.color }}>
+                                  {subject.name}
+                                </Badge>
+                              )}
+                              {block.isBuffer ? (
+                                <Badge variant="outline" className="text-amber-600 border-amber-400">버퍼</Badge>
+                              ) : null}
+                              {block.isCompleted ? (
+                                <CheckCircle2 className="h-4 w-4 text-green-500" />
+                              ) : null}
+                            </div>
+                            <p className="font-medium mt-1">{block.title}</p>
+                            {block.mission && (
+                              <p className="text-sm text-muted-foreground mt-1">미션: {block.mission}</p>
+                            )}
+                            {block.isCompleted && block.completedAmount && (
+                              <div className="mt-2 text-sm space-y-1">
+                                <p className="text-green-600 dark:text-green-400">실제 분량: {block.completedAmount}</p>
+                                {block.focusLevel && <p>집중도: {"⭐".repeat(block.focusLevel)}</p>}
+                                {block.nextSteps && <p className="text-muted-foreground">다음 할 일: {block.nextSteps}</p>}
+                              </div>
+                            )}
+                          </div>
+                          <div className="flex gap-1">
+                            {!block.isCompleted && (
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                onClick={() => {
+                                  setSelectedBlockId(block.id);
+                                  setCompletionDialogOpen(true);
+                                }}
+                                data-testid={`button-complete-${block.id}`}
+                              >
+                                <Edit3 className="h-4 w-4" />
+                              </Button>
+                            )}
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => deleteTimeBlockMutation.mutate(block.id)}
+                              data-testid={`button-delete-block-${block.id}`}
+                            >
+                              <Trash2 className="h-4 w-4 text-destructive" />
+                            </Button>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+
+        <div className="space-y-4">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <RefreshCw className="h-5 w-5 text-primary" />
+                <CardTitle className="text-lg">오늘의 복습</CardTitle>
+              </div>
+              <CardDescription>분산 학습으로 기억력 강화</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {reviewSchedules.length === 0 ? (
+                <p className="text-muted-foreground text-center py-4 text-sm">오늘 예정된 복습이 없습니다</p>
+              ) : (
+                <div className="space-y-2">
+                  {reviewSchedules.map((review) => (
+                    <div
+                      key={review.id}
+                      className={`p-3 border rounded-lg text-sm ${review.isCompleted ? "bg-green-50 dark:bg-green-900/20" : ""}`}
+                      data-testid={`review-${review.id}`}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <Badge variant="secondary" className="mb-1">{review.reviewType}</Badge>
+                          <p className="font-medium">{review.originalContent}</p>
+                          <p className="text-xs text-muted-foreground">원래 학습일: {review.originalDate}</p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={!!review.isCompleted}
+                          onChange={() => updateReviewMutation.mutate({
+                            id: review.id,
+                            data: {
+                              isCompleted: review.isCompleted ? 0 : 1,
+                              completedAt: review.isCompleted ? null : new Date().toISOString(),
+                            },
+                          })}
+                          className="h-5 w-5 rounded"
+                          data-testid={`checkbox-review-${review.id}`}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Brain className="h-5 w-5 text-primary" />
+                <CardTitle className="text-lg">일일 회고</CardTitle>
+              </div>
+              <CardDescription>오늘 하루를 되돌아보세요</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {reflection ? (
+                <div className="space-y-3 text-sm">
+                  {reflection.goodPoints && (
+                    <div>
+                      <p className="font-medium text-green-600 dark:text-green-400 flex items-center gap-1">
+                        <CheckCircle2 className="h-4 w-4" /> 잘한 점
+                      </p>
+                      <p className="text-muted-foreground">{reflection.goodPoints}</p>
+                    </div>
+                  )}
+                  {reflection.improvements && (
+                    <div>
+                      <p className="font-medium text-amber-600 dark:text-amber-400 flex items-center gap-1">
+                        <AlertCircle className="h-4 w-4" /> 아쉬운 점
+                      </p>
+                      <p className="text-muted-foreground">{reflection.improvements}</p>
+                    </div>
+                  )}
+                  {reflection.tomorrowChanges && (
+                    <div>
+                      <p className="font-medium text-blue-600 dark:text-blue-400 flex items-center gap-1">
+                        <Lightbulb className="h-4 w-4" /> 내일 바꿀 것
+                      </p>
+                      <p className="text-muted-foreground">{reflection.tomorrowChanges}</p>
+                    </div>
+                  )}
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => setReflectionDialogOpen(true)}
+                    data-testid="button-edit-reflection"
+                  >
+                    수정하기
+                  </Button>
+                </div>
+              ) : (
+                <Button
+                  variant="outline"
+                  className="w-full"
+                  onClick={() => setReflectionDialogOpen(true)}
+                  data-testid="button-add-reflection"
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  회고 작성
+                </Button>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      </div>
+
+      <Dialog open={completionDialogOpen} onOpenChange={setCompletionDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>학습 완료 기록</DialogTitle>
+            <DialogDescription>실제로 한 공부를 기록하세요</DialogDescription>
+          </DialogHeader>
+          {selectedBlock && (
+            <CompletionForm
+              block={selectedBlock}
+              onSubmit={(data) => updateTimeBlockMutation.mutate({ id: selectedBlock.id, data })}
+              isPending={updateTimeBlockMutation.isPending}
+            />
+          )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={reflectionDialogOpen} onOpenChange={setReflectionDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>일일 회고</DialogTitle>
+            <DialogDescription>오늘의 학습을 돌아보세요</DialogDescription>
+          </DialogHeader>
+          <ReflectionForm
+            existingReflection={reflection}
+            selectedDate={selectedDate}
+            onSubmit={(data) => {
+              if (reflection?.id) {
+                updateReflectionMutation.mutate({ id: reflection.id, data });
+              } else {
+                createReflectionMutation.mutate({ ...data, reflectionDate: selectedDate, reflectionType: "daily" });
+              }
+            }}
+            isPending={createReflectionMutation.isPending || updateReflectionMutation.isPending}
+          />
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+function TimeBlockForm({
+  subjects,
+  onSubmit,
+  isPending,
+}: {
+  subjects: Subject[];
+  onSubmit: (data: { startTime: string; endTime: string; title: string; subjectId?: string; mission?: string; isBuffer?: number }) => void;
+  isPending: boolean;
+}) {
+  const [startTime, setStartTime] = useState("");
+  const [endTime, setEndTime] = useState("");
+  const [title, setTitle] = useState("");
+  const [subjectId, setSubjectId] = useState("");
+  const [mission, setMission] = useState("");
+  const [isBuffer, setIsBuffer] = useState(false);
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSubmit({
+      startTime,
+      endTime,
+      title,
+      subjectId: subjectId || undefined,
+      mission: mission || undefined,
+      isBuffer: isBuffer ? 1 : 0,
+    });
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label>시작 시간 *</Label>
+          <Input
+            type="time"
+            value={startTime}
+            onChange={(e) => setStartTime(e.target.value)}
+            required
+            data-testid="input-block-start"
+          />
+        </div>
+        <div className="space-y-2">
+          <Label>종료 시간 *</Label>
+          <Input
+            type="time"
+            value={endTime}
+            onChange={(e) => setEndTime(e.target.value)}
+            required
+            data-testid="input-block-end"
+          />
+        </div>
+      </div>
+      <div className="space-y-2">
+        <Label>과목</Label>
+        <Select value={subjectId} onValueChange={setSubjectId}>
+          <SelectTrigger data-testid="select-block-subject">
+            <SelectValue placeholder="과목 선택 (선택사항)" />
+          </SelectTrigger>
+          <SelectContent>
+            {subjects.map((subject) => (
+              <SelectItem key={subject.id} value={subject.id}>
+                {subject.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-2">
+        <Label>내용 *</Label>
+        <Input
+          placeholder="예: 내신 프린트 p.10~15 풀기"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          required
+          data-testid="input-block-title"
+        />
+      </div>
+      <div className="space-y-2">
+        <Label>미션 (구체적 목표)</Label>
+        <Input
+          placeholder="예: 15분 안에 풀고 오답 체크하기"
+          value={mission}
+          onChange={(e) => setMission(e.target.value)}
+          data-testid="input-block-mission"
+        />
+      </div>
+      <div className="flex items-center gap-2">
+        <input
+          type="checkbox"
+          id="isBuffer"
+          checked={isBuffer}
+          onChange={(e) => setIsBuffer(e.target.checked)}
+          className="h-4 w-4 rounded"
+          data-testid="checkbox-buffer"
+        />
+        <Label htmlFor="isBuffer">버퍼 타임 (예비 시간)</Label>
+      </div>
+      <Button type="submit" className="w-full" disabled={isPending} data-testid="button-submit-block">
+        추가
+      </Button>
+    </form>
+  );
+}
+
+function CompletionForm({
+  block,
+  onSubmit,
+  isPending,
+}: {
+  block: TimeBlock;
+  onSubmit: (data: Partial<TimeBlock>) => void;
+  isPending: boolean;
+}) {
+  const [completedAmount, setCompletedAmount] = useState("");
+  const [focusLevel, setFocusLevel] = useState<number>(3);
+  const [difficulty, setDifficulty] = useState("");
+  const [distractions, setDistractions] = useState("");
+  const [nextSteps, setNextSteps] = useState("");
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSubmit({
+      isCompleted: 1,
+      completedAt: new Date().toISOString(),
+      completedAmount,
+      focusLevel,
+      difficulty: difficulty || undefined,
+      distractions: distractions || undefined,
+      nextSteps: nextSteps || undefined,
+    });
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="p-3 bg-muted/30 rounded-lg">
+        <p className="font-medium">{block.title}</p>
+        <p className="text-sm text-muted-foreground">{block.startTime} - {block.endTime}</p>
+      </div>
+      <div className="space-y-2">
+        <Label>실제로 한 분량 *</Label>
+        <Input
+          placeholder="예: p.10~13까지 완료 (12번 틀림)"
+          value={completedAmount}
+          onChange={(e) => setCompletedAmount(e.target.value)}
+          required
+          data-testid="input-completed-amount"
+        />
+      </div>
+      <div className="space-y-2">
+        <Label>집중도 (1-5)</Label>
+        <div className="flex items-center gap-4">
+          <Slider
+            value={[focusLevel]}
+            onValueChange={(v) => setFocusLevel(v[0])}
+            min={1}
+            max={5}
+            step={1}
+            className="flex-1"
+            data-testid="slider-focus"
+          />
+          <span className="text-lg">{"⭐".repeat(focusLevel)}</span>
+        </div>
+      </div>
+      <div className="space-y-2">
+        <Label>난이도</Label>
+        <Select value={difficulty} onValueChange={setDifficulty}>
+          <SelectTrigger data-testid="select-difficulty">
+            <SelectValue placeholder="선택" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="easy">쉬움</SelectItem>
+            <SelectItem value="normal">보통</SelectItem>
+            <SelectItem value="hard">어려움</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-2">
+        <Label>방해 요소</Label>
+        <Input
+          placeholder="예: 스마트폰 알림, 졸음"
+          value={distractions}
+          onChange={(e) => setDistractions(e.target.value)}
+          data-testid="input-distractions"
+        />
+      </div>
+      <div className="space-y-2">
+        <Label>다음에 할 일</Label>
+        <Input
+          placeholder="예: 12번 오답노트 정리, 유사 유형 연습"
+          value={nextSteps}
+          onChange={(e) => setNextSteps(e.target.value)}
+          data-testid="input-nextsteps"
+        />
+      </div>
+      <Button type="submit" className="w-full" disabled={isPending} data-testid="button-submit-completion">
+        완료 기록
+      </Button>
+    </form>
+  );
+}
+
+function ReflectionForm({
+  existingReflection,
+  selectedDate,
+  onSubmit,
+  isPending,
+}: {
+  existingReflection: Reflection | null;
+  selectedDate: string;
+  onSubmit: (data: { goodPoints?: string; improvements?: string; tomorrowChanges?: string }) => void;
+  isPending: boolean;
+}) {
+  const [goodPoints, setGoodPoints] = useState(existingReflection?.goodPoints || "");
+  const [improvements, setImprovements] = useState(existingReflection?.improvements || "");
+  const [tomorrowChanges, setTomorrowChanges] = useState(existingReflection?.tomorrowChanges || "");
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSubmit({
+      goodPoints: goodPoints || undefined,
+      improvements: improvements || undefined,
+      tomorrowChanges: tomorrowChanges || undefined,
+    });
+  };
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="space-y-2">
+        <Label className="flex items-center gap-2 text-green-600 dark:text-green-400">
+          <CheckCircle2 className="h-4 w-4" /> 잘한 점
+        </Label>
+        <Textarea
+          placeholder="오늘 잘한 점을 적어보세요"
+          value={goodPoints}
+          onChange={(e) => setGoodPoints(e.target.value)}
+          data-testid="input-good-points"
+        />
+      </div>
+      <div className="space-y-2">
+        <Label className="flex items-center gap-2 text-amber-600 dark:text-amber-400">
+          <AlertCircle className="h-4 w-4" /> 아쉬운 점
+        </Label>
+        <Textarea
+          placeholder="아쉬웠던 점을 적어보세요"
+          value={improvements}
+          onChange={(e) => setImprovements(e.target.value)}
+          data-testid="input-improvements"
+        />
+      </div>
+      <div className="space-y-2">
+        <Label className="flex items-center gap-2 text-blue-600 dark:text-blue-400">
+          <Lightbulb className="h-4 w-4" /> 내일 바꿀 것
+        </Label>
+        <Textarea
+          placeholder="내일 개선할 점을 적어보세요"
+          value={tomorrowChanges}
+          onChange={(e) => setTomorrowChanges(e.target.value)}
+          data-testid="input-tomorrow"
+        />
+      </div>
+      <Button type="submit" className="w-full" disabled={isPending} data-testid="button-submit-reflection">
+        저장
+      </Button>
+    </form>
+  );
+}
+
+function ReviewScheduleForm({
+  subjects,
+  selectedDate,
+  onSubmit,
+  isPending,
+}: {
+  subjects: Subject[];
+  selectedDate: string;
+  onSubmit: (data: { originalDate: string; originalContent: string; subjectId?: string }) => void;
+  isPending: boolean;
+}) {
+  const [content, setContent] = useState("");
+  const [subjectId, setSubjectId] = useState("");
+
+  const handleSubmit = (e: React.FormEvent) => {
+    e.preventDefault();
+    onSubmit({
+      originalDate: selectedDate,
+      originalContent: content,
+      subjectId: subjectId || undefined,
+    });
+  };
+
+  const previewDates = [1, 3, 7, 30].map(days => {
+    const d = new Date(selectedDate);
+    d.setDate(d.getDate() + days);
+    return { type: `D+${days}`, date: d.toISOString().split("T")[0] };
+  });
+
+  return (
+    <form onSubmit={handleSubmit} className="space-y-4">
+      <div className="space-y-2">
+        <Label>과목</Label>
+        <Select value={subjectId} onValueChange={setSubjectId}>
+          <SelectTrigger data-testid="select-review-subject">
+            <SelectValue placeholder="과목 선택 (선택사항)" />
+          </SelectTrigger>
+          <SelectContent>
+            {subjects.map((subject) => (
+              <SelectItem key={subject.id} value={subject.id}>
+                {subject.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="space-y-2">
+        <Label>오늘 배운 내용 *</Label>
+        <Textarea
+          placeholder="예: 이차방정식의 근의 공식, 영어 5형식 문장"
+          value={content}
+          onChange={(e) => setContent(e.target.value)}
+          required
+          data-testid="input-review-content"
+        />
+      </div>
+      <div className="p-3 bg-muted/30 rounded-lg">
+        <p className="text-sm font-medium mb-2">복습 예약 일정:</p>
+        <div className="grid grid-cols-2 gap-2 text-sm">
+          {previewDates.map(({ type, date }) => (
+            <div key={type} className="flex justify-between">
+              <span className="text-muted-foreground">{type}</span>
+              <span>{date}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+      <Button type="submit" className="w-full" disabled={isPending} data-testid="button-submit-review">
+        복습 예약 생성
+      </Button>
+    </form>
   );
 }
