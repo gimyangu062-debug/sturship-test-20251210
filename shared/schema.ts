@@ -285,6 +285,32 @@ export const reviewSchedules = pgTable("review_schedules", {
   createdAt: text("created_at").notNull(),
 });
 
+// 학습 전략 진행도 테이블
+export const strategyProgress = pgTable("strategy_progress", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  learningStyle: text("learning_style"), // Visual, Auditory, Kinesthetic, ReadingWriting
+  // 5가지 학습 전략별 레벨 (1-5)
+  distributedLevel: integer("distributed_level").default(1), // 분산학습
+  retrievalLevel: integer("retrieval_level").default(1), // 인출연습
+  elaborationLevel: integer("elaboration_level").default(1), // 정교화
+  interleavedLevel: integer("interleaved_level").default(1), // 교차학습
+  concreteLevel: integer("concrete_level").default(1), // 구체적 예시
+  // 레벨업을 위한 포인트 추적
+  distributedPoints: integer("distributed_points").default(0),
+  retrievalPoints: integer("retrieval_points").default(0),
+  elaborationPoints: integer("elaboration_points").default(0),
+  interleavedPoints: integer("interleaved_points").default(0),
+  concretePoints: integer("concrete_points").default(0),
+  // 전체 완료 블록 수 및 고집중 완료 수
+  totalCompletedBlocks: integer("total_completed_blocks").default(0),
+  highFocusCompletedBlocks: integer("high_focus_completed_blocks").default(0),
+  consecutiveHighFocus: integer("consecutive_high_focus").default(0),
+  lastLevelUpDate: text("last_level_up_date"),
+  createdAt: text("created_at").notNull(),
+  updatedAt: text("updated_at").notNull(),
+});
+
 // Insert Schemas
 export const insertStudentSchema = createInsertSchema(students).omit({
   id: true,
@@ -404,6 +430,12 @@ export const insertReviewScheduleSchema = createInsertSchema(reviewSchedules).om
   completedAt: true,
 });
 
+export const insertStrategyProgressSchema = createInsertSchema(strategyProgress).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
 // Types
 export type Student = typeof students.$inferSelect;
 export type InsertStudent = z.infer<typeof insertStudentSchema>;
@@ -448,6 +480,8 @@ export type Reflection = typeof reflections.$inferSelect;
 export type InsertReflection = z.infer<typeof insertReflectionSchema>;
 export type ReviewSchedule = typeof reviewSchedules.$inferSelect;
 export type InsertReviewSchedule = z.infer<typeof insertReviewScheduleSchema>;
+export type StrategyProgress = typeof strategyProgress.$inferSelect;
+export type InsertStrategyProgress = z.infer<typeof insertStrategyProgressSchema>;
 
 // 동물 유형 정의 (테스트1)
 export const animalTypes = [

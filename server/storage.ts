@@ -41,6 +41,8 @@ import {
   type InsertReflection,
   type ReviewSchedule,
   type InsertReviewSchedule,
+  type StrategyProgress,
+  type InsertStrategyProgress,
   students,
   animalTest1Results,
   animalTest2Results,
@@ -62,6 +64,7 @@ import {
   timeBlocks,
   reflections,
   reviewSchedules,
+  strategyProgress,
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
@@ -240,6 +243,11 @@ export interface IStorage {
   createBulkReviewSchedules(schedules: InsertReviewSchedule[]): Promise<ReviewSchedule[]>;
   updateReviewSchedule(id: string, data: Partial<ReviewSchedule>): Promise<ReviewSchedule | undefined>;
   deleteReviewSchedule(id: string): Promise<boolean>;
+
+  // Strategy Progress
+  getStrategyProgressByUser(userId: string): Promise<StrategyProgress | undefined>;
+  createStrategyProgress(progress: InsertStrategyProgress): Promise<StrategyProgress>;
+  updateStrategyProgress(userId: string, data: Partial<StrategyProgress>): Promise<StrategyProgress | undefined>;
 }
 
 export class MemStorage implements IStorage {
@@ -919,6 +927,17 @@ export class MemStorage implements IStorage {
   }
   async deleteReviewSchedule(_id: string): Promise<boolean> {
     return false;
+  }
+
+  // Strategy Progress (stub implementation)
+  async getStrategyProgressByUser(_userId: string): Promise<StrategyProgress | undefined> {
+    return undefined;
+  }
+  async createStrategyProgress(_progress: InsertStrategyProgress): Promise<StrategyProgress> {
+    throw new Error("Not implemented in MemStorage");
+  }
+  async updateStrategyProgress(_userId: string, _data: Partial<StrategyProgress>): Promise<StrategyProgress | undefined> {
+    return undefined;
   }
 }
 
@@ -1757,6 +1776,46 @@ export class DbStorage implements IStorage {
   async deleteReviewSchedule(id: string): Promise<boolean> {
     await db.delete(reviewSchedules).where(eq(reviewSchedules.id, id));
     return true;
+  }
+
+  // Strategy Progress
+  async getStrategyProgressByUser(userId: string): Promise<StrategyProgress | undefined> {
+    const result = await db.select().from(strategyProgress).where(eq(strategyProgress.userId, userId));
+    return result[0];
+  }
+
+  async createStrategyProgress(insertProgress: InsertStrategyProgress): Promise<StrategyProgress> {
+    const id = randomUUID();
+    const now = new Date().toISOString();
+    const progress: StrategyProgress = {
+      id,
+      userId: insertProgress.userId,
+      learningStyle: insertProgress.learningStyle ?? null,
+      distributedLevel: insertProgress.distributedLevel ?? 1,
+      retrievalLevel: insertProgress.retrievalLevel ?? 1,
+      elaborationLevel: insertProgress.elaborationLevel ?? 1,
+      interleavedLevel: insertProgress.interleavedLevel ?? 1,
+      concreteLevel: insertProgress.concreteLevel ?? 1,
+      distributedPoints: insertProgress.distributedPoints ?? 0,
+      retrievalPoints: insertProgress.retrievalPoints ?? 0,
+      elaborationPoints: insertProgress.elaborationPoints ?? 0,
+      interleavedPoints: insertProgress.interleavedPoints ?? 0,
+      concretePoints: insertProgress.concretePoints ?? 0,
+      totalCompletedBlocks: insertProgress.totalCompletedBlocks ?? 0,
+      highFocusCompletedBlocks: insertProgress.highFocusCompletedBlocks ?? 0,
+      consecutiveHighFocus: insertProgress.consecutiveHighFocus ?? 0,
+      lastLevelUpDate: insertProgress.lastLevelUpDate ?? null,
+      createdAt: now,
+      updatedAt: now,
+    };
+    await db.insert(strategyProgress).values(progress);
+    return progress;
+  }
+
+  async updateStrategyProgress(userId: string, data: Partial<StrategyProgress>): Promise<StrategyProgress | undefined> {
+    const updatedData = { ...data, updatedAt: new Date().toISOString() };
+    await db.update(strategyProgress).set(updatedData).where(eq(strategyProgress.userId, userId));
+    return await this.getStrategyProgressByUser(userId);
   }
 }
 
