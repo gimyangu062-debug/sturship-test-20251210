@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useLocation } from "wouter";
@@ -16,6 +16,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { insertSubjectSchema, insertStudyTodoSchema, insertStudyRecordSchema } from "@shared/schema";
 import { z } from "zod";
+import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Check, ChevronsUpDown } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { 
   BookOpen, 
   Calendar,
@@ -1156,6 +1160,58 @@ function MetacognitionTab({ subjects }: { subjects: Subject[] }) {
   const [predictedScore, setPredictedScore] = useState(3);
   const [checkType, setCheckType] = useState("self-check");
   const [studyMethod, setStudyMethod] = useState("");
+  const [chapterOpen, setChapterOpen] = useState(false);
+  const [conceptOpen, setConceptOpen] = useState(false);
+
+  const curriculumOptions = useMemo(() => {
+    const chapters: { value: string; label: string; subject: string }[] = [];
+    const concepts: { value: string; label: string; chapter: string; subject: string }[] = [];
+    
+    HIGH_SCHOOL_CURRICULUM.forEach(subject => {
+      subject.semesters.forEach(semester => {
+        semester.weeks.forEach(week => {
+          const chapterValue = `${week.week}주차: ${week.title}`;
+          if (!chapters.find(c => c.value === chapterValue && c.subject === subject.name)) {
+            chapters.push({
+              value: chapterValue,
+              label: chapterValue,
+              subject: subject.name
+            });
+          }
+          
+          const conceptValue = week.content.split('.')[0].trim();
+          if (conceptValue && !concepts.find(c => c.value === conceptValue && c.subject === subject.name)) {
+            concepts.push({
+              value: conceptValue,
+              label: conceptValue,
+              chapter: chapterValue,
+              subject: subject.name
+            });
+          }
+        });
+      });
+    });
+    
+    return { chapters, concepts };
+  }, []);
+
+  const getFilteredChapters = (subjectName: string | undefined) => {
+    if (!subjectName) return curriculumOptions.chapters;
+    return curriculumOptions.chapters.filter(c => c.subject === subjectName);
+  };
+
+  const getFilteredConcepts = (subjectName: string | undefined, chapterValue: string | undefined) => {
+    let filtered = curriculumOptions.concepts;
+    if (subjectName) {
+      filtered = filtered.filter(c => c.subject === subjectName);
+    }
+    if (chapterValue) {
+      filtered = filtered.filter(c => c.chapter === chapterValue);
+    }
+    return filtered;
+  };
+
+  const selectedSubjectName = subjects.find(s => s.id === selectedSubjectId)?.name;
 
   const { data: metacognitionChecks = [], isLoading } = useQuery<MetacognitionCheck[]>({
     queryKey: ["/api/metacognition-checks"],
@@ -1357,21 +1413,123 @@ function MetacognitionTab({ subjects }: { subjects: Subject[] }) {
                   </div>
                   <div className="space-y-2">
                     <Label>단원/챕터</Label>
-                    <Input
-                      value={chapter}
-                      onChange={(e) => setChapter(e.target.value)}
-                      placeholder="예: 1단원, Chapter 3"
-                      data-testid="input-metacognition-chapter"
-                    />
+                    <Popover open={chapterOpen} onOpenChange={setChapterOpen}>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="outline"
+                          role="combobox"
+                          aria-expanded={chapterOpen}
+                          className="w-full justify-between font-normal"
+                          data-testid="combobox-metacognition-chapter"
+                        >
+                          {chapter || "단원 검색 또는 직접 입력..."}
+                          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-full p-0" align="start">
+                        <Command>
+                          <CommandInput 
+                            placeholder="단원 검색..." 
+                            value={chapter}
+                            onValueChange={setChapter}
+                            data-testid="input-metacognition-chapter-search"
+                          />
+                          <CommandList>
+                            <CommandEmpty>
+                              <div className="p-2 text-sm text-muted-foreground">
+                                검색 결과가 없습니다. 직접 입력하세요.
+                              </div>
+                            </CommandEmpty>
+                            <CommandGroup heading={selectedSubjectName || "전체 과목"}>
+                              {getFilteredChapters(selectedSubjectName).slice(0, 20).map((option) => (
+                                <CommandItem
+                                  key={`${option.subject}-${option.value}`}
+                                  value={option.value}
+                                  onSelect={(value) => {
+                                    setChapter(value);
+                                    setChapterOpen(false);
+                                  }}
+                                  data-testid={`option-chapter-${option.value}`}
+                                >
+                                  <Check
+                                    className={cn(
+                                      "mr-2 h-4 w-4",
+                                      chapter === option.value ? "opacity-100" : "opacity-0"
+                                    )}
+                                  />
+                                  <div className="flex flex-col">
+                                    <span>{option.label}</span>
+                                    {!selectedSubjectName && (
+                                      <span className="text-xs text-muted-foreground">{option.subject}</span>
+                                    )}
+                                  </div>
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                          </CommandList>
+                        </Command>
+                      </PopoverContent>
+                    </Popover>
                   </div>
                   <div className="space-y-2">
                     <Label>개념명 *</Label>
-                    <Input
-                      value={conceptName}
-                      onChange={(e) => setConceptName(e.target.value)}
-                      placeholder="예: 이차방정식의 근의 공식"
-                      data-testid="input-metacognition-concept"
-                    />
+                    <Popover open={conceptOpen} onOpenChange={setConceptOpen}>
+                      <PopoverTrigger asChild>
+                        <Button
+                          variant="outline"
+                          role="combobox"
+                          aria-expanded={conceptOpen}
+                          className="w-full justify-between font-normal"
+                          data-testid="combobox-metacognition-concept"
+                        >
+                          {conceptName || "개념 검색 또는 직접 입력..."}
+                          <ChevronsUpDown className="ml-2 h-4 w-4 shrink-0 opacity-50" />
+                        </Button>
+                      </PopoverTrigger>
+                      <PopoverContent className="w-full p-0" align="start">
+                        <Command>
+                          <CommandInput 
+                            placeholder="개념 검색..." 
+                            value={conceptName}
+                            onValueChange={setConceptName}
+                            data-testid="input-metacognition-concept-search"
+                          />
+                          <CommandList>
+                            <CommandEmpty>
+                              <div className="p-2 text-sm text-muted-foreground">
+                                검색 결과가 없습니다. 직접 입력하세요.
+                              </div>
+                            </CommandEmpty>
+                            <CommandGroup heading={chapter || selectedSubjectName || "전체"}>
+                              {getFilteredConcepts(selectedSubjectName, chapter).slice(0, 20).map((option) => (
+                                <CommandItem
+                                  key={`${option.subject}-${option.chapter}-${option.value}`}
+                                  value={option.value}
+                                  onSelect={(value) => {
+                                    setConceptName(value);
+                                    setConceptOpen(false);
+                                  }}
+                                  data-testid={`option-concept-${option.value}`}
+                                >
+                                  <Check
+                                    className={cn(
+                                      "mr-2 h-4 w-4",
+                                      conceptName === option.value ? "opacity-100" : "opacity-0"
+                                    )}
+                                  />
+                                  <div className="flex flex-col">
+                                    <span>{option.label}</span>
+                                    {!chapter && (
+                                      <span className="text-xs text-muted-foreground">{option.chapter} · {option.subject}</span>
+                                    )}
+                                  </div>
+                                </CommandItem>
+                              ))}
+                            </CommandGroup>
+                          </CommandList>
+                        </Command>
+                      </PopoverContent>
+                    </Popover>
                   </div>
                   <div className="space-y-2">
                     <Label>체크 유형</Label>
