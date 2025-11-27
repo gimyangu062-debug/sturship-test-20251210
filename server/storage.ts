@@ -45,6 +45,7 @@ import {
   type InsertStrategyProgress,
   type MetacognitionCheck,
   type InsertMetacognitionCheck,
+  type MetacognitionQuestion,
   students,
   animalTest1Results,
   animalTest2Results,
@@ -71,7 +72,7 @@ import {
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
-import { eq, and, gte, lt } from "drizzle-orm";
+import { eq, and, gte, lte, lt } from "drizzle-orm";
 
 export type BulkCreateResult = {
   inserted: Student[];
@@ -228,6 +229,7 @@ export interface IStorage {
 
   // Time Blocks
   getTimeBlocksByUserAndDate(userId: string, date: string): Promise<TimeBlock[]>;
+  getTimeBlocksByUserAndDateRange(userId: string, startDate: string, endDate: string): Promise<TimeBlock[]>;
   getTimeBlockById(id: string): Promise<TimeBlock | undefined>;
   createTimeBlock(block: InsertTimeBlock): Promise<TimeBlock>;
   updateTimeBlock(id: string, data: Partial<TimeBlock>): Promise<TimeBlock | undefined>;
@@ -891,6 +893,9 @@ export class MemStorage implements IStorage {
 
   // Time Blocks (stub implementation)
   async getTimeBlocksByUserAndDate(_userId: string, _date: string): Promise<TimeBlock[]> {
+    return [];
+  }
+  async getTimeBlocksByUserAndDateRange(_userId: string, _startDate: string, _endDate: string): Promise<TimeBlock[]> {
     return [];
   }
   async getTimeBlockById(_id: string): Promise<TimeBlock | undefined> {
@@ -1656,6 +1661,16 @@ export class DbStorage implements IStorage {
     );
   }
 
+  async getTimeBlocksByUserAndDateRange(userId: string, startDate: string, endDate: string): Promise<TimeBlock[]> {
+    return db.select().from(timeBlocks).where(
+      and(
+        eq(timeBlocks.userId, userId),
+        gte(timeBlocks.blockDate, startDate),
+        lte(timeBlocks.blockDate, endDate)
+      )
+    );
+  }
+
   async getTimeBlockById(id: string): Promise<TimeBlock | undefined> {
     const result = await db.select().from(timeBlocks).where(eq(timeBlocks.id, id));
     return result[0];
@@ -1887,6 +1902,7 @@ export class DbStorage implements IStorage {
       studyMethod: insertCheck.studyMethod ?? null,
       reflection: insertCheck.reflection ?? null,
       nextAction: insertCheck.nextAction ?? null,
+      questions: (insertCheck.questions as MetacognitionQuestion[] | null) ?? null,
       isVerified: insertCheck.isVerified ?? 0,
       verifiedAt: null,
       createdAt: now,

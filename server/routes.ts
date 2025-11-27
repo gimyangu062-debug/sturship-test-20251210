@@ -17,6 +17,13 @@ import {
 } from "@shared/schema";
 import { google } from "googleapis";
 import { randomBytes } from "crypto";
+import OpenAI from "openai";
+
+// the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
+const openai = new OpenAI({
+  baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
+  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY
+});
 
 const REDIRECT_URI =
   process.env.NODE_ENV === "development"
@@ -1633,6 +1640,198 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(204).send();
     } catch (error) {
       res.status(500).json({ error: "Failed to delete metacognition check" });
+    }
+  });
+
+  // AI 학습 점검 문제 생성 API
+  app.post("/api/generate-study-questions", async (req, res) => {
+    try {
+      const { subject, chapter, content, questionCount = 3, difficulty = "mixed" } = req.body;
+      
+      if (!subject || !content) {
+        return res.status(400).json({ error: "subject and content are required" });
+      }
+
+      const difficultyInstruction = difficulty === "mixed" 
+        ? "상(어려운), 중(보통), 하(쉬운) 난이도를 각각 1개씩 포함"
+        : `모든 문제를 ${difficulty} 난이도로`;
+
+      const prompt = `당신은 한국 고등학교 교사입니다. 다음 학습 내용에 대해 학생의 이해도를 확인할 수 있는 문제를 생성해주세요.
+
+과목: ${subject}
+${chapter ? `단원: ${chapter}` : ""}
+학습 내용: ${content}
+
+요청:
+- ${questionCount}개의 문제를 생성
+- ${difficultyInstruction}
+- 각 문제는 객관식(4지선다) 또는 단답형으로 출제
+- 한국어로 작성
+
+반드시 다음 JSON 형식으로만 응답하세요:
+{
+  "questions": [
+    {
+      "difficulty": "상" | "중" | "하",
+      "prompt": "문제 내용",
+      "format": "multiple-choice" | "short-answer",
+      "options": ["선택지1", "선택지2", "선택지3", "선택지4"] (객관식인 경우만),
+      "answerKey": "정답",
+      "explanation": "해설"
+    }
+  ]
+}`;
+
+      const response = await openai.chat.completions.create({
+        model: "gpt-5",
+        messages: [{ role: "user", content: prompt }],
+        response_format: { type: "json_object" },
+        max_completion_tokens: 4096,
+      });
+
+      const responseText = response.choices[0]?.message?.content || "{}";
+      const parsed = JSON.parse(responseText);
+      
+      res.json(parsed);
+    } catch (error) {
+      console.error("AI question generation error:", error);
+      res.status(500).json({ error: "Failed to generate questions" });
+    }
+  });
+
+  // 플래너별 학습 점검 문제 생성 API (일일/주간/월간/중간/기말)
+  app.post("/api/generate-planner-quiz", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const { plannerType, dateRange, subjectIds } = req.body;
+      
+      if (!plannerType || !dateRange) {
+        return res.status(400).json({ error: "plannerType and dateRange are required" });
+      }
+
+      // 해당 기간의 학습 기록 조회
+      const allRecords = await storage.getRecordsByUser(userId);
+      const allTimeBlocks = await storage.getTimeBlocksByUserAndDateRange(userId, dateRange.start, dateRange.end);
+      const subjects = await storage.getSubjectsByUser(userId);
+      
+      // 날짜 범위 필터링
+      const startDate = new Date(dateRange.start);
+      const endDate = new Date(dateRange.end);
+      
+      const filteredRecords = allRecords.filter((r: { studyDate: string; subjectId: string }) => {
+        const recordDate = new Date(r.studyDate);
+        return recordDate >= startDate && recordDate <= endDate &&
+               (!subjectIds || subjectIds.length === 0 || subjectIds.includes(r.subjectId));
+      });
+
+      const filteredBlocks = allTimeBlocks.filter((b: { isCompleted: number | null }) => b.isCompleted === 1);
+
+      if (filteredRecords.length === 0 && filteredBlocks.length === 0) {
+        return res.status(400).json({ error: "해당 기간에 학습 기록이 없습니다" });
+      }
+
+      // 과목별로 학습 내용 정리
+      const studyContentBySubject: Record<string, { name: string; contents: string[] }> = {};
+      
+      for (const record of filteredRecords) {
+        const subject = subjects.find(s => s.id === record.subjectId);
+        if (subject) {
+          if (!studyContentBySubject[subject.id]) {
+            studyContentBySubject[subject.id] = { name: subject.name, contents: [] };
+          }
+          if (record.notes) {
+            studyContentBySubject[subject.id].contents.push(record.notes);
+          }
+        }
+      }
+
+      for (const block of filteredBlocks) {
+        if (block.subjectId) {
+          const subject = subjects.find(s => s.id === block.subjectId);
+          if (subject) {
+            if (!studyContentBySubject[subject.id]) {
+              studyContentBySubject[subject.id] = { name: subject.name, contents: [] };
+            }
+            if (block.title) {
+              studyContentBySubject[subject.id].contents.push(block.title);
+            }
+            if (block.mission) {
+              studyContentBySubject[subject.id].contents.push(block.mission);
+            }
+          }
+        }
+      }
+
+      const plannerTypeNames: Record<string, string> = {
+        daily: "일일",
+        weekly: "주간",
+        monthly: "월간",
+        midterm: "중간고사",
+        final: "기말고사"
+      };
+
+      const questionCountByType: Record<string, number> = {
+        daily: 3,
+        weekly: 5,
+        monthly: 8,
+        midterm: 10,
+        final: 10
+      };
+
+      const studySummary = Object.values(studyContentBySubject)
+        .map(s => `[${s.name}]\n${s.contents.join(", ")}`)
+        .join("\n\n");
+
+      const questionCount = questionCountByType[plannerType] || 5;
+
+      const prompt = `당신은 한국 고등학교 교사입니다. 학생의 ${plannerTypeNames[plannerType]} 학습 내용을 바탕으로 이해도를 확인하는 퀴즈를 출제해주세요.
+
+학습 기간: ${dateRange.start} ~ ${dateRange.end}
+학습 내용:
+${studySummary}
+
+요청:
+- 총 ${questionCount}개의 문제 생성
+- 상(어려운 1/3), 중(보통 1/3), 하(쉬운 1/3) 난이도 균형있게 분배
+- 각 과목별로 최소 1문제씩 출제 (가능한 경우)
+- 객관식(4지선다) 또는 단답형으로 출제
+- 한국어로 작성
+
+반드시 다음 JSON 형식으로만 응답하세요:
+{
+  "quizTitle": "${plannerTypeNames[plannerType]} 학습 점검",
+  "questions": [
+    {
+      "subject": "과목명",
+      "difficulty": "상" | "중" | "하",
+      "prompt": "문제 내용",
+      "format": "multiple-choice" | "short-answer",
+      "options": ["선택지1", "선택지2", "선택지3", "선택지4"] (객관식인 경우만),
+      "answerKey": "정답",
+      "explanation": "해설"
+    }
+  ]
+}`;
+
+      const response = await openai.chat.completions.create({
+        model: "gpt-5",
+        messages: [{ role: "user", content: prompt }],
+        response_format: { type: "json_object" },
+        max_completion_tokens: 8192,
+      });
+
+      const responseText = response.choices[0]?.message?.content || "{}";
+      const parsed = JSON.parse(responseText);
+      
+      res.json({
+        ...parsed,
+        dateRange,
+        plannerType,
+        generatedAt: new Date().toISOString()
+      });
+    } catch (error) {
+      console.error("Planner quiz generation error:", error);
+      res.status(500).json({ error: "Failed to generate planner quiz" });
     }
   });
 
