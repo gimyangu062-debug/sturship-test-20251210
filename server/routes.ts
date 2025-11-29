@@ -1316,9 +1316,68 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.patch("/api/time-blocks/:id", async (req, res) => {
     try {
+      const userId = req.session.userId || "guest-user";
+      
+      // Get the original block to check if it's being completed
+      const existingBlocks = await storage.getTimeBlocksByUserAndDate(userId, new Date().toISOString().split('T')[0]);
+      const originalBlock = existingBlocks.find(b => b.id === req.params.id);
+      
       const block = await storage.updateTimeBlock(req.params.id, req.body);
+      
+      // If block is being completed and has strategy/learning style, update progress
+      if (req.body.isCompleted === 1 && block && (block.strategyType || block.learningStyleType)) {
+        const focusLevel = req.body.focusLevel || 3; // Default focus level
+        const basePoints = 10; // Base points per completion
+        const focusMultiplier = focusLevel / 3; // Focus level affects points (1-5 -> 0.33-1.67)
+        const earnedPoints = Math.round(basePoints * focusMultiplier);
+        
+        let progress = await storage.getStrategyProgressByUser(userId);
+        
+        if (!progress) {
+          // Create new progress record
+          progress = await storage.createStrategyProgress({
+            userId,
+            learningStyle: block.learningStyleType || null,
+            distributedLevel: 1,
+            retrievalLevel: 1,
+            elaborationLevel: 1,
+            interleavedLevel: 1,
+            concreteLevel: 1,
+            distributedPoints: 0,
+            retrievalPoints: 0,
+            elaborationPoints: 0,
+            interleavedPoints: 0,
+            concretePoints: 0,
+          });
+        }
+        
+        // Update points based on strategy type
+        const updateData: Record<string, number> = {};
+        if (block.strategyType) {
+          const strategyType = block.strategyType;
+          const pointsField = `${strategyType}Points` as keyof typeof progress;
+          const levelField = `${strategyType}Level` as keyof typeof progress;
+          
+          const currentPoints = (progress[pointsField] as number) || 0;
+          const newPoints = currentPoints + earnedPoints;
+          updateData[`${strategyType}Points`] = newPoints;
+          
+          // Check for level up (every 100 points = 1 level, max 5)
+          const currentLevel = (progress[levelField] as number) || 1;
+          const newLevel = Math.min(5, Math.floor(newPoints / 100) + 1);
+          if (newLevel > currentLevel) {
+            updateData[`${strategyType}Level`] = newLevel;
+          }
+        }
+        
+        if (Object.keys(updateData).length > 0) {
+          await storage.updateStrategyProgress(userId, updateData);
+        }
+      }
+      
       res.json(block);
     } catch (error) {
+      console.error("Time block update error:", error);
       res.status(400).json({ error: "Failed to update time block" });
     }
   });
