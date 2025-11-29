@@ -40,6 +40,7 @@ const oauth2Client = new google.auth.OAuth2(
 const SCOPES = [
   "https://www.googleapis.com/auth/calendar.readonly",
   "https://www.googleapis.com/auth/calendar.events.readonly",
+  "https://www.googleapis.com/auth/calendar.events",
 ];
 
 console.log("REDIRECT_URI: ", REDIRECT_URI);
@@ -57,6 +58,7 @@ const USER_SCOPES = [
   "https://www.googleapis.com/auth/userinfo.profile",
   "https://www.googleapis.com/auth/calendar.readonly",
   "https://www.googleapis.com/auth/calendar.events.readonly",
+  "https://www.googleapis.com/auth/calendar.events",
 ];
 
 // Helper function to ensure fresh access token with auto-refresh
@@ -457,6 +459,43 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const validated = insertCalendarTaskSchema.parse(req.body);
       const task = await storage.createCalendarTask(validated);
+
+      // Sync to Google Calendar if connected
+      try {
+        const authClient = await getAuthenticatedOAuth2Client();
+        const calendar = google.calendar({ version: "v3", auth: authClient });
+
+        // Create event in Google Calendar
+        const event = {
+          summary: task.title,
+          description: task.description || "",
+          start: {
+            date: task.dueDate,
+            timeZone: "Asia/Seoul",
+          },
+          end: {
+            date: task.dueDate,
+            timeZone: "Asia/Seoul",
+          },
+          colorId: task.category === "시험" ? "11" : task.category === "과제" ? "5" : "9",
+        };
+
+        const googleEvent = await calendar.events.insert({
+          calendarId: "primary",
+          requestBody: event,
+        });
+
+        console.log("[Calendar Sync] Event created in Google Calendar:", googleEvent.data.id);
+
+        // Update task with Google Calendar event ID
+        if (googleEvent.data.id) {
+          await storage.updateCalendarTaskGoogleEventId(task.id, googleEvent.data.id);
+        }
+      } catch (syncError: any) {
+        // Don't fail the request if Google sync fails, just log it
+        console.log("[Calendar Sync] Failed to sync to Google Calendar:", syncError.message);
+      }
+
       res.status(201).json(task);
     } catch (error) {
       res.status(400).json({ error: "Invalid request data" });
