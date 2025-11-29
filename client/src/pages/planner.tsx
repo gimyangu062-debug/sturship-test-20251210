@@ -4619,6 +4619,13 @@ type QuizResult = {
   generatedAt: string;
 };
 
+type SavedQuizState = {
+  quizResult: QuizResult;
+  userAnswers: Record<number, string>;
+  showResults: boolean;
+  savedAt: string;
+};
+
 function StudyQuizPanel({ 
   plannerType, 
   dateRange, 
@@ -4631,10 +4638,60 @@ function StudyQuizPanel({
   subjectIds?: string[];
 }) {
   const { toast } = useToast();
-  const [quizResult, setQuizResult] = useState<QuizResult | null>(null);
-  const [userAnswers, setUserAnswers] = useState<Record<number, string>>({});
-  const [showResults, setShowResults] = useState(false);
+  const storageKey = `quiz_${plannerType}_${dateRange.start}_${dateRange.end}`;
+  
+  const [quizResult, setQuizResult] = useState<QuizResult | null>(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed: SavedQuizState = JSON.parse(saved);
+        return parsed.quizResult;
+      }
+    } catch (e) {
+      console.error("Failed to load saved quiz:", e);
+    }
+    return null;
+  });
+  
+  const [userAnswers, setUserAnswers] = useState<Record<number, string>>(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed: SavedQuizState = JSON.parse(saved);
+        return parsed.userAnswers;
+      }
+    } catch (e) {
+      console.error("Failed to load saved answers:", e);
+    }
+    return {};
+  });
+  
+  const [showResults, setShowResults] = useState(() => {
+    try {
+      const saved = localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed: SavedQuizState = JSON.parse(saved);
+        return parsed.showResults;
+      }
+    } catch (e) {
+      console.error("Failed to load saved results:", e);
+    }
+    return false;
+  });
+  
   const [selectedSubjectFilter, setSelectedSubjectFilter] = useState<string[]>([]);
+
+  const saveQuizState = (quiz: QuizResult | null, answers: Record<number, string>, results: boolean) => {
+    if (quiz) {
+      const state: SavedQuizState = {
+        quizResult: quiz,
+        userAnswers: answers,
+        showResults: results,
+        savedAt: new Date().toISOString()
+      };
+      localStorage.setItem(storageKey, JSON.stringify(state));
+    }
+  };
 
   const plannerTypeNames: Record<string, string> = {
     daily: "일일",
@@ -4661,6 +4718,7 @@ function StudyQuizPanel({
       setQuizResult(data);
       setUserAnswers({});
       setShowResults(false);
+      saveQuizState(data, {}, false);
       toast({ title: "학습 점검 문제가 생성되었습니다" });
     },
     onError: (error: Error) => {
@@ -4669,11 +4727,14 @@ function StudyQuizPanel({
   });
 
   const handleAnswerChange = (questionIndex: number, answer: string) => {
-    setUserAnswers(prev => ({ ...prev, [questionIndex]: answer }));
+    const newAnswers = { ...userAnswers, [questionIndex]: answer };
+    setUserAnswers(newAnswers);
+    saveQuizState(quizResult, newAnswers, showResults);
   };
 
   const handleSubmitQuiz = () => {
     setShowResults(true);
+    saveQuizState(quizResult, userAnswers, true);
     
     if (quizResult) {
       const correctCount = quizResult.questions.reduce((count, q, idx) => {
@@ -4687,6 +4748,13 @@ function StudyQuizPanel({
         description: `${quizResult.questions.length}문제 중 ${correctCount}문제 정답`
       });
     }
+  };
+
+  const handleClearQuiz = () => {
+    setQuizResult(null);
+    setUserAnswers({});
+    setShowResults(false);
+    localStorage.removeItem(storageKey);
   };
 
   const getDifficultyColor = (difficulty: string) => {
@@ -4804,11 +4872,7 @@ function StudyQuizPanel({
               {showResults && (
                 <Button
                   variant="outline"
-                  onClick={() => {
-                    setQuizResult(null);
-                    setUserAnswers({});
-                    setShowResults(false);
-                  }}
+                  onClick={handleClearQuiz}
                   data-testid={`button-retry-quiz-${plannerType}`}
                 >
                   <RefreshCw className="h-4 w-4 mr-2" />
