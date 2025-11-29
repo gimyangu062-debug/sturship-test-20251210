@@ -2112,13 +2112,17 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
     },
   });
 
-  const { data: reviewSchedules = [] } = useQuery<ReviewSchedule[]>({
+  const { data: allSchedules = [] } = useQuery<ReviewSchedule[]>({
     queryKey: ["/api/review-schedules", { date: selectedDate }],
     queryFn: async () => {
       const res = await fetch(`/api/review-schedules?date=${selectedDate}`);
       return res.json();
     },
   });
+
+  // 복습과 예습 분리
+  const reviewSchedules = allSchedules.filter(s => s.reviewType !== "예습");
+  const previewSchedules = allSchedules.filter(s => s.reviewType === "예습");
 
   const createTimeBlockMutation = useMutation({
     mutationFn: async (data: { blockDate: string; startTime: string; endTime: string; title: string; subjectId?: string; mission?: string; isBuffer?: number }) => {
@@ -2580,6 +2584,52 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
                           })}
                           className="h-5 w-5 rounded"
                           data-testid={`checkbox-review-${review.id}`}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <BookOpen className="h-5 w-5 text-blue-600" />
+                <CardTitle className="text-lg">오늘의 예습</CardTitle>
+              </div>
+              <CardDescription>내일 학습할 내용을 미리 준비하세요</CardDescription>
+            </CardHeader>
+            <CardContent>
+              {previewSchedules.length === 0 ? (
+                <p className="text-muted-foreground text-center py-4 text-sm">오늘 예정된 예습이 없습니다</p>
+              ) : (
+                <div className="space-y-2">
+                  {previewSchedules.map((preview) => (
+                    <div
+                      key={preview.id}
+                      className={`p-3 border rounded-lg text-sm ${preview.isCompleted ? "bg-blue-50 dark:bg-blue-900/20" : ""}`}
+                      data-testid={`preview-${preview.id}`}
+                    >
+                      <div className="flex items-start justify-between">
+                        <div>
+                          <Badge variant="secondary" className="mb-1 bg-blue-100 text-blue-700 dark:bg-blue-900/50 dark:text-blue-300">예습</Badge>
+                          <p className="font-medium">{preview.reviewContent || preview.originalContent}</p>
+                          <p className="text-xs text-muted-foreground">기반 학습: {preview.originalContent}</p>
+                        </div>
+                        <input
+                          type="checkbox"
+                          checked={!!preview.isCompleted}
+                          onChange={() => updateReviewMutation.mutate({
+                            id: preview.id,
+                            data: {
+                              isCompleted: preview.isCompleted ? 0 : 1,
+                              completedAt: preview.isCompleted ? null : new Date().toISOString(),
+                            },
+                          })}
+                          className="h-5 w-5 rounded"
+                          data-testid={`checkbox-preview-${preview.id}`}
                         />
                       </div>
                     </div>

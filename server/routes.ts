@@ -1237,6 +1237,54 @@ export async function registerRoutes(app: Express): Promise<Server> {
     return newStartMin < existingEndMin && newEndMin > existingStartMin;
   };
 
+  // Helper function to generate review/preview schedules
+  const generateStudySchedules = async (userId: string, block: { 
+    blockDate: string; 
+    title: string; 
+    subjectId?: string | null;
+    mission?: string | null;
+  }) => {
+    const blockDate = new Date(block.blockDate);
+    const now = new Date().toISOString();
+    
+    // Generate review schedules (1일, 3일, 7일, 14일 후 복습)
+    const reviewIntervals = [
+      { days: 1, type: "1일 복습" },
+      { days: 3, type: "3일 복습" },
+      { days: 7, type: "7일 복습" },
+      { days: 14, type: "14일 복습" },
+    ];
+    
+    for (const interval of reviewIntervals) {
+      const reviewDate = new Date(blockDate);
+      reviewDate.setDate(reviewDate.getDate() + interval.days);
+      
+      await storage.createReviewSchedule({
+        userId,
+        subjectId: block.subjectId || null,
+        originalDate: block.blockDate,
+        originalContent: block.title,
+        reviewType: interval.type,
+        scheduledDate: reviewDate.toISOString().split('T')[0],
+        reviewContent: block.mission || `${block.title} 복습`,
+      });
+    }
+    
+    // Generate preview schedule for next day (예습)
+    const previewDate = new Date(blockDate);
+    previewDate.setDate(previewDate.getDate() + 1);
+    
+    await storage.createReviewSchedule({
+      userId,
+      subjectId: block.subjectId || null,
+      originalDate: block.blockDate,
+      originalContent: block.title,
+      reviewType: "예습",
+      scheduledDate: previewDate.toISOString().split('T')[0],
+      reviewContent: `${block.title} 다음 단계 예습`,
+    });
+  };
+
   app.post("/api/time-blocks", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";
@@ -1255,6 +1303,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
       }
       
       const block = await storage.createTimeBlock(validated);
+      
+      // Auto-generate review and preview schedules if not a buffer block
+      if (!validated.isBuffer && validated.title) {
+        try {
+          await generateStudySchedules(userId, {
+            blockDate: validated.blockDate,
+            title: validated.title,
+            subjectId: validated.subjectId,
+            mission: validated.mission,
+          });
+        } catch (scheduleError) {
+          console.error("Failed to generate study schedules:", scheduleError);
+          // Don't fail the request if schedule generation fails
+        }
+      }
+      
       res.status(201).json(block);
     } catch (error) {
       console.error("Time block creation error:", error);
