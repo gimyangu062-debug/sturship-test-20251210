@@ -3,9 +3,19 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { BookOpen, Brain, Sparkles, Calendar, ClipboardList, Clock, GraduationCap, CheckCircle2, Circle, TrendingUp, Lightbulb, Heart } from "lucide-react";
+import { BookOpen, Brain, Sparkles, Calendar, ClipboardList, Clock, GraduationCap, CheckCircle2, Circle, TrendingUp, Lightbulb, Heart, Target, Flame, Eye, Ear, Hand, BookMarked } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
 import { animalTypes, animalTypes2 } from "@shared/schema";
+import { 
+  STRATEGY_LEVELS, 
+  STRATEGY_NAMES, 
+  LEARNING_STYLE_NAMES,
+  getLevelName,
+  determinePrimaryLearningStyle,
+  type LearningStyleType,
+  type StrategyType,
+  type StrategyLevel,
+} from "@/data/learning-strategies";
 
 type UserTestResult = {
   id: string;
@@ -19,6 +29,24 @@ type UserTestResult = {
   kinestheticScore: number | null;
   readingScore: number | null;
   completedAt: string;
+};
+
+type StrategyProgress = {
+  id: string;
+  userId: string;
+  distributedLevel: number;
+  distributedPoints: number;
+  retrievalLevel: number;
+  retrievalPoints: number;
+  elaborationLevel: number;
+  elaborationPoints: number;
+  interleavedLevel: number;
+  interleavedPoints: number;
+  concreteLevel: number;
+  concretePoints: number;
+  totalCompletedBlocks: number;
+  highFocusCompletedBlocks: number;
+  consecutiveHighFocus: number;
 };
 
 type Subject = {
@@ -216,6 +244,10 @@ export default function MyPage() {
 
   const { data: records = [], isLoading: recordsLoading } = useQuery<StudyRecord[]>({
     queryKey: ["/api/study-records"],
+  });
+
+  const { data: strategyProgress, isLoading: strategyProgressLoading } = useQuery<StrategyProgress | null>({
+    queryKey: ["/api/strategy-progress"],
   });
 
   const getSubjectName = (subjectId: string | null) => {
@@ -509,6 +541,32 @@ export default function MyPage() {
 
       <Separator />
 
+      {/* 학습 레벨 섹션 */}
+      <div className="space-y-4">
+        <h2 className="text-2xl font-semibold flex items-center gap-2">
+          <TrendingUp className="h-6 w-6" />
+          학습 레벨
+        </h2>
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          {/* 학습 전략 레벨 카드 */}
+          <StrategyLevelCard 
+            strategyProgress={strategyProgress} 
+            isLoading={strategyProgressLoading}
+            learningStyle={testResult ? determinePrimaryLearningStyle(
+              testResult.visualScore ?? 0,
+              testResult.auditoryScore ?? 0,
+              testResult.readingScore ?? 0,
+              testResult.kinestheticScore ?? 0
+            ) : null}
+          />
+
+          {/* 학습 유형 레벨 카드 */}
+          <LearningStyleLevelCard testResult={testResult} isLoading={testResultLoading} />
+        </div>
+      </div>
+
+      <Separator />
+
       {/* 과목 섹션 */}
       <div className="space-y-4">
         <h2 className="text-2xl font-semibold flex items-center gap-2">
@@ -751,5 +809,303 @@ export default function MyPage() {
         </div>
       </div>
     </div>
+  );
+}
+
+function StrategyLevelCard({ 
+  strategyProgress, 
+  isLoading, 
+  learningStyle 
+}: { 
+  strategyProgress: StrategyProgress | null | undefined;
+  isLoading: boolean;
+  learningStyle: LearningStyleType | null;
+}) {
+  const strategyTypes: StrategyType[] = ["distributed", "retrieval", "elaboration", "interleaved", "concrete"];
+
+  const getStrategyLevel = (strategy: StrategyType): StrategyLevel => {
+    if (!strategyProgress) return 1;
+    const levelKey = `${strategy}Level` as keyof StrategyProgress;
+    return (strategyProgress[levelKey] as number || 1) as StrategyLevel;
+  };
+
+  const getStrategyPoints = (strategy: StrategyType): number => {
+    if (!strategyProgress) return 0;
+    const pointsKey = `${strategy}Points` as keyof StrategyProgress;
+    return strategyProgress[pointsKey] as number || 0;
+  };
+
+  const getLevelColor = (level: number): string => {
+    switch (level) {
+      case 1: return "text-gray-600 dark:text-gray-400";
+      case 2: return "text-green-600 dark:text-green-400";
+      case 3: return "text-blue-600 dark:text-blue-400";
+      case 4: return "text-purple-600 dark:text-purple-400";
+      case 5: return "text-amber-600 dark:text-amber-400";
+      default: return "text-gray-600";
+    }
+  };
+
+  const getLevelBgColor = (level: number): string => {
+    switch (level) {
+      case 1: return "bg-gray-100 dark:bg-gray-800";
+      case 2: return "bg-green-100 dark:bg-green-900/30";
+      case 3: return "bg-blue-100 dark:bg-blue-900/30";
+      case 4: return "bg-purple-100 dark:bg-purple-900/30";
+      case 5: return "bg-amber-100 dark:bg-amber-900/30";
+      default: return "bg-gray-100";
+    }
+  };
+
+  const totalCompletedBlocks = strategyProgress?.totalCompletedBlocks || 0;
+  const highFocusBlocks = strategyProgress?.highFocusCompletedBlocks || 0;
+  const consecutiveHighFocus = strategyProgress?.consecutiveHighFocus || 0;
+
+  if (isLoading) {
+    return (
+      <Card data-testid="card-strategy-level-loading">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Brain className="h-5 w-5 text-purple-600" />
+            학습 전략 레벨
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="h-32 flex items-center justify-center">
+            <div className="animate-pulse text-muted-foreground">로딩 중...</div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card data-testid="card-strategy-level">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-lg flex items-center gap-2">
+          <Brain className="h-5 w-5 text-purple-600" />
+          학습 전략 레벨
+        </CardTitle>
+        <CardDescription>
+          {learningStyle 
+            ? `${LEARNING_STYLE_NAMES[learningStyle]} 맞춤 학습`
+            : "학습 성향 테스트를 완료하면 맞춤 학습법을 추천받을 수 있어요"
+          }
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <div className="grid grid-cols-2 sm:grid-cols-5 gap-3">
+          {strategyTypes.map((strategy) => {
+            const level = getStrategyLevel(strategy);
+            const points = getStrategyPoints(strategy);
+            const nextLevelPoints = STRATEGY_LEVELS.find(l => l.level === level + 1)?.requiredPoints || Infinity;
+            const progress = level < 5 ? ((points / nextLevelPoints) * 100) : 100;
+            
+            return (
+              <div
+                key={strategy}
+                className={`p-3 rounded-lg ${getLevelBgColor(level)} transition-all`}
+                data-testid={`strategy-progress-${strategy}`}
+              >
+                <div className="text-center">
+                  <p className="text-xs font-medium text-muted-foreground mb-1">
+                    {STRATEGY_NAMES[strategy]}
+                  </p>
+                  <div className={`text-2xl font-bold ${getLevelColor(level)}`}>
+                    Lv.{level}
+                  </div>
+                  <p className="text-[10px] text-muted-foreground">
+                    {getLevelName(level)}
+                  </p>
+                  <div className="mt-2 h-1 bg-muted rounded-full overflow-hidden">
+                    <div 
+                      className="h-full bg-primary transition-all"
+                      style={{ width: `${Math.min(progress, 100)}%` }}
+                    />
+                  </div>
+                  <p className="text-[10px] text-muted-foreground mt-1">
+                    {points}P
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        <div className="grid grid-cols-3 gap-3 pt-2 border-t">
+          <div className="text-center">
+            <div className="flex items-center justify-center gap-1">
+              <CheckCircle2 className="h-4 w-4 text-green-600" />
+              <span className="text-lg font-bold">{totalCompletedBlocks}</span>
+            </div>
+            <p className="text-xs text-muted-foreground">완료 블록</p>
+          </div>
+          <div className="text-center">
+            <div className="flex items-center justify-center gap-1">
+              <Target className="h-4 w-4 text-blue-600" />
+              <span className="text-lg font-bold">{highFocusBlocks}</span>
+            </div>
+            <p className="text-xs text-muted-foreground">고집중 블록</p>
+          </div>
+          <div className="text-center">
+            <div className="flex items-center justify-center gap-1">
+              <Flame className="h-4 w-4 text-orange-600" />
+              <span className="text-lg font-bold">{consecutiveHighFocus}</span>
+            </div>
+            <p className="text-xs text-muted-foreground">연속 고집중</p>
+          </div>
+        </div>
+
+        {!learningStyle && (
+          <div className="p-3 bg-amber-50 dark:bg-amber-900/20 rounded-lg">
+            <p className="text-sm text-amber-700 dark:text-amber-300 flex items-center gap-2">
+              <Lightbulb className="h-4 w-4 flex-shrink-0" />
+              학습 성향 테스트를 완료하면 나에게 맞는 학습법으로 시간표를 자동 생성할 수 있어요!
+            </p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+function LearningStyleLevelCard({ 
+  testResult, 
+  isLoading 
+}: { 
+  testResult: UserTestResult | undefined;
+  isLoading: boolean;
+}) {
+  const getLevelFromScore = (score: number): number => {
+    if (score >= 20) return 5;
+    if (score >= 15) return 4;
+    if (score >= 10) return 3;
+    if (score >= 5) return 2;
+    return 1;
+  };
+
+  const getLevelColor = (level: number): string => {
+    switch (level) {
+      case 1: return "text-gray-600 dark:text-gray-400";
+      case 2: return "text-green-600 dark:text-green-400";
+      case 3: return "text-blue-600 dark:text-blue-400";
+      case 4: return "text-purple-600 dark:text-purple-400";
+      case 5: return "text-amber-600 dark:text-amber-400";
+      default: return "text-gray-600";
+    }
+  };
+
+  const getLevelBgColor = (level: number): string => {
+    switch (level) {
+      case 1: return "bg-gray-100 dark:bg-gray-800";
+      case 2: return "bg-green-100 dark:bg-green-900/30";
+      case 3: return "bg-blue-100 dark:bg-blue-900/30";
+      case 4: return "bg-purple-100 dark:bg-purple-900/30";
+      case 5: return "bg-amber-100 dark:bg-amber-900/30";
+      default: return "bg-gray-100";
+    }
+  };
+
+  const styles: { key: keyof UserTestResult; name: string; icon: typeof Eye }[] = [
+    { key: "visualScore", name: "시각", icon: Eye },
+    { key: "auditoryScore", name: "청각", icon: Ear },
+    { key: "readingScore", name: "읽기/쓰기", icon: BookMarked },
+    { key: "kinestheticScore", name: "운동감각", icon: Hand },
+  ];
+
+  if (isLoading) {
+    return (
+      <Card data-testid="card-learning-style-level-loading">
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg flex items-center gap-2">
+            <Sparkles className="h-5 w-5 text-blue-600" />
+            학습 유형 레벨
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="h-32 flex items-center justify-center">
+            <div className="animate-pulse text-muted-foreground">로딩 중...</div>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  const hasScores = testResult && (
+    testResult.visualScore !== null ||
+    testResult.auditoryScore !== null ||
+    testResult.readingScore !== null ||
+    testResult.kinestheticScore !== null
+  );
+
+  return (
+    <Card data-testid="card-learning-style-level">
+      <CardHeader className="pb-3">
+        <CardTitle className="text-lg flex items-center gap-2">
+          <Sparkles className="h-5 w-5 text-blue-600" />
+          학습 유형 레벨 (VARK)
+        </CardTitle>
+        <CardDescription>
+          나의 감각별 학습 선호도
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        {hasScores ? (
+          <>
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+              {styles.map(({ key, name, icon: Icon }) => {
+                const score = (testResult?.[key] as number) ?? 0;
+                const level = getLevelFromScore(score);
+                const maxScore = 25;
+                const progress = (score / maxScore) * 100;
+                
+                return (
+                  <div
+                    key={key}
+                    className={`p-3 rounded-lg ${getLevelBgColor(level)} transition-all`}
+                    data-testid={`learning-style-${key}`}
+                  >
+                    <div className="text-center">
+                      <div className="flex justify-center mb-1">
+                        <Icon className={`h-5 w-5 ${getLevelColor(level)}`} />
+                      </div>
+                      <p className="text-xs font-medium text-muted-foreground mb-1">
+                        {name}
+                      </p>
+                      <div className={`text-2xl font-bold ${getLevelColor(level)}`}>
+                        Lv.{level}
+                      </div>
+                      <div className="mt-2 h-1 bg-muted rounded-full overflow-hidden">
+                        <div 
+                          className="h-full bg-primary transition-all"
+                          style={{ width: `${Math.min(progress, 100)}%` }}
+                        />
+                      </div>
+                      <p className="text-[10px] text-muted-foreground mt-1">
+                        {score}점
+                      </p>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {testResult?.learningStyle && (
+              <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                <p className="text-sm text-blue-700 dark:text-blue-300 flex items-center gap-2">
+                  <TrendingUp className="h-4 w-4 flex-shrink-0" />
+                  주요 학습 유형: <strong>{learningStyleNames[testResult.learningStyle] || testResult.learningStyle}</strong>
+                </p>
+              </div>
+            )}
+          </>
+        ) : (
+          <div className="p-4 text-center text-muted-foreground">
+            <p className="mb-2">아직 학습 유형 테스트를 완료하지 않았습니다.</p>
+            <p className="text-sm">학습 성향 테스트를 통해 나의 VARK 학습 유형을 알아보세요!</p>
+          </div>
+        )}
+      </CardContent>
+    </Card>
   );
 }
