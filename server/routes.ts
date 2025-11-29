@@ -55,6 +55,8 @@ const userOauth2Client = new google.auth.OAuth2(
 const USER_SCOPES = [
   "https://www.googleapis.com/auth/userinfo.email",
   "https://www.googleapis.com/auth/userinfo.profile",
+  "https://www.googleapis.com/auth/calendar.readonly",
+  "https://www.googleapis.com/auth/calendar.events.readonly",
 ];
 
 // Helper function to ensure fresh access token with auto-refresh
@@ -185,6 +187,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
           name: data.name,
           picture: data.picture || undefined,
         });
+      }
+
+      // Save Google Calendar tokens (combined login + calendar flow)
+      if (tokens.access_token && tokens.expiry_date) {
+        await storage.saveGoogleToken({
+          accessToken: tokens.access_token,
+          refreshToken: tokens.refresh_token ?? null,
+          expiryDate: new Date(tokens.expiry_date).toISOString(),
+        });
+        console.log("[User Login] Calendar tokens saved successfully");
       }
 
       // Regenerate session to prevent session fixation
