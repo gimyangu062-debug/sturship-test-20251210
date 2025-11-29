@@ -48,7 +48,8 @@ import {
   TrendingUp,
   BarChart3,
   BookMarked,
-  Flame
+  Flame,
+  X
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -2643,6 +2644,83 @@ function TimeBlockForm({
   const [isBuffer, setIsBuffer] = useState(false);
   const [strategyType, setStrategyType] = useState("");
   const [learningStyleType, setLearningStyleType] = useState("");
+  const [showRecommendation, setShowRecommendation] = useState(false);
+  const [recommendation, setRecommendation] = useState<{ strategy: string; style: string; reason: string } | null>(null);
+
+  const getRecommendation = () => {
+    const subject = subjects.find(s => s.id === subjectId);
+    const subjectName = subject?.name?.toLowerCase() || "";
+    const titleLower = title.toLowerCase();
+    
+    let strategy = "";
+    let style = "";
+    let reason = "";
+
+    if (titleLower.includes("문제") || titleLower.includes("풀이") || titleLower.includes("연습")) {
+      strategy = "retrieval";
+      reason = "문제 풀이는 인출연습으로 장기 기억에 효과적입니다.";
+    } else if (titleLower.includes("복습") || titleLower.includes("정리")) {
+      strategy = "distributed";
+      reason = "복습은 분산학습으로 기억력을 강화할 수 있습니다.";
+    } else if (titleLower.includes("개념") || titleLower.includes("이해") || titleLower.includes("설명")) {
+      strategy = "elaboration";
+      reason = "개념 학습은 정교화 전략으로 깊이 이해할 수 있습니다.";
+    } else if (titleLower.includes("비교") || titleLower.includes("다양한") || titleLower.includes("여러")) {
+      strategy = "interleaved";
+      reason = "여러 주제를 다루는 학습은 교차학습이 효과적입니다.";
+    } else if (titleLower.includes("예시") || titleLower.includes("적용") || titleLower.includes("실습")) {
+      strategy = "concrete";
+      reason = "실습과 적용은 구체적 예시로 학습 효과를 높입니다.";
+    } else {
+      strategy = "distributed";
+      reason = "일반적인 학습에는 분산학습이 기본적으로 효과적입니다.";
+    }
+
+    if (subjectName.includes("수학") || subjectName.includes("math")) {
+      style = "kinesthetic";
+      reason += " 수학은 직접 풀어보는 체감각형 학습이 좋습니다.";
+    } else if (subjectName.includes("과학") || subjectName.includes("물리") || subjectName.includes("화학") || subjectName.includes("생물")) {
+      style = "visual";
+      reason += " 과학 과목은 도표와 그림을 활용한 시각형 학습이 효과적입니다.";
+    } else if (subjectName.includes("영어") || subjectName.includes("english") || subjectName.includes("언어")) {
+      if (titleLower.includes("듣기") || titleLower.includes("listening")) {
+        style = "auditory";
+        reason += " 듣기 학습은 청각형으로 집중하세요.";
+      } else {
+        style = "reading";
+        reason += " 언어 학습은 읽기/쓰기형이 효과적입니다.";
+      }
+    } else if (subjectName.includes("국어") || subjectName.includes("문학")) {
+      style = "reading";
+      reason += " 국어/문학은 읽기/쓰기형 학습이 적합합니다.";
+    } else if (subjectName.includes("역사") || subjectName.includes("사회")) {
+      style = "visual";
+      reason += " 역사/사회는 타임라인과 지도 등 시각형 학습이 효과적입니다.";
+    } else if (titleLower.includes("실험") || titleLower.includes("만들기") || titleLower.includes("프로젝트")) {
+      style = "kinesthetic";
+      reason += " 실습 활동은 체감각형 학습으로 접근하세요.";
+    } else if (titleLower.includes("강의") || titleLower.includes("설명")) {
+      style = "auditory";
+      reason += " 강의 듣기는 청각형 학습이 효과적입니다.";
+    } else if (titleLower.includes("노트") || titleLower.includes("요약") || titleLower.includes("정리")) {
+      style = "reading";
+      reason += " 정리 활동은 읽기/쓰기형이 적합합니다.";
+    } else {
+      style = "visual";
+      reason += " 기본적으로 시각형 학습이 많은 학생에게 효과적입니다.";
+    }
+
+    setRecommendation({ strategy, style, reason });
+    setShowRecommendation(true);
+  };
+
+  const applyRecommendation = () => {
+    if (recommendation) {
+      setStrategyType(recommendation.strategy);
+      setLearningStyleType(recommendation.style);
+      setShowRecommendation(false);
+    }
+  };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -2716,6 +2794,58 @@ function TimeBlockForm({
           data-testid="input-block-mission"
         />
       </div>
+      {title && (
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={getRecommendation}
+          className="w-full"
+          data-testid="button-get-recommendation"
+        >
+          <Lightbulb className="h-4 w-4 mr-2" />
+          학습 전략 및 유형 추천받기
+        </Button>
+      )}
+
+      {showRecommendation && recommendation && (
+        <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800 space-y-2">
+          <div className="flex items-center justify-between">
+            <p className="text-sm font-medium text-blue-700 dark:text-blue-300 flex items-center gap-2">
+              <Sparkles className="h-4 w-4" />
+              추천 학습 방법
+            </p>
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              onClick={() => setShowRecommendation(false)}
+              className="h-6 w-6 p-0"
+            >
+              <X className="h-3 w-3" />
+            </Button>
+          </div>
+          <div className="flex gap-2 flex-wrap">
+            <Badge variant="secondary" className="bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">
+              전략: {STRATEGY_NAMES[recommendation.strategy as StrategyType] || recommendation.strategy}
+            </Badge>
+            <Badge variant="secondary" className="bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300">
+              유형: {LEARNING_STYLE_NAMES[recommendation.style as LearningStyleType] || recommendation.style}
+            </Badge>
+          </div>
+          <p className="text-xs text-muted-foreground">{recommendation.reason}</p>
+          <Button
+            type="button"
+            size="sm"
+            onClick={applyRecommendation}
+            className="w-full"
+            data-testid="button-apply-recommendation"
+          >
+            추천 적용하기
+          </Button>
+        </div>
+      )}
+
       <div className="grid grid-cols-2 gap-4">
         <div className="space-y-2">
           <Label>학습 전략</Label>
