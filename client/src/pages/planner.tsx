@@ -2408,16 +2408,81 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
                             </div>
                             <p className="font-medium mt-1">{block.title}</p>
                             {(block.strategyType || block.learningStyleType) && (
-                              <div className="flex gap-1 mt-1 flex-wrap">
-                                {block.strategyType && (
-                                  <Badge variant="outline" className="text-xs text-purple-600 border-purple-400">
-                                    {STRATEGY_NAMES[block.strategyType as StrategyType] || block.strategyType}
-                                  </Badge>
+                              <div className="mt-2 space-y-2">
+                                <div className="flex gap-1 flex-wrap">
+                                  {block.strategyType && (
+                                    <Badge variant="outline" className="text-xs text-purple-600 border-purple-400">
+                                      <Brain className="h-3 w-3 mr-1" />
+                                      {STRATEGY_NAMES[block.strategyType as StrategyType] || block.strategyType}
+                                    </Badge>
+                                  )}
+                                  {block.learningStyleType && (
+                                    <Badge variant="outline" className="text-xs text-blue-600 border-blue-400">
+                                      <Lightbulb className="h-3 w-3 mr-1" />
+                                      {LEARNING_STYLE_NAMES[block.learningStyleType as LearningStyleType] || block.learningStyleType}
+                                    </Badge>
+                                  )}
+                                </div>
+                                {block.strategyType && block.learningStyleType && (
+                                  <div className="bg-gradient-to-r from-purple-50 to-blue-50 dark:from-purple-900/20 dark:to-blue-900/20 rounded-lg p-3 text-xs space-y-1">
+                                    <div className="flex items-center gap-1 font-medium text-purple-700 dark:text-purple-300">
+                                      <Sparkles className="h-3 w-3" />
+                                      추천 학습 방법
+                                    </div>
+                                    {(() => {
+                                      const styleType = block.learningStyleType as LearningStyleType;
+                                      const stratType = block.strategyType as StrategyType;
+                                      const methods = STUDY_METHODS[styleType]?.[stratType]?.[1];
+                                      if (methods && methods.length > 0) {
+                                        const method = methods[0];
+                                        return (
+                                          <div className="space-y-1">
+                                            <p className="font-medium text-foreground">{method.name}</p>
+                                            <p className="text-muted-foreground">{method.description}</p>
+                                            {method.focusTips.length > 0 && (
+                                              <div className="flex flex-wrap gap-1 mt-1">
+                                                {method.focusTips.slice(0, 2).map((tip, idx) => (
+                                                  <span key={idx} className="inline-flex items-center gap-1 bg-white/50 dark:bg-black/20 px-2 py-0.5 rounded text-muted-foreground">
+                                                    <Target className="h-2.5 w-2.5" />
+                                                    {tip}
+                                                  </span>
+                                                ))}
+                                              </div>
+                                            )}
+                                          </div>
+                                        );
+                                      }
+                                      return (
+                                        <p className="text-muted-foreground">
+                                          {styleType === 'visual' && '시각 자료(도표, 마인드맵)를 활용하세요'}
+                                          {styleType === 'auditory' && '소리 내어 읽거나 녹음을 활용하세요'}
+                                          {styleType === 'reading' && '노트 정리와 요약을 활용하세요'}
+                                          {styleType === 'kinesthetic' && '직접 해보거나 움직이면서 학습하세요'}
+                                        </p>
+                                      );
+                                    })()}
+                                  </div>
                                 )}
-                                {block.learningStyleType && (
-                                  <Badge variant="outline" className="text-xs text-blue-600 border-blue-400">
-                                    {LEARNING_STYLE_NAMES[block.learningStyleType as LearningStyleType] || block.learningStyleType}
-                                  </Badge>
+                                {block.strategyType && !block.learningStyleType && (
+                                  <div className="bg-purple-50 dark:bg-purple-900/20 rounded-lg p-2 text-xs">
+                                    <span className="text-purple-700 dark:text-purple-300">
+                                      {block.strategyType === 'distributed' && '여러 날에 나누어 복습하세요. 간격을 두면 더 오래 기억합니다.'}
+                                      {block.strategyType === 'retrieval' && '책을 덮고 스스로 떠올려보세요. 테스트 효과가 기억을 강화합니다.'}
+                                      {block.strategyType === 'elaboration' && '왜 그런지 질문하고, 다른 개념과 연결해보세요.'}
+                                      {block.strategyType === 'interleaved' && '여러 유형의 문제를 섞어서 풀어보세요.'}
+                                      {block.strategyType === 'concrete' && '실생활 예시를 찾아 개념을 적용해보세요.'}
+                                    </span>
+                                  </div>
+                                )}
+                                {!block.strategyType && block.learningStyleType && (
+                                  <div className="bg-blue-50 dark:bg-blue-900/20 rounded-lg p-2 text-xs">
+                                    <span className="text-blue-700 dark:text-blue-300">
+                                      {block.learningStyleType === 'visual' && '그림, 도표, 색상을 활용해 시각적으로 정리하세요.'}
+                                      {block.learningStyleType === 'auditory' && '소리 내어 읽거나, 설명하듯이 말해보세요.'}
+                                      {block.learningStyleType === 'reading' && '핵심을 메모하고 요약 정리하세요.'}
+                                      {block.learningStyleType === 'kinesthetic' && '직접 해보거나 역할극으로 체험하세요.'}
+                                    </span>
+                                  </div>
                                 )}
                               </div>
                             )}
