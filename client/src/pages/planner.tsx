@@ -2406,6 +2406,20 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
                               ) : null}
                             </div>
                             <p className="font-medium mt-1">{block.title}</p>
+                            {(block.strategyType || block.learningStyleType) && (
+                              <div className="flex gap-1 mt-1 flex-wrap">
+                                {block.strategyType && (
+                                  <Badge variant="outline" className="text-xs text-purple-600 border-purple-400">
+                                    {STRATEGY_NAMES[block.strategyType as StrategyType] || block.strategyType}
+                                  </Badge>
+                                )}
+                                {block.learningStyleType && (
+                                  <Badge variant="outline" className="text-xs text-blue-600 border-blue-400">
+                                    {LEARNING_STYLE_NAMES[block.learningStyleType as LearningStyleType] || block.learningStyleType}
+                                  </Badge>
+                                )}
+                              </div>
+                            )}
                             {block.mission && (
                               <p className="text-sm text-muted-foreground mt-1">미션: {block.mission}</p>
                             )}
@@ -2618,7 +2632,7 @@ function TimeBlockForm({
   isPending,
 }: {
   subjects: Subject[];
-  onSubmit: (data: { startTime: string; endTime: string; title: string; subjectId?: string; mission?: string; isBuffer?: number }) => void;
+  onSubmit: (data: { startTime: string; endTime: string; title: string; subjectId?: string; mission?: string; isBuffer?: number; strategyType?: string; learningStyleType?: string }) => void;
   isPending: boolean;
 }) {
   const [startTime, setStartTime] = useState("");
@@ -2627,6 +2641,8 @@ function TimeBlockForm({
   const [subjectId, setSubjectId] = useState("");
   const [mission, setMission] = useState("");
   const [isBuffer, setIsBuffer] = useState(false);
+  const [strategyType, setStrategyType] = useState("");
+  const [learningStyleType, setLearningStyleType] = useState("");
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -2637,6 +2653,8 @@ function TimeBlockForm({
       subjectId: subjectId || undefined,
       mission: mission || undefined,
       isBuffer: isBuffer ? 1 : 0,
+      strategyType: strategyType || undefined,
+      learningStyleType: learningStyleType || undefined,
     });
   };
 
@@ -2697,6 +2715,37 @@ function TimeBlockForm({
           onChange={(e) => setMission(e.target.value)}
           data-testid="input-block-mission"
         />
+      </div>
+      <div className="grid grid-cols-2 gap-4">
+        <div className="space-y-2">
+          <Label>학습 전략</Label>
+          <Select value={strategyType} onValueChange={setStrategyType}>
+            <SelectTrigger data-testid="select-block-strategy">
+              <SelectValue placeholder="전략 선택" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="distributed">분산학습</SelectItem>
+              <SelectItem value="retrieval">인출연습</SelectItem>
+              <SelectItem value="elaboration">정교화</SelectItem>
+              <SelectItem value="interleaved">교차학습</SelectItem>
+              <SelectItem value="concrete">구체적 예시</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+        <div className="space-y-2">
+          <Label>학습 유형</Label>
+          <Select value={learningStyleType} onValueChange={setLearningStyleType}>
+            <SelectTrigger data-testid="select-block-learning-style">
+              <SelectValue placeholder="유형 선택" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="visual">시각형</SelectItem>
+              <SelectItem value="auditory">청각형</SelectItem>
+              <SelectItem value="reading">읽기/쓰기형</SelectItem>
+              <SelectItem value="kinesthetic">체감각형</SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
       <div className="flex items-center gap-2">
         <input

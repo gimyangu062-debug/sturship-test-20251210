@@ -253,6 +253,7 @@ export const timeBlocks = pgTable("time_blocks", {
   completedAt: text("completed_at"),
   strategyType: text("strategy_type"),
   strategyLevel: integer("strategy_level"),
+  learningStyleType: text("learning_style_type"),
   createdAt: text("created_at").notNull(),
 });
 
