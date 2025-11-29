@@ -2087,6 +2087,8 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
   const [completionDialogOpen, setCompletionDialogOpen] = useState(false);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [top3Tasks, setTop3Tasks] = useState<string[]>(["", "", ""]);
+  const [studyDetailDialogOpen, setStudyDetailDialogOpen] = useState(false);
+  const [selectedStudyItem, setSelectedStudyItem] = useState<ReviewSchedule | null>(null);
 
   const { data: timeBlocks = [], isLoading: blocksLoading } = useQuery<TimeBlock[]>({
     queryKey: ["/api/time-blocks", selectedDate],
@@ -2563,8 +2565,12 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
                   {reviewSchedules.map((review) => (
                     <div
                       key={review.id}
-                      className={`p-3 border rounded-lg text-sm ${review.isCompleted ? "bg-green-50 dark:bg-green-900/20" : ""}`}
+                      className={`p-3 border rounded-lg text-sm cursor-pointer hover-elevate transition-all ${review.isCompleted ? "bg-green-50 dark:bg-green-900/20" : ""}`}
                       data-testid={`review-${review.id}`}
+                      onClick={() => {
+                        setSelectedStudyItem(review);
+                        setStudyDetailDialogOpen(true);
+                      }}
                     >
                       <div className="flex items-start justify-between">
                         <div>
@@ -2575,13 +2581,16 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
                         <input
                           type="checkbox"
                           checked={!!review.isCompleted}
-                          onChange={() => updateReviewMutation.mutate({
-                            id: review.id,
-                            data: {
-                              isCompleted: review.isCompleted ? 0 : 1,
-                              completedAt: review.isCompleted ? null : new Date().toISOString(),
-                            },
-                          })}
+                          onChange={(e) => {
+                            e.stopPropagation();
+                            updateReviewMutation.mutate({
+                              id: review.id,
+                              data: {
+                                isCompleted: review.isCompleted ? 0 : 1,
+                                completedAt: review.isCompleted ? null : new Date().toISOString(),
+                              },
+                            });
+                          }}
                           className="h-5 w-5 rounded"
                           data-testid={`checkbox-review-${review.id}`}
                         />
@@ -2609,8 +2618,12 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
                   {previewSchedules.map((preview) => (
                     <div
                       key={preview.id}
-                      className={`p-3 border rounded-lg text-sm ${preview.isCompleted ? "bg-blue-50 dark:bg-blue-900/20" : ""}`}
+                      className={`p-3 border rounded-lg text-sm cursor-pointer hover-elevate transition-all ${preview.isCompleted ? "bg-blue-50 dark:bg-blue-900/20" : ""}`}
                       data-testid={`preview-${preview.id}`}
+                      onClick={() => {
+                        setSelectedStudyItem(preview);
+                        setStudyDetailDialogOpen(true);
+                      }}
                     >
                       <div className="flex items-start justify-between">
                         <div>
@@ -2621,13 +2634,16 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
                         <input
                           type="checkbox"
                           checked={!!preview.isCompleted}
-                          onChange={() => updateReviewMutation.mutate({
-                            id: preview.id,
-                            data: {
-                              isCompleted: preview.isCompleted ? 0 : 1,
-                              completedAt: preview.isCompleted ? null : new Date().toISOString(),
-                            },
-                          })}
+                          onChange={(e) => {
+                            e.stopPropagation();
+                            updateReviewMutation.mutate({
+                              id: preview.id,
+                              data: {
+                                isCompleted: preview.isCompleted ? 0 : 1,
+                                completedAt: preview.isCompleted ? null : new Date().toISOString(),
+                              },
+                            });
+                          }}
                           className="h-5 w-5 rounded"
                           data-testid={`checkbox-preview-${preview.id}`}
                         />
@@ -2754,6 +2770,132 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
         dateRange={{ start: selectedDate, end: selectedDate }}
         subjects={subjects}
       />
+
+      <Dialog open={studyDetailDialogOpen} onOpenChange={setStudyDetailDialogOpen}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              {selectedStudyItem?.reviewType === "예습" ? (
+                <BookOpen className="h-5 w-5 text-blue-600" />
+              ) : (
+                <RefreshCw className="h-5 w-5 text-green-600" />
+              )}
+              {selectedStudyItem?.reviewType === "예습" ? "예습 내용" : "복습 내용"}
+            </DialogTitle>
+            <DialogDescription>
+              {selectedStudyItem?.reviewType === "예습" 
+                ? "다음 학습을 위해 미리 준비할 내용입니다" 
+                : "기억력 강화를 위한 복습 내용입니다"}
+            </DialogDescription>
+          </DialogHeader>
+          {selectedStudyItem && (
+            <div className="space-y-4">
+              <div className="p-4 bg-muted/50 rounded-lg space-y-3">
+                <div className="flex items-center gap-2">
+                  <Badge variant={selectedStudyItem.reviewType === "예습" ? "default" : "secondary"}>
+                    {selectedStudyItem.reviewType}
+                  </Badge>
+                  {selectedStudyItem.subjectId && (
+                    <Badge variant="outline">
+                      {subjects.find(s => s.id === selectedStudyItem.subjectId)?.name || "과목"}
+                    </Badge>
+                  )}
+                </div>
+                <h3 className="font-semibold text-lg">{selectedStudyItem.originalContent}</h3>
+                {selectedStudyItem.reviewContent && (
+                  <p className="text-muted-foreground">{selectedStudyItem.reviewContent}</p>
+                )}
+              </div>
+
+              <div className="space-y-3">
+                <h4 className="font-medium flex items-center gap-2">
+                  <Lightbulb className="h-4 w-4 text-amber-500" />
+                  학습 가이드
+                </h4>
+                {selectedStudyItem.reviewType === "예습" ? (
+                  <div className="space-y-2 text-sm">
+                    <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg">
+                      <p className="font-medium text-blue-700 dark:text-blue-300 mb-1">예습 방법</p>
+                      <ul className="list-disc list-inside text-muted-foreground space-y-1">
+                        <li>교과서나 참고서를 빠르게 훑어보세요</li>
+                        <li>모르는 용어나 개념을 표시해두세요</li>
+                        <li>핵심 키워드를 미리 파악하세요</li>
+                        <li>질문거리를 만들어두면 수업에 집중됩니다</li>
+                      </ul>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-2 text-sm">
+                    <div className="p-3 bg-green-50 dark:bg-green-900/20 rounded-lg">
+                      <p className="font-medium text-green-700 dark:text-green-300 mb-1">
+                        {selectedStudyItem.reviewType} 복습 전략
+                      </p>
+                      <ul className="list-disc list-inside text-muted-foreground space-y-1">
+                        {selectedStudyItem.reviewType === "1일 복습" && (
+                          <>
+                            <li>어제 배운 핵심 개념을 떠올려보세요</li>
+                            <li>노트를 보지 않고 먼저 기억해보세요</li>
+                            <li>헷갈리는 부분을 집중 복습하세요</li>
+                          </>
+                        )}
+                        {selectedStudyItem.reviewType === "3일 복습" && (
+                          <>
+                            <li>핵심 개념을 자신만의 말로 설명해보세요</li>
+                            <li>관련 문제를 풀어보세요</li>
+                            <li>다른 개념과 연결지어 생각해보세요</li>
+                          </>
+                        )}
+                        {selectedStudyItem.reviewType === "7일 복습" && (
+                          <>
+                            <li>전체 맥락에서 개념의 위치를 파악하세요</li>
+                            <li>응용 문제에 도전해보세요</li>
+                            <li>약점 부분을 집중 보완하세요</li>
+                          </>
+                        )}
+                        {selectedStudyItem.reviewType === "14일 복습" && (
+                          <>
+                            <li>장기 기억으로 정착시키는 마지막 단계입니다</li>
+                            <li>실전 문제로 점검하세요</li>
+                            <li>다른 단원과 연계하여 복습하세요</li>
+                          </>
+                        )}
+                        {!["1일 복습", "3일 복습", "7일 복습", "14일 복습"].includes(selectedStudyItem.reviewType) && (
+                          <>
+                            <li>핵심 내용을 요약해보세요</li>
+                            <li>관련 문제를 풀어보세요</li>
+                            <li>이해가 부족한 부분을 다시 학습하세요</li>
+                          </>
+                        )}
+                      </ul>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              <div className="flex items-center justify-between pt-2 border-t">
+                <p className="text-xs text-muted-foreground">
+                  원래 학습일: {selectedStudyItem.originalDate}
+                </p>
+                <Button
+                  onClick={() => {
+                    updateReviewMutation.mutate({
+                      id: selectedStudyItem.id,
+                      data: {
+                        isCompleted: selectedStudyItem.isCompleted ? 0 : 1,
+                        completedAt: selectedStudyItem.isCompleted ? null : new Date().toISOString(),
+                      },
+                    });
+                    setStudyDetailDialogOpen(false);
+                  }}
+                  data-testid="button-complete-study"
+                >
+                  {selectedStudyItem.isCompleted ? "완료 취소" : "완료하기"}
+                </Button>
+              </div>
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }
