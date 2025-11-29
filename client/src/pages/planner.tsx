@@ -2646,6 +2646,69 @@ function TimeBlockForm({
   const [learningStyleType, setLearningStyleType] = useState("");
   const [showRecommendation, setShowRecommendation] = useState(false);
   const [recommendation, setRecommendation] = useState<{ strategy: string; style: string; reason: string } | null>(null);
+  const [useCustomTitle, setUseCustomTitle] = useState(true);
+  const [selectedCurriculumItem, setSelectedCurriculumItem] = useState("");
+
+  const getCurriculumItems = () => {
+    if (!subjectId) return [];
+    const subject = subjects.find(s => s.id === subjectId);
+    if (!subject) return [];
+    
+    const subjectNameLower = subject.name.toLowerCase();
+    let curriculumId = "";
+    
+    if (subjectNameLower.includes("국어") || subjectNameLower.includes("문학")) {
+      curriculumId = "korean";
+    } else if (subjectNameLower.includes("수학")) {
+      curriculumId = "math";
+    } else if (subjectNameLower.includes("영어")) {
+      curriculumId = "english";
+    } else if (subjectNameLower.includes("한국사") || subjectNameLower.includes("역사")) {
+      curriculumId = "korean_history";
+    } else if (subjectNameLower.includes("사회") || subjectNameLower.includes("통합사회")) {
+      curriculumId = "integrated_social";
+    } else if (subjectNameLower.includes("과학") || subjectNameLower.includes("통합과학")) {
+      curriculumId = "integrated_science";
+    }
+    
+    if (!curriculumId) return [];
+    
+    const curriculum = HIGH_SCHOOL_CURRICULUM.find(c => c.id === curriculumId);
+    if (!curriculum) return [];
+    
+    const allWeeks: { value: string; label: string; content: string }[] = [];
+    curriculum.semesters.forEach(sem => {
+      sem.weeks.forEach(week => {
+        allWeeks.push({
+          value: `${sem.semester}-${week.week}`,
+          label: `${week.week}주차: ${week.title}`,
+          content: week.content
+        });
+      });
+    });
+    
+    return allWeeks;
+  };
+
+  const curriculumItems = getCurriculumItems();
+
+  const handleCurriculumSelect = (value: string) => {
+    setSelectedCurriculumItem(value);
+    const item = curriculumItems.find(i => i.value === value);
+    if (item) {
+      setTitle(item.label);
+      setMission(item.content);
+    }
+  };
+
+  const handleSubjectChange = (value: string) => {
+    setSubjectId(value);
+    setSelectedCurriculumItem("");
+    if (!useCustomTitle) {
+      setTitle("");
+      setMission("");
+    }
+  };
 
   const getRecommendation = () => {
     const subject = subjects.find(s => s.id === subjectId);
@@ -2762,7 +2825,7 @@ function TimeBlockForm({
       </div>
       <div className="space-y-2">
         <Label>과목</Label>
-        <Select value={subjectId} onValueChange={setSubjectId}>
+        <Select value={subjectId} onValueChange={handleSubjectChange}>
           <SelectTrigger data-testid="select-block-subject">
             <SelectValue placeholder="과목 선택 (선택사항)" />
           </SelectTrigger>
@@ -2775,6 +2838,45 @@ function TimeBlockForm({
           </SelectContent>
         </Select>
       </div>
+
+      {subjectId && curriculumItems.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <Label>학습 내용 선택</Label>
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="useCustomTitle"
+                checked={useCustomTitle}
+                onChange={(e) => {
+                  setUseCustomTitle(e.target.checked);
+                  if (e.target.checked) {
+                    setSelectedCurriculumItem("");
+                  }
+                }}
+                className="h-4 w-4 rounded"
+                data-testid="checkbox-custom-title"
+              />
+              <Label htmlFor="useCustomTitle" className="text-sm font-normal">직접 입력</Label>
+            </div>
+          </div>
+          {!useCustomTitle && (
+            <Select value={selectedCurriculumItem} onValueChange={handleCurriculumSelect}>
+              <SelectTrigger data-testid="select-curriculum-item">
+                <SelectValue placeholder="교육과정에서 선택" />
+              </SelectTrigger>
+              <SelectContent>
+                {curriculumItems.map((item) => (
+                  <SelectItem key={item.value} value={item.value}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
+        </div>
+      )}
+
       <div className="space-y-2">
         <Label>내용 *</Label>
         <Input
@@ -2782,6 +2884,7 @@ function TimeBlockForm({
           value={title}
           onChange={(e) => setTitle(e.target.value)}
           required
+          disabled={!useCustomTitle && selectedCurriculumItem !== ""}
           data-testid="input-block-title"
         />
       </div>
@@ -2791,6 +2894,7 @@ function TimeBlockForm({
           placeholder="예: 15분 안에 풀고 오답 체크하기"
           value={mission}
           onChange={(e) => setMission(e.target.value)}
+          disabled={!useCustomTitle && selectedCurriculumItem !== ""}
           data-testid="input-block-mission"
         />
       </div>
