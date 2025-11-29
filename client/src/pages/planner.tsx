@@ -2155,18 +2155,30 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
   });
 
   const updateTimeBlockMutation = useMutation({
-    mutationFn: async ({ id, data, strategyInfo }: { id: string; data: Partial<TimeBlock>; strategyInfo?: { strategyType: string; focusLevel: number } }) => {
+    mutationFn: async ({ id, data, strategyInfo }: { id: string; data: Partial<TimeBlock>; strategyInfo?: { strategyType: string; learningStyleType?: string; focusLevel: number } }) => {
       const result = await apiRequest("PATCH", `/api/time-blocks/${id}`, data);
-      if (strategyInfo && strategyInfo.strategyType && data.isCompleted === 1) {
-        await recordStrategyCompletionMutation.mutateAsync(strategyInfo);
-      }
-      return result;
+      return { result, strategyInfo, isCompleted: data.isCompleted === 1 };
     },
-    onSuccess: () => {
+    onSuccess: ({ strategyInfo, isCompleted }) => {
       queryClient.invalidateQueries({ queryKey: ["/api/time-blocks", selectedDate] });
+      queryClient.invalidateQueries({ queryKey: ["/api/strategy-progress"] });
       setCompletionDialogOpen(false);
       setSelectedBlockId(null);
-      toast({ title: "학습 기록이 저장되었습니다" });
+      
+      if (isCompleted && strategyInfo?.strategyType) {
+        const focusLevel = strategyInfo.focusLevel || 3;
+        const basePoints = 10;
+        const earnedPoints = Math.round(basePoints * (focusLevel / 3));
+        const strategyName = STRATEGY_NAMES[strategyInfo.strategyType as StrategyType] || strategyInfo.strategyType;
+        const styleName = strategyInfo.learningStyleType ? LEARNING_STYLE_NAMES[strategyInfo.learningStyleType as LearningStyleType] : null;
+        
+        toast({ 
+          title: "학습 완료! 경험치를 획득했습니다",
+          description: `${strategyName} +${earnedPoints}P${styleName ? ` (${styleName} 학습)` : ''}`
+        });
+      } else {
+        toast({ title: "학습 기록이 저장되었습니다" });
+      }
     },
   });
 
@@ -2648,7 +2660,11 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
               block={selectedBlock}
               onSubmit={(data) => {
                 const strategyInfo = selectedBlock.strategyType 
-                  ? { strategyType: selectedBlock.strategyType, focusLevel: data.focusLevel || 3 }
+                  ? { 
+                      strategyType: selectedBlock.strategyType, 
+                      learningStyleType: selectedBlock.learningStyleType || undefined,
+                      focusLevel: data.focusLevel || 3 
+                    }
                   : undefined;
                 updateTimeBlockMutation.mutate({ 
                   id: selectedBlock.id, 
