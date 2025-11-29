@@ -1,4 +1,4 @@
-import { Home, Calendar, ClipboardList, User, FlaskConical } from "lucide-react";
+import { Home, Calendar, ClipboardList, User, FlaskConical, HelpCircle } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import {
   Sidebar,
@@ -31,6 +31,11 @@ const menuItems = [
     title: "마이페이지",
     url: "/my-page",
     icon: User,
+  },
+  {
+    title: "사용 가이드",
+    url: "/guide",
+    icon: HelpCircle,
   },
 ];
 

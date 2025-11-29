@@ -32,6 +32,7 @@ import MbtiRecommendations from "@/pages/mbti-recommendations";
 import AnimalTypeGuide from "@/pages/animal-type-guide";
 import IntegratedTest from "@/pages/integrated-test";
 import TestResult from "@/pages/test-result";
+import Guide from "@/pages/guide";
 
 type UserData = {
   loggedIn: boolean;
@@ -60,6 +61,7 @@ function Router() {
       <Route path="/learning-strategies" component={LearningStrategies} />
       <Route path="/mbti-recommendations" component={MbtiRecommendations} />
       <Route path="/animal-type-guide" component={AnimalTypeGuide} />
+      <Route path="/guide" component={Guide} />
       <Route path="/test-home" component={Home} />
       <Route path="/test-calendar" component={Calendar} />
       <Route path="/test-planner" component={Planner} />
