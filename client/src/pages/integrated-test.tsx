@@ -7,11 +7,46 @@ import { Progress } from "@/components/ui/progress";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Slider } from "@/components/ui/slider";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { CheckCircle2, Brain, Heart, BookOpen, Sparkles, Lightbulb } from "lucide-react";
+import { CheckCircle2, Brain, Heart, BookOpen, Sparkles, Lightbulb, Pencil } from "lucide-react";
 import { useLocation } from "wouter";
-import type { UserTestResult } from "@shared/schema";
-import { mbtiQuestions } from "@shared/schema";
+import type { UserTestResult, UserSettings } from "@shared/schema";
+import { mbtiQuestions, mbtiScaleLabels, mbtiTypes, animalTypes, animalTypes2, learningStyles } from "@shared/schema";
+
+type SchoolLevel = "elementary" | "middle" | "high";
+
+const GRADE_LEVEL_HINTS: Record<SchoolLevel, {
+  testExplanation: string;
+  animalTest1Tip: string;
+  animalTest2Tip: string;
+  learningStyleTip: string;
+  mbtiTip: string;
+}> = {
+  elementary: {
+    testExplanation: "이 테스트는 너의 성격과 공부 스타일을 알아보는 거야! 정답은 없으니까 솔직하게 대답해줘!",
+    animalTest1Tip: "동물들처럼 우리도 모두 다른 성격을 가지고 있어요. 나와 가장 비슷한 동물을 찾아볼까요?",
+    animalTest2Tip: "이번에는 조금 더 자세히 알아볼 거예요. 각 특징이 나와 얼마나 비슷한지 점수로 표시해보세요!",
+    learningStyleTip: "우리는 눈으로 보거나, 귀로 듣거나, 직접 해보면서 배워요. 너는 어떤 방법이 좋을까?",
+    mbtiTip: "성격에는 여러 가지 스타일이 있어요. 나는 어떤 스타일인지 알아보자!"
+  },
+  middle: {
+    testExplanation: "이 테스트로 나의 성향과 학습 스타일을 파악해보세요. 솔직하게 답변하면 더 정확한 결과를 얻을 수 있어요.",
+    animalTest1Tip: "4가지 동물 유형으로 기본적인 성향을 파악합니다. 직감적으로 가장 가까운 선택지를 골라주세요.",
+    animalTest2Tip: "9가지 동물 유형으로 세부 성격을 분석합니다. 각 특성에 대해 1~5점으로 평가해주세요.",
+    learningStyleTip: "VARK 학습 스타일 테스트입니다. 시각, 청각, 읽기/쓰기, 실천형 중 나의 주요 학습 방식을 알아보세요.",
+    mbtiTip: "MBTI는 4가지 성향 축으로 16가지 성격 유형을 분류합니다. 평소 나의 경향을 떠올리며 답해보세요."
+  },
+  high: {
+    testExplanation: "통합 성향 테스트를 통해 자신의 성격 유형과 최적의 학습 방법을 파악할 수 있습니다. 결과를 바탕으로 효과적인 학습 전략을 수립해보세요.",
+    animalTest1Tip: "4가지 동물 유형(사자, 돌고래, 올빼미, 코끼리)으로 리더십, 협력, 분석력, 안정성 중심의 기본 성향을 진단합니다.",
+    animalTest2Tip: "9가지 동물 유형을 통해 세부적인 성격 특성을 분석합니다. 54개 항목에 대해 자기 평가를 진행합니다.",
+    learningStyleTip: "VARK 모델 기반 학습 스타일 진단입니다. 결과에 따라 시각자료, 청각학습, 실습, 읽기/쓰기 중심의 학습법을 추천받을 수 있습니다.",
+    mbtiTip: "MBTI 4개 축(E/I, S/N, T/F, J/P)에서 자신의 선호를 파악합니다. 진로 탐색과 학습 계획 수립에 활용해보세요."
+  }
+};
 
 const STEPS = [
   { id: 1, title: "동물 유형 1", icon: Heart, description: "기본 성향 파악 (5문제)" },
@@ -209,14 +244,32 @@ export default function IntegratedTest() {
   const [learningCurrentQ, setLearningCurrentQ] = useState(0);
   const [learningCurrentAnswer, setLearningCurrentAnswer] = useState("");
   
-  // Step 4: MBTI
-  const [mbtiAnswers, setMbtiAnswers] = useState<string[]>([]);
+  // Step 4: MBTI (5-step scale)
+  const [mbtiAnswers, setMbtiAnswers] = useState<Record<number, number>>({});
   const [mbtiCurrentQ, setMbtiCurrentQ] = useState(0);
-  const [mbtiCurrentAnswer, setMbtiCurrentAnswer] = useState("");
+  const [mbtiCurrentAnswer, setMbtiCurrentAnswer] = useState<number | null>(null);
+
+  // Direct score input
+  const [directInputOpen, setDirectInputOpen] = useState(false);
+  const [directAnimalType1, setDirectAnimalType1] = useState("lion");
+  const [directAnimalType2, setDirectAnimalType2] = useState("tiger");
+  const [directLearningStyle, setDirectLearningStyle] = useState("visual");
+  const [directMbtiType, setDirectMbtiType] = useState("INTJ");
+  const [directVisualScore, setDirectVisualScore] = useState(2);
+  const [directAuditoryScore, setDirectAuditoryScore] = useState(2);
+  const [directKinestheticScore, setDirectKinestheticScore] = useState(1);
+  const [directReadingScore, setDirectReadingScore] = useState(1);
 
   const { data: existingResult } = useQuery<UserTestResult>({
     queryKey: ["/api/user-test-result"],
   });
+
+  const { data: settings } = useQuery<UserSettings>({
+    queryKey: ["/api/settings"],
+  });
+
+  const schoolLevel: SchoolLevel = (settings?.schoolLevel as SchoolLevel) || "high";
+  const hints = GRADE_LEVEL_HINTS[schoolLevel];
 
   const saveResultMutation = useMutation({
     mutationFn: async (data: any) => {
@@ -244,12 +297,27 @@ export default function IntegratedTest() {
       setLearningAnswers([]);
       setLearningCurrentQ(0);
       setLearningCurrentAnswer("");
-      setMbtiAnswers([]);
+      setMbtiAnswers({});
       setMbtiCurrentQ(0);
-      setMbtiCurrentAnswer("");
+      setMbtiCurrentAnswer(null);
       toast({ title: "테스트가 초기화되었습니다" });
     },
   });
+
+  const handleDirectInputSubmit = () => {
+    saveResultMutation.mutate({
+      animalType1: directAnimalType1,
+      animalType2: directAnimalType2,
+      learningStyle: directLearningStyle,
+      mbtiType: directMbtiType,
+      visualScore: directVisualScore,
+      auditoryScore: directAuditoryScore,
+      kinestheticScore: directKinestheticScore,
+      readingScore: directReadingScore,
+      completedAt: new Date().toISOString(),
+    });
+    setDirectInputOpen(false);
+  };
 
   // Initialize Test 2 scores when line changes
   useEffect(() => {
@@ -343,20 +411,22 @@ export default function IntegratedTest() {
 
   // Step 4 handlers
   const handleMbtiNext = () => {
-    if (mbtiCurrentAnswer) {
-      const newAnswers = [...mbtiAnswers, mbtiCurrentAnswer];
+    if (mbtiCurrentAnswer !== null) {
+      const questionId = mbtiQuestions[mbtiCurrentQ].id;
+      const newAnswers = { ...mbtiAnswers, [questionId]: mbtiCurrentAnswer };
       setMbtiAnswers(newAnswers);
       
-      if (newAnswers.length === mbtiQuestions.length) {
+      if (Object.keys(newAnswers).length === mbtiQuestions.length) {
         handleFinalSubmit(newAnswers);
       } else {
         setMbtiCurrentQ(mbtiCurrentQ + 1);
-        setMbtiCurrentAnswer("");
+        const nextQId = mbtiQuestions[mbtiCurrentQ + 1]?.id;
+        setMbtiCurrentAnswer(newAnswers[nextQId] ?? null);
       }
     }
   };
 
-  const handleFinalSubmit = (finalMbtiAnswers: string[]) => {
+  const handleFinalSubmit = (finalMbtiAnswers: Record<number, number>) => {
     // Calculate Animal Type 1
     const test1Counts: Record<string, number> = {};
     test1Answers.forEach(answer => {
@@ -385,21 +455,35 @@ export default function IntegratedTest() {
     const learningStyleEntries = Object.entries(learningCounts).sort((a, b) => b[1] - a[1]);
     const learningStyle = learningStyleEntries.length > 0 ? learningStyleEntries[0][0] : 'visual';
 
-    // Calculate MBTI
-    const mbtiScores: Record<string, number> = {
-      E: 0, I: 0,
-      S: 0, N: 0,
-      T: 0, F: 0,
-      J: 0, P: 0,
+    // Calculate MBTI from 5-step scale
+    const axisScores: Record<string, { left: number; right: number }> = {
+      EI: { left: 0, right: 0 },
+      SN: { left: 0, right: 0 },
+      TF: { left: 0, right: 0 },
+      JP: { left: 0, right: 0 },
     };
-    finalMbtiAnswers.forEach((answer) => {
-      mbtiScores[answer] = (mbtiScores[answer] || 0) + 1;
+    mbtiQuestions.forEach((q) => {
+      const answer = finalMbtiAnswers[q.id];
+      if (answer !== undefined) {
+        if (answer === 1) {
+          axisScores[q.axis].left += 2;
+        } else if (answer === 2) {
+          axisScores[q.axis].left += 1;
+        } else if (answer === 3) {
+          axisScores[q.axis].left += 0.5;
+          axisScores[q.axis].right += 0.5;
+        } else if (answer === 4) {
+          axisScores[q.axis].right += 1;
+        } else if (answer === 5) {
+          axisScores[q.axis].right += 2;
+        }
+      }
     });
     const mbtiType = 
-      (mbtiScores.E >= mbtiScores.I ? 'E' : 'I') +
-      (mbtiScores.S >= mbtiScores.N ? 'S' : 'N') +
-      (mbtiScores.T >= mbtiScores.F ? 'T' : 'F') +
-      (mbtiScores.J >= mbtiScores.P ? 'J' : 'P');
+      (axisScores.EI.left >= axisScores.EI.right ? 'E' : 'I') +
+      (axisScores.SN.left >= axisScores.SN.right ? 'S' : 'N') +
+      (axisScores.TF.left >= axisScores.TF.right ? 'T' : 'F') +
+      (axisScores.JP.left >= axisScores.JP.right ? 'J' : 'P');
 
     // Calculate learning scores (approximate from style answers)
     const visualScore = learningCounts.visual || 0;
@@ -463,15 +547,151 @@ export default function IntegratedTest() {
     test1Answers.length + 
     (test2CurrentLine * 6) + 
     learningAnswers.length + 
-    mbtiAnswers.length;
+    Object.keys(mbtiAnswers).length;
   
   const progress = (completedQuestions / totalQuestions) * 100;
 
   return (
     <div className="p-8 max-w-4xl mx-auto space-y-8">
       <div className="space-y-4">
-        <h1 className="text-3xl font-bold">통합 성향 테스트</h1>
-        <p className="text-muted-foreground">5단계 테스트를 통해 나의 성향과 학습 스타일을 알아보세요</p>
+        <div className="flex items-center justify-between flex-wrap gap-4">
+          <div>
+            <h1 className="text-3xl font-bold">통합 성향 테스트</h1>
+            <p className="text-muted-foreground">{hints.testExplanation}</p>
+          </div>
+          <Dialog open={directInputOpen} onOpenChange={setDirectInputOpen}>
+            <DialogTrigger asChild>
+              <Button variant="outline" data-testid="button-direct-input">
+                <Pencil className="h-4 w-4 mr-2" />
+                점수 직접 입력
+              </Button>
+            </DialogTrigger>
+            <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
+              <DialogHeader>
+                <DialogTitle>테스트 점수 직접 입력</DialogTitle>
+                <DialogDescription>
+                  이미 알고 있는 테스트 결과를 직접 입력하세요
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-6 py-4">
+                <div className="space-y-2">
+                  <Label>동물 유형 1 (4가지)</Label>
+                  <Select value={directAnimalType1} onValueChange={setDirectAnimalType1}>
+                    <SelectTrigger data-testid="select-animal-type1">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {animalTypes.map((type) => (
+                        <SelectItem key={type.id} value={type.id}>{type.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                
+                <div className="space-y-2">
+                  <Label>동물 유형 2 (9가지)</Label>
+                  <Select value={directAnimalType2} onValueChange={setDirectAnimalType2}>
+                    <SelectTrigger data-testid="select-animal-type2">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {animalTypes2.map((type) => (
+                        <SelectItem key={type.id} value={type.id}>{type.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                
+                <div className="space-y-2">
+                  <Label>학습 스타일</Label>
+                  <Select value={directLearningStyle} onValueChange={setDirectLearningStyle}>
+                    <SelectTrigger data-testid="select-learning-style">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {learningStyles.map((style) => (
+                        <SelectItem key={style.id} value={style.id}>{style.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                
+                <div className="space-y-2">
+                  <Label>MBTI 유형</Label>
+                  <Select value={directMbtiType} onValueChange={setDirectMbtiType}>
+                    <SelectTrigger data-testid="select-mbti-type">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {mbtiTypes.map((type) => (
+                        <SelectItem key={type.id} value={type.id}>{type.id} - {type.name}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                
+                <div className="space-y-4">
+                  <Label>학습 스타일 점수 (VARK)</Label>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="space-y-1">
+                      <Label className="text-sm text-muted-foreground">시각형</Label>
+                      <Input 
+                        type="number" 
+                        min={0} 
+                        max={6}
+                        value={directVisualScore} 
+                        onChange={(e) => setDirectVisualScore(Number(e.target.value))}
+                        data-testid="input-visual-score"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-sm text-muted-foreground">청각형</Label>
+                      <Input 
+                        type="number" 
+                        min={0} 
+                        max={6}
+                        value={directAuditoryScore} 
+                        onChange={(e) => setDirectAuditoryScore(Number(e.target.value))}
+                        data-testid="input-auditory-score"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-sm text-muted-foreground">실천형</Label>
+                      <Input 
+                        type="number" 
+                        min={0} 
+                        max={6}
+                        value={directKinestheticScore} 
+                        onChange={(e) => setDirectKinestheticScore(Number(e.target.value))}
+                        data-testid="input-kinesthetic-score"
+                      />
+                    </div>
+                    <div className="space-y-1">
+                      <Label className="text-sm text-muted-foreground">읽기/쓰기형</Label>
+                      <Input 
+                        type="number" 
+                        min={0} 
+                        max={6}
+                        value={directReadingScore} 
+                        onChange={(e) => setDirectReadingScore(Number(e.target.value))}
+                        data-testid="input-reading-score"
+                      />
+                    </div>
+                  </div>
+                </div>
+                
+                <Button 
+                  onClick={handleDirectInputSubmit} 
+                  className="w-full"
+                  disabled={saveResultMutation.isPending}
+                  data-testid="button-submit-direct-input"
+                >
+                  {saveResultMutation.isPending ? "저장 중..." : "저장하기"}
+                </Button>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </div>
         <Progress value={progress} className="h-2" data-testid="progress-test" />
         <p className="text-sm text-muted-foreground">
           {completedQuestions}/{totalQuestions} 문제 완료
@@ -501,6 +721,12 @@ export default function IntegratedTest() {
             <CardDescription>{STEPS[0].description}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
+            <div className="p-3 rounded-lg bg-primary/5 border-l-4 border-primary">
+              <div className="flex items-start gap-2">
+                <Lightbulb className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
+                <p className="text-sm text-primary/90">{hints.animalTest1Tip}</p>
+              </div>
+            </div>
             <div className="space-y-4">
               <p className="font-medium">질문 {test1CurrentQ + 1}/{ANIMAL_TEST1_QUESTIONS.length}</p>
               <p className="text-lg">{ANIMAL_TEST1_QUESTIONS[test1CurrentQ].question}</p>
@@ -532,6 +758,12 @@ export default function IntegratedTest() {
             <CardDescription>{STEPS[1].description}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
+            <div className="p-3 rounded-lg bg-primary/5 border-l-4 border-primary">
+              <div className="flex items-start gap-2">
+                <Lightbulb className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
+                <p className="text-sm text-primary/90">{hints.animalTest2Tip}</p>
+              </div>
+            </div>
             <div className="space-y-4">
               <p className="font-medium">라인 {test2CurrentLine + 1}/{ANIMAL_TEST2_LINES.length}</p>
               <p className="text-sm text-muted-foreground">각 특성에 대해 자신에게 해당하는 정도를 선택하세요 (1=전혀 아님, 5=매우 그렇다)</p>
@@ -580,6 +812,12 @@ export default function IntegratedTest() {
             <CardDescription>{STEPS[2].description}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-6">
+            <div className="p-3 rounded-lg bg-primary/5 border-l-4 border-primary">
+              <div className="flex items-start gap-2">
+                <Lightbulb className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
+                <p className="text-sm text-primary/90">{hints.learningStyleTip}</p>
+              </div>
+            </div>
             <div className="space-y-4">
               <p className="font-medium">질문 {learningCurrentQ + 1}/{LEARNING_QUESTIONS.length}</p>
               <p className="text-lg">{LEARNING_QUESTIONS[learningCurrentQ].question}</p>
@@ -603,36 +841,84 @@ export default function IntegratedTest() {
         </Card>
       )}
 
-      {/* Step 4: MBTI */}
-      {currentStep === 3 && mbtiCurrentQ < mbtiQuestions.length && (
-        <Card>
-          <CardHeader>
-            <CardTitle>{STEPS[3].title}</CardTitle>
-            <CardDescription>{STEPS[3].description}</CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-6">
-            <div className="space-y-4">
-              <p className="font-medium">질문 {mbtiCurrentQ + 1}/{mbtiQuestions.length}</p>
-              <p className="text-lg">{mbtiQuestions[mbtiCurrentQ].question}</p>
-            </div>
-            <RadioGroup value={mbtiCurrentAnswer} onValueChange={setMbtiCurrentAnswer}>
-              <div className="space-y-3">
-                {mbtiQuestions[mbtiCurrentQ].options.map((option: any, idx: number) => (
-                  <div key={idx} className="flex items-center space-x-2">
-                    <RadioGroupItem value={option.type} id={`mbti-${mbtiCurrentQ}-${idx}`} data-testid={`radio-answer-${idx}`} />
-                    <Label htmlFor={`mbti-${mbtiCurrentQ}-${idx}`} className="flex-1 cursor-pointer">
-                      {option.text}
-                    </Label>
+      {/* Step 4: MBTI - 5-step scale */}
+      {currentStep === 3 && mbtiCurrentQ < mbtiQuestions.length && (() => {
+        const question = mbtiQuestions[mbtiCurrentQ];
+        return (
+          <Card>
+            <CardHeader>
+              <CardTitle>{STEPS[3].title}</CardTitle>
+              <CardDescription>{STEPS[3].description}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {mbtiCurrentQ === 0 && (
+                <div className="p-3 rounded-lg bg-primary/5 border-l-4 border-primary">
+                  <div className="flex items-start gap-2">
+                    <Lightbulb className="h-5 w-5 text-primary mt-0.5 flex-shrink-0" />
+                    <p className="text-sm text-primary/90">{hints.mbtiTip}</p>
                   </div>
-                ))}
+                </div>
+              )}
+              <div className="space-y-4">
+                <p className="font-medium">질문 {mbtiCurrentQ + 1}/{mbtiQuestions.length}</p>
+                <p className="text-lg text-center">{question.question}</p>
               </div>
-            </RadioGroup>
-            <Button onClick={handleMbtiNext} disabled={!mbtiCurrentAnswer} data-testid="button-submit">
-              {mbtiCurrentQ === mbtiQuestions.length - 1 ? "테스트 완료" : "다음"}
-            </Button>
-          </CardContent>
-        </Card>
-      )}
+              
+              <div className="space-y-4">
+                <div className="flex justify-between text-sm">
+                  <div className="max-w-[40%] text-left p-3 rounded-lg bg-primary/5 border-l-4 border-primary">
+                    {question.leftText}
+                  </div>
+                  <div className="max-w-[40%] text-right p-3 rounded-lg bg-muted border-r-4 border-muted-foreground">
+                    {question.rightText}
+                  </div>
+                </div>
+                
+                <RadioGroup 
+                  value={mbtiCurrentAnswer?.toString() ?? ""} 
+                  onValueChange={(val) => setMbtiCurrentAnswer(parseInt(val))}
+                  className="flex justify-center gap-2"
+                >
+                  {mbtiScaleLabels.map((scale) => (
+                    <div key={scale.value} className="flex flex-col items-center gap-2">
+                      <div
+                        className={`w-12 h-12 rounded-full border-2 flex items-center justify-center cursor-pointer transition-all hover-elevate ${
+                          mbtiCurrentAnswer === scale.value
+                            ? "border-primary bg-primary text-primary-foreground"
+                            : "border-muted-foreground/30 hover:border-primary/50"
+                        }`}
+                        onClick={() => setMbtiCurrentAnswer(scale.value)}
+                        data-testid={`scale-${mbtiCurrentQ}-${scale.value}`}
+                      >
+                        <RadioGroupItem 
+                          value={scale.value.toString()} 
+                          id={`scale-${scale.value}`}
+                          className="sr-only"
+                        />
+                        <span className="text-lg font-semibold">{scale.value}</span>
+                      </div>
+                      <Label 
+                        htmlFor={`scale-${scale.value}`}
+                        className="text-xs text-muted-foreground text-center max-w-[60px]"
+                      >
+                        {scale.value === 1 && "매우\n왼쪽"}
+                        {scale.value === 2 && "약간\n왼쪽"}
+                        {scale.value === 3 && "중립"}
+                        {scale.value === 4 && "약간\n오른쪽"}
+                        {scale.value === 5 && "매우\n오른쪽"}
+                      </Label>
+                    </div>
+                  ))}
+                </RadioGroup>
+              </div>
+              
+              <Button onClick={handleMbtiNext} disabled={mbtiCurrentAnswer === null} data-testid="button-submit">
+                {mbtiCurrentQ === mbtiQuestions.length - 1 ? "테스트 완료" : "다음"}
+              </Button>
+            </CardContent>
+          </Card>
+        );
+      })()}
     </div>
   );
 }

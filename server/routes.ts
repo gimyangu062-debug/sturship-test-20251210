@@ -1335,6 +1335,16 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
     }
   });
 
+  app.delete("/api/subjects/reset/all", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const count = await storage.deleteAllSubjects(userId);
+      res.json({ success: true, deletedCount: count });
+    } catch (error) {
+      res.status(400).json({ error: "Failed to reset subjects" });
+    }
+  });
+
   // Weekly Contents
   app.get("/api/subjects/:subjectId/weekly-contents", async (req, res) => {
     try {
@@ -1423,6 +1433,64 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
       res.json({ success: true });
     } catch (error) {
       res.status(400).json({ error: "Failed to delete weekly content" });
+    }
+  });
+
+  // Batch generate weekly contents for all subjects
+  app.post("/api/weekly-contents/generate-all", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const { semester, weekCount = 16 } = req.body;
+
+      if (!semester) {
+        return res.status(400).json({ error: "Semester is required" });
+      }
+
+      const subjects = await storage.getSubjectsByUser(userId);
+      if (subjects.length === 0) {
+        return res.status(400).json({ error: "No subjects found" });
+      }
+
+      let createdCount = 0;
+      let skippedCount = 0;
+
+      for (const subject of subjects) {
+        const existingContents = await storage.getWeeklyContentsBySubject(subject.id);
+        const existingWeeks = new Set(
+          existingContents
+            .filter(c => c.semester === semester)
+            .map(c => c.week)
+        );
+
+        for (let week = 1; week <= weekCount; week++) {
+          if (existingWeeks.has(week)) {
+            skippedCount++;
+            continue;
+          }
+
+          await storage.createWeeklyContent({
+            subjectId: subject.id,
+            semester,
+            week,
+            weekLabel: `${week}주차`,
+            title: `${subject.name} ${week}주차`,
+            content: "",
+            objectives: "",
+            resources: "",
+          });
+          createdCount++;
+        }
+      }
+
+      res.json({ 
+        success: true, 
+        message: `${createdCount}개 주차 계획이 생성되었습니다 (${skippedCount}개 이미 존재)`,
+        createdCount,
+        skippedCount
+      });
+    } catch (error) {
+      console.error("Error generating weekly contents:", error);
+      res.status(500).json({ error: "Failed to generate weekly contents" });
     }
   });
 

@@ -242,6 +242,50 @@ export default function Settings() {
     },
   });
 
+  const [resetSubjectsDialogOpen, setResetSubjectsDialogOpen] = useState(false);
+
+  const resetAllSubjectsMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("DELETE", `/api/subjects/reset/all`, {});
+    },
+    onSuccess: async (response) => {
+      const result = await response.json() as { deletedCount: number };
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      setResetSubjectsDialogOpen(false);
+      toast({ 
+        title: "과목 초기화 완료", 
+        description: `${result.deletedCount}개의 과목이 삭제되었습니다.`
+      });
+    },
+    onError: () => {
+      toast({ title: "과목 초기화 실패", variant: "destructive" });
+    },
+  });
+
+  const [generateWeeklyDialogOpen, setGenerateWeeklyDialogOpen] = useState(false);
+  const [generateWeekCount, setGenerateWeekCount] = useState(16);
+
+  const generateAllWeeklyMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", `/api/weekly-contents/generate-all`, {
+        semester,
+        weekCount: generateWeekCount,
+      });
+    },
+    onSuccess: async (response) => {
+      const result = await response.json() as { message: string; createdCount: number; skippedCount: number };
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      setGenerateWeeklyDialogOpen(false);
+      toast({ 
+        title: "주차 계획 생성 완료", 
+        description: result.message
+      });
+    },
+    onError: () => {
+      toast({ title: "주차 계획 생성 실패", variant: "destructive" });
+    },
+  });
+
   const createEventMutation = useMutation({
     mutationFn: async (data: AcademicEventFormData) => {
       return await apiRequest("POST", "/api/academic-events", data);
@@ -665,19 +709,114 @@ export default function Settings() {
                     학습할 과목을 추가하고 관리하세요
                   </CardDescription>
                 </div>
-                <Dialog open={subjectDialogOpen} onOpenChange={(open) => {
-                  setSubjectDialogOpen(open);
-                  if (!open) {
-                    setSelectedCurriculum(null);
-                    setCurriculumSearch("");
-                  }
-                }}>
-                  <DialogTrigger asChild>
-                    <Button data-testid="button-add-subject">
-                      <Plus className="h-4 w-4 mr-2" />
-                      과목 추가
-                    </Button>
-                  </DialogTrigger>
+                <div className="flex gap-2">
+                  <AlertDialog open={resetSubjectsDialogOpen} onOpenChange={setResetSubjectsDialogOpen}>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>과목 전체 초기화</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          모든 과목과 관련 데이터가 삭제됩니다. 이 작업은 되돌릴 수 없습니다.
+                          정말로 초기화하시겠습니까?
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>취소</AlertDialogCancel>
+                        <AlertDialogAction
+                          onClick={() => resetAllSubjectsMutation.mutate()}
+                          className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                          data-testid="button-confirm-reset-subjects"
+                        >
+                          {resetAllSubjectsMutation.isPending ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                          ) : "초기화"}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                  <Button 
+                    variant="outline" 
+                    onClick={() => setResetSubjectsDialogOpen(true)}
+                    disabled={subjects.length === 0}
+                    data-testid="button-reset-subjects"
+                  >
+                    <Trash2 className="h-4 w-4 mr-2" />
+                    전체 초기화
+                  </Button>
+                  <Dialog open={generateWeeklyDialogOpen} onOpenChange={setGenerateWeeklyDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button 
+                        variant="secondary"
+                        disabled={subjects.length === 0}
+                        data-testid="button-generate-all-weekly"
+                      >
+                        <Sparkles className="h-4 w-4 mr-2" />
+                        주차 계획 일괄 생성
+                      </Button>
+                    </DialogTrigger>
+                    <DialogContent>
+                      <DialogHeader>
+                        <DialogTitle>주차 계획 일괄 생성</DialogTitle>
+                        <DialogDescription>모든 과목에 대해 주차별 학습 계획을 자동으로 생성합니다</DialogDescription>
+                      </DialogHeader>
+                      <div className="space-y-4 py-4">
+                        <div className="space-y-2">
+                          <Label>대상 학기</Label>
+                          <Input value={semester} disabled className="bg-muted" />
+                        </div>
+                        <div className="space-y-2">
+                          <Label>주차 수</Label>
+                          <Select value={String(generateWeekCount)} onValueChange={(v) => setGenerateWeekCount(Number(v))}>
+                            <SelectTrigger data-testid="select-week-count">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              {[8, 10, 12, 14, 16, 18, 20].map((n) => (
+                                <SelectItem key={n} value={String(n)}>{n}주</SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        </div>
+                        <div className="p-3 border rounded-lg bg-muted/50 text-sm">
+                          <p className="font-medium mb-1">{subjects.length}개 과목에 대해</p>
+                          <p className="text-muted-foreground">
+                            {semester} 학기 1~{generateWeekCount}주차 계획이 생성됩니다. 
+                            이미 존재하는 주차는 건너뜁니다.
+                          </p>
+                        </div>
+                        <Button 
+                          onClick={() => generateAllWeeklyMutation.mutate()}
+                          disabled={generateAllWeeklyMutation.isPending || subjects.length === 0}
+                          className="w-full"
+                          data-testid="button-confirm-generate-weekly"
+                        >
+                          {generateAllWeeklyMutation.isPending ? (
+                            <>
+                              <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                              생성 중...
+                            </>
+                          ) : (
+                            <>
+                              <Sparkles className="h-4 w-4 mr-2" />
+                              생성하기
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    </DialogContent>
+                  </Dialog>
+                  <Dialog open={subjectDialogOpen} onOpenChange={(open) => {
+                    setSubjectDialogOpen(open);
+                    if (!open) {
+                      setSelectedCurriculum(null);
+                      setCurriculumSearch("");
+                    }
+                  }}>
+                    <DialogTrigger asChild>
+                      <Button data-testid="button-add-subject">
+                        <Plus className="h-4 w-4 mr-2" />
+                        과목 추가
+                      </Button>
+                    </DialogTrigger>
                   <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                       <DialogTitle>과목 추가</DialogTitle>
@@ -808,6 +947,7 @@ export default function Settings() {
                     </div>
                   </DialogContent>
                 </Dialog>
+                </div>
               </div>
             </CardHeader>
             <CardContent>

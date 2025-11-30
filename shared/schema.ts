@@ -795,35 +795,36 @@ export const learningStyles = [
   { id: "unknown", name: "미결정", emoji: "❓", description: "충분한 학습 습관이 형성되지 않아 스타일을 파악하기 어려워요" },
 ] as const;
 
-// MBTI 테스트 질문 (각 차원당 5문항, 총 20문항)
+// MBTI 테스트 질문 (각 차원당 3문항, 총 12문항 - 5단계 척도)
 export const mbtiQuestions = [
   // E vs I (외향 vs 내향)
-  { id: 1, question: "새로운 사람을 만날 때 나는", options: [{ text: "먼저 다가가서 말을 건다", type: "E" }, { text: "상대방이 먼저 말을 걸 때까지 기다린다", type: "I" }] },
-  { id: 2, question: "주말에 나는", options: [{ text: "친구들과 함께 시간을 보내는 것을 좋아한다", type: "E" }, { text: "혼자만의 시간을 갖는 것을 좋아한다", type: "I" }] },
-  { id: 3, question: "수업 시간에 발표할 때 나는", options: [{ text: "자신 있게 많은 사람 앞에서 말한다", type: "E" }, { text: "긴장되고 소수의 사람 앞에서 말하는 게 편하다", type: "I" }] },
-  { id: 4, question: "에너지를 얻는 방법은", options: [{ text: "친구들과 어울리면 에너지가 생긴다", type: "E" }, { text: "혼자 있는 시간이 필요하다", type: "I" }] },
-  { id: 5, question: "그룹 프로젝트에서 나는", options: [{ text: "적극적으로 의견을 말하고 주도한다", type: "E" }, { text: "조용히 듣고 필요할 때만 말한다", type: "I" }] },
+  { id: 1, axis: "EI", leftType: "E", rightType: "I", question: "새로운 사람을 만날 때 나는", leftText: "먼저 다가가서 말을 건다", rightText: "상대방이 먼저 말을 걸 때까지 기다린다" },
+  { id: 2, axis: "EI", leftType: "E", rightType: "I", question: "주말에 나는", leftText: "친구들과 함께 시간을 보내는 것을 좋아한다", rightText: "혼자만의 시간을 갖는 것을 좋아한다" },
+  { id: 3, axis: "EI", leftType: "E", rightType: "I", question: "그룹 프로젝트에서 나는", leftText: "적극적으로 의견을 말하고 주도한다", rightText: "조용히 듣고 필요할 때만 말한다" },
   
   // S vs N (감각 vs 직관)
-  { id: 6, question: "새로운 것을 배울 때 나는", options: [{ text: "구체적인 예시와 사실이 중요하다", type: "S" }, { text: "전체적인 개념과 의미가 중요하다", type: "N" }] },
-  { id: 7, question: "이야기를 할 때 나는", options: [{ text: "세부적이고 정확하게 설명한다", type: "S" }, { text: "큰 그림과 요점 위주로 말한다", type: "N" }] },
-  { id: 8, question: "문제를 풀 때 나는", options: [{ text: "경험하고 배운 방법대로 푼다", type: "S" }, { text: "새로운 방법을 시도해본다", type: "N" }] },
-  { id: 9, question: "책을 읽을 때 나는", options: [{ text: "현실적이고 실용적인 내용을 좋아한다", type: "S" }, { text: "상상력을 자극하는 내용을 좋아한다", type: "N" }] },
-  { id: 10, question: "미래에 대해 생각할 때", options: [{ text: "현재의 사실을 바탕으로 계획한다", type: "S" }, { text: "여러 가능성을 상상한다", type: "N" }] },
+  { id: 4, axis: "SN", leftType: "S", rightType: "N", question: "새로운 것을 배울 때 나는", leftText: "구체적인 예시와 사실이 중요하다", rightText: "전체적인 개념과 의미가 중요하다" },
+  { id: 5, axis: "SN", leftType: "S", rightType: "N", question: "문제를 풀 때 나는", leftText: "경험하고 배운 방법대로 푼다", rightText: "새로운 방법을 시도해본다" },
+  { id: 6, axis: "SN", leftType: "S", rightType: "N", question: "미래에 대해 생각할 때", leftText: "현재의 사실을 바탕으로 계획한다", rightText: "여러 가능성을 상상한다" },
   
   // T vs F (사고 vs 감정)
-  { id: 11, question: "친구가 고민을 말할 때 나는", options: [{ text: "문제를 분석하고 해결 방법을 제시한다", type: "T" }, { text: "공감하고 위로해준다", type: "F" }] },
-  { id: 12, question: "결정을 내릴 때 나는", options: [{ text: "논리적으로 생각하고 판단한다", type: "T" }, { text: "사람들의 감정을 먼저 고려한다", type: "F" }] },
-  { id: 13, question: "의견이 다를 때 나는", options: [{ text: "객관적인 근거로 설득한다", type: "T" }, { text: "상대방의 기분을 배려한다", type: "F" }] },
-  { id: 14, question: "칭찬을 받을 때", options: [{ text: "무엇을 잘했는지 구체적으로 듣고 싶다", type: "T" }, { text: "진심 어린 칭찬 자체가 중요하다", type: "F" }] },
-  { id: 15, question: "팀에서 갈등이 생겼을 때", options: [{ text: "공정하게 규칙대로 해결한다", type: "T" }, { text: "모두의 마음이 상하지 않게 해결한다", type: "F" }] },
+  { id: 7, axis: "TF", leftType: "T", rightType: "F", question: "친구가 고민을 말할 때 나는", leftText: "문제를 분석하고 해결 방법을 제시한다", rightText: "공감하고 위로해준다" },
+  { id: 8, axis: "TF", leftType: "T", rightType: "F", question: "결정을 내릴 때 나는", leftText: "논리적으로 생각하고 판단한다", rightText: "사람들의 감정을 먼저 고려한다" },
+  { id: 9, axis: "TF", leftType: "T", rightType: "F", question: "팀에서 갈등이 생겼을 때", leftText: "공정하게 규칙대로 해결한다", rightText: "모두의 마음이 상하지 않게 해결한다" },
   
   // J vs P (판단 vs 인식)
-  { id: 16, question: "숙제나 과제를 할 때 나는", options: [{ text: "미리 계획을 세워서 한다", type: "J" }, { text: "그때그때 하고 싶을 때 한다", type: "P" }] },
-  { id: 17, question: "방학 계획을 세울 때", options: [{ text: "상세한 일정표를 만든다", type: "J" }, { text: "대략적인 계획만 세운다", type: "P" }] },
-  { id: 18, question: "내 책상은", options: [{ text: "항상 정리정돈 되어있다", type: "J" }, { text: "필요한 것만 있으면 된다", type: "P" }] },
-  { id: 19, question: "여행을 갈 때 나는", options: [{ text: "미리 모든 것을 예약하고 계획한다", type: "J" }, { text: "가서 즉흥적으로 결정한다", type: "P" }] },
-  { id: 20, question: "마감 기한이 있을 때", options: [{ text: "여유 있게 미리 끝낸다", type: "J" }, { text: "마감 직전에 집중해서 한다", type: "P" }] },
+  { id: 10, axis: "JP", leftType: "J", rightType: "P", question: "숙제나 과제를 할 때 나는", leftText: "미리 계획을 세워서 한다", rightText: "그때그때 하고 싶을 때 한다" },
+  { id: 11, axis: "JP", leftType: "J", rightType: "P", question: "여행을 갈 때 나는", leftText: "미리 모든 것을 예약하고 계획한다", rightText: "가서 즉흥적으로 결정한다" },
+  { id: 12, axis: "JP", leftType: "J", rightType: "P", question: "마감 기한이 있을 때", leftText: "여유 있게 미리 끝낸다", rightText: "마감 직전에 집중해서 한다" },
+] as const;
+
+// 5단계 척도 라벨
+export const mbtiScaleLabels = [
+  { value: 1, label: "매우 왼쪽" },
+  { value: 2, label: "약간 왼쪽" },
+  { value: 3, label: "중립" },
+  { value: 4, label: "약간 오른쪽" },
+  { value: 5, label: "매우 오른쪽" },
 ] as const;
 
 // 동물 유형 테스트 1 질문 (5문항)

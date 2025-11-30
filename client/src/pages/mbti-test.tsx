@@ -6,44 +6,66 @@ import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Label } from "@/components/ui/label";
 import { Progress } from "@/components/ui/progress";
 import { ChevronLeft, ChevronRight, Check, Home } from "lucide-react";
-import { mbtiQuestions, mbtiTypes } from "@shared/schema";
+import { mbtiQuestions, mbtiTypes, mbtiScaleLabels } from "@shared/schema";
 
 export default function MbtiTest() {
   const [currentQuestion, setCurrentQuestion] = useState(0);
-  const [answers, setAnswers] = useState<Record<number, string>>({});
-  const [currentAnswer, setCurrentAnswer] = useState("");
+  const [answers, setAnswers] = useState<Record<number, number>>({});
+  const [currentAnswer, setCurrentAnswer] = useState<number | null>(null);
   const [isComplete, setIsComplete] = useState(false);
   const [result, setResult] = useState<string | null>(null);
+  const [axisScores, setAxisScores] = useState<Record<string, { left: number; right: number }>>({});
+
+  const calculateMbtiResult = (allAnswers: Record<number, number>) => {
+    const scores: Record<string, { left: number; right: number }> = {
+      EI: { left: 0, right: 0 },
+      SN: { left: 0, right: 0 },
+      TF: { left: 0, right: 0 },
+      JP: { left: 0, right: 0 },
+    };
+
+    mbtiQuestions.forEach((q) => {
+      const answer = allAnswers[q.id];
+      if (answer !== undefined) {
+        if (answer === 1) {
+          scores[q.axis].left += 2;
+        } else if (answer === 2) {
+          scores[q.axis].left += 1;
+        } else if (answer === 3) {
+          scores[q.axis].left += 0.5;
+          scores[q.axis].right += 0.5;
+        } else if (answer === 4) {
+          scores[q.axis].right += 1;
+        } else if (answer === 5) {
+          scores[q.axis].right += 2;
+        }
+      }
+    });
+
+    setAxisScores(scores);
+
+    const mbtiType = 
+      (scores.EI.left >= scores.EI.right ? 'E' : 'I') +
+      (scores.SN.left >= scores.SN.right ? 'S' : 'N') +
+      (scores.TF.left >= scores.TF.right ? 'T' : 'F') +
+      (scores.JP.left >= scores.JP.right ? 'J' : 'P');
+
+    return mbtiType;
+  };
 
   const handleNext = () => {
-    if (currentAnswer) {
-      const newAnswers = { ...answers, [currentQuestion]: currentAnswer };
+    if (currentAnswer !== null) {
+      const newAnswers = { ...answers, [mbtiQuestions[currentQuestion].id]: currentAnswer };
       setAnswers(newAnswers);
 
       if (currentQuestion === mbtiQuestions.length - 1) {
-        // Calculate MBTI result
-        const scores: Record<string, number> = {
-          E: 0, I: 0,
-          S: 0, N: 0,
-          T: 0, F: 0,
-          J: 0, P: 0,
-        };
-
-        Object.values(newAnswers).forEach((answer) => {
-          scores[answer] = (scores[answer] || 0) + 1;
-        });
-
-        const mbtiType = 
-          (scores.E >= scores.I ? 'E' : 'I') +
-          (scores.S >= scores.N ? 'S' : 'N') +
-          (scores.T >= scores.F ? 'T' : 'F') +
-          (scores.J >= scores.P ? 'J' : 'P');
-
+        const mbtiType = calculateMbtiResult(newAnswers);
         setResult(mbtiType);
         setIsComplete(true);
       } else {
         setCurrentQuestion(currentQuestion + 1);
-        setCurrentAnswer(answers[currentQuestion + 1] || "");
+        const nextQId = mbtiQuestions[currentQuestion + 1].id;
+        setCurrentAnswer(answers[nextQId] ?? null);
       }
     }
   };
@@ -51,12 +73,21 @@ export default function MbtiTest() {
   const handlePrevious = () => {
     if (currentQuestion > 0) {
       setCurrentQuestion(currentQuestion - 1);
-      setCurrentAnswer(answers[currentQuestion - 1] || "");
+      const prevQId = mbtiQuestions[currentQuestion - 1].id;
+      setCurrentAnswer(answers[prevQId] ?? null);
     }
   };
 
   const progress = ((currentQuestion + 1) / mbtiQuestions.length) * 100;
   const resultMbti = result ? mbtiTypes.find((m) => m.id === result) : null;
+
+  const getAxisPercentage = (axis: string) => {
+    const score = axisScores[axis];
+    if (!score) return 50;
+    const total = score.left + score.right;
+    if (total === 0) return 50;
+    return Math.round((score.left / total) * 100);
+  };
 
   if (isComplete && resultMbti) {
     return (
@@ -86,6 +117,39 @@ export default function MbtiTest() {
               </p>
             </div>
 
+            <div className="bg-muted p-4 rounded-lg space-y-3">
+              <h3 className="font-semibold text-sm text-center mb-4">성향 분석</h3>
+              {[
+                { axis: "EI", left: "E (외향)", right: "I (내향)" },
+                { axis: "SN", left: "S (감각)", right: "N (직관)" },
+                { axis: "TF", left: "T (사고)", right: "F (감정)" },
+                { axis: "JP", left: "J (판단)", right: "P (인식)" },
+              ].map(({ axis, left, right }) => {
+                const leftPct = getAxisPercentage(axis);
+                return (
+                  <div key={axis} className="space-y-1">
+                    <div className="flex justify-between text-xs text-muted-foreground">
+                      <span className={leftPct >= 50 ? "font-semibold text-primary" : ""}>{left}</span>
+                      <span className={leftPct < 50 ? "font-semibold text-primary" : ""}>{right}</span>
+                    </div>
+                    <div className="h-3 bg-background rounded-full overflow-hidden flex">
+                      <div 
+                        className="h-full bg-primary transition-all" 
+                        style={{ width: `${leftPct}%` }}
+                      />
+                      <div 
+                        className="h-full bg-muted-foreground/30 transition-all" 
+                        style={{ width: `${100 - leftPct}%` }}
+                      />
+                    </div>
+                    <div className="text-center text-xs text-muted-foreground">
+                      {leftPct >= 50 ? `${leftPct}%` : `${100 - leftPct}%`}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
             <div className="grid gap-4">
               <div className="p-4 bg-primary/5 rounded-lg">
                 <h3 className="font-semibold mb-2 text-primary">강점</h3>
@@ -97,7 +161,6 @@ export default function MbtiTest() {
               </div>
             </div>
 
-            {/* 궁합 정보 */}
             {'goodWith' in resultMbti && resultMbti.goodWith && (
               <div className="bg-muted p-6 rounded-lg space-y-4">
                 <h3 className="font-semibold text-lg">궁합 정보</h3>
@@ -128,7 +191,6 @@ export default function MbtiTest() {
               </div>
             )}
 
-            {/* 팀 활동 가이드 */}
             {'teamGuidelines' in resultMbti && resultMbti.teamGuidelines && (
               <div className="bg-muted p-6 rounded-lg space-y-4">
                 <h3 className="font-semibold text-lg">팀에서 주의할 점</h3>
@@ -143,10 +205,9 @@ export default function MbtiTest() {
               </div>
             )}
 
-            {/* 본인이 주의할 점 */}
             {'personalTips' in resultMbti && resultMbti.personalTips && (
               <div className="bg-muted p-6 rounded-lg space-y-4">
-                <h3 className="font-semibold text-lg">본인이 주의할 점</h3>
+                <h3 className="font-semibold text-lg">개인 성장 팁</h3>
                 <ul className="space-y-2">
                   {resultMbti.personalTips.map((tip, idx) => (
                     <li key={idx} className="text-sm flex gap-2">
@@ -190,30 +251,58 @@ export default function MbtiTest() {
           <Progress value={progress} className="h-2" data-testid="progress-bar" />
         </CardHeader>
         <CardContent className="space-y-6">
-          <div className="space-y-4">
-            <h3 className="text-lg font-semibold" data-testid={`text-question-${question.id}`}>
+          <div className="space-y-6">
+            <h3 className="text-lg font-semibold text-center" data-testid={`text-question-${question.id}`}>
               {question.question}
             </h3>
-            <RadioGroup value={currentAnswer} onValueChange={setCurrentAnswer}>
-              <div className="space-y-3">
-                {question.options.map((option, index) => (
-                  <div
-                    key={index}
-                    className="flex items-center space-x-3 p-4 rounded-lg border hover-elevate cursor-pointer"
-                    onClick={() => setCurrentAnswer(option.type)}
-                    data-testid={`option-${question.id}-${index}`}
-                  >
-                    <RadioGroupItem value={option.type} id={`option-${index}`} />
-                    <Label
-                      htmlFor={`option-${index}`}
-                      className="flex-1 cursor-pointer"
+            
+            <div className="space-y-4">
+              <div className="flex justify-between text-sm">
+                <div className="max-w-[40%] text-left p-3 rounded-lg bg-primary/5 border-l-4 border-primary">
+                  {question.leftText}
+                </div>
+                <div className="max-w-[40%] text-right p-3 rounded-lg bg-muted border-r-4 border-muted-foreground">
+                  {question.rightText}
+                </div>
+              </div>
+              
+              <RadioGroup 
+                value={currentAnswer?.toString() ?? ""} 
+                onValueChange={(val) => setCurrentAnswer(parseInt(val))}
+                className="flex justify-center gap-2"
+              >
+                {mbtiScaleLabels.map((scale) => (
+                  <div key={scale.value} className="flex flex-col items-center gap-2">
+                    <div
+                      className={`w-12 h-12 rounded-full border-2 flex items-center justify-center cursor-pointer transition-all hover-elevate ${
+                        currentAnswer === scale.value
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-muted-foreground/30 hover:border-primary/50"
+                      }`}
+                      onClick={() => setCurrentAnswer(scale.value)}
+                      data-testid={`scale-${question.id}-${scale.value}`}
                     >
-                      {option.text}
+                      <RadioGroupItem 
+                        value={scale.value.toString()} 
+                        id={`scale-${scale.value}`}
+                        className="sr-only"
+                      />
+                      <span className="text-lg font-semibold">{scale.value}</span>
+                    </div>
+                    <Label 
+                      htmlFor={`scale-${scale.value}`}
+                      className="text-xs text-muted-foreground text-center max-w-[60px]"
+                    >
+                      {scale.value === 1 && "매우\n왼쪽"}
+                      {scale.value === 2 && "약간\n왼쪽"}
+                      {scale.value === 3 && "중립"}
+                      {scale.value === 4 && "약간\n오른쪽"}
+                      {scale.value === 5 && "매우\n오른쪽"}
                     </Label>
                   </div>
                 ))}
-              </div>
-            </RadioGroup>
+              </RadioGroup>
+            </div>
           </div>
 
           <div className="flex justify-between pt-4">
@@ -228,7 +317,7 @@ export default function MbtiTest() {
             </Button>
             <Button
               onClick={handleNext}
-              disabled={!currentAnswer}
+              disabled={currentAnswer === null}
               data-testid="button-next"
             >
               {currentQuestion === mbtiQuestions.length - 1 ? (

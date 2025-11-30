@@ -208,6 +208,7 @@ export interface IStorage {
   createSubject(subject: InsertSubject): Promise<Subject>;
   updateSubject(id: string, data: Partial<Subject>): Promise<Subject | undefined>;
   deleteSubject(id: string): Promise<boolean>;
+  deleteAllSubjects(userId: string): Promise<number>;
 
   // Timetable
   getTimetableByUser(userId: string): Promise<Timetable[]>;
@@ -805,6 +806,7 @@ export class MemStorage implements IStorage {
   }
   async updateSubject(id: string, data: Partial<Subject>): Promise<Subject | undefined> { return undefined; }
   async deleteSubject(id: string): Promise<boolean> { return true; }
+  async deleteAllSubjects(userId: string): Promise<number> { return 0; }
 
   // Timetable
   async getTimetableByUser(userId: string): Promise<Timetable[]> { return []; }
@@ -1566,6 +1568,14 @@ export class DbStorage implements IStorage {
   async deleteSubject(id: string): Promise<boolean> {
     await db.delete(subjects).where(eq(subjects.id, id));
     return true;
+  }
+
+  async deleteAllSubjects(userId: string): Promise<number> {
+    const userSubjects = await db.select().from(subjects).where(eq(subjects.userId, userId));
+    if (userSubjects.length > 0) {
+      await db.delete(subjects).where(eq(subjects.userId, userId));
+    }
+    return userSubjects.length;
   }
 
   // Timetable
