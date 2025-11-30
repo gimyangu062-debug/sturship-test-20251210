@@ -1,5 +1,7 @@
+import { useState } from "react";
 import { Card, CardDescription, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { ClipboardList, Lightbulb, Brain, LogIn, LogOut, Sparkles, Database, Calendar, Clock, CheckCircle2, Circle } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -50,8 +52,19 @@ const priorityColors: Record<string, string> = {
   low: "bg-green-500",
 };
 
+const schoolLevelOptions = [
+  { value: "elementary", label: "초등학교", grades: [3, 4, 5, 6] },
+  { value: "middle", label: "중학교", grades: [1, 2, 3] },
+  { value: "high", label: "고등학교", grades: [1, 2, 3] },
+];
+
 export default function Home() {
   const { toast } = useToast();
+  const [schoolLevel, setSchoolLevel] = useState("high");
+  const [grade, setGrade] = useState(1);
+
+  const selectedSchoolOption = schoolLevelOptions.find(opt => opt.value === schoolLevel);
+  const availableGrades = selectedSchoolOption?.grades || [1, 2, 3];
 
   const { data: userData } = useQuery<UserData>({
     queryKey: ["/api/user/me"],
@@ -90,8 +103,8 @@ export default function Home() {
   });
 
   const generateSampleDataMutation = useMutation({
-    mutationFn: async () => {
-      return await apiRequest("POST", "/api/generate-sample-data", {});
+    mutationFn: async ({ schoolLevel, grade }: { schoolLevel: string; grade: number }) => {
+      return await apiRequest("POST", "/api/generate-sample-data", { schoolLevel, grade });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
@@ -99,9 +112,10 @@ export default function Home() {
       queryClient.invalidateQueries({ queryKey: ["/api/study-todos"] });
       queryClient.invalidateQueries({ queryKey: ["/api/study-records"] });
       queryClient.invalidateQueries({ queryKey: ["/api/calendar-tasks"] });
+      const levelName = schoolLevelOptions.find(opt => opt.value === schoolLevel)?.label || "고등학교";
       toast({
         title: "샘플 데이터 생성 완료",
-        description: "고등학교 1학년 학생의 플래너와 캘린더 데이터가 생성되었습니다.",
+        description: `${levelName} ${grade}학년 학생의 플래너와 캘린더 데이터가 생성되었습니다.`,
       });
     },
     onError: (error: any) => {
@@ -290,7 +304,7 @@ export default function Home() {
 
       <Card className="bg-gradient-to-r from-green-50 to-teal-50 dark:from-green-950 dark:to-teal-950">
         <CardHeader>
-          <div className="flex items-start justify-between">
+          <div className="flex items-start justify-between flex-wrap gap-4">
             <div className="space-y-2 flex-1">
               <div className="flex items-center gap-3">
                 <div className="p-3 rounded-lg bg-green-500/10">
@@ -299,12 +313,54 @@ export default function Home() {
                 <div>
                   <CardTitle>샘플 데이터 생성</CardTitle>
                   <CardDescription className="mt-1">
-                    고등학교 1학년 학생의 플래너와 캘린더 데이터를 자동으로 생성합니다
+                    학교급과 학년에 맞는 플래너와 캘린더 데이터를 자동으로 생성합니다
                   </CardDescription>
                 </div>
               </div>
             </div>
-            <div className="flex gap-2">
+          </div>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="flex items-center gap-3 flex-wrap">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium whitespace-nowrap">학교급:</span>
+              <Select 
+                value={schoolLevel} 
+                onValueChange={(value) => {
+                  setSchoolLevel(value);
+                  const newGrades = schoolLevelOptions.find(opt => opt.value === value)?.grades || [1];
+                  if (!newGrades.includes(grade)) {
+                    setGrade(newGrades[0]);
+                  }
+                }}
+              >
+                <SelectTrigger className="w-[120px]" data-testid="select-school-level">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {schoolLevelOptions.map(opt => (
+                    <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-medium whitespace-nowrap">학년:</span>
+              <Select 
+                value={grade.toString()} 
+                onValueChange={(value) => setGrade(parseInt(value))}
+              >
+                <SelectTrigger className="w-[80px]" data-testid="select-grade">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableGrades.map(g => (
+                    <SelectItem key={g} value={g.toString()}>{g}학년</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex gap-2 flex-wrap">
               <Button 
                 variant="outline" 
                 onClick={() => generateSampleTestResultMutation.mutate()}
@@ -314,8 +370,8 @@ export default function Home() {
                 {generateSampleTestResultMutation.isPending ? "생성 중..." : "테스트 결과 보기"}
               </Button>
               <Button 
-                variant="outline" 
-                onClick={() => generateSampleDataMutation.mutate()}
+                variant="default" 
+                onClick={() => generateSampleDataMutation.mutate({ schoolLevel, grade })}
                 disabled={generateSampleDataMutation.isPending}
                 data-testid="button-generate-sample-data"
               >
@@ -323,14 +379,10 @@ export default function Home() {
               </Button>
             </div>
           </div>
-        </CardHeader>
-        <CardContent>
-          <p className="text-sm text-muted-foreground">
-            <strong>테스트 결과:</strong> 샘플 테스트 결과를 생성하고 결과 페이지로 이동합니다
-          </p>
-          <p className="text-sm text-muted-foreground mt-1">
-            <strong>플래너 데이터:</strong> 과목 8개 · 시간표 25개 · 할 일 10개 · 학습 기록 5개 · 캘린더 일정 10개
-          </p>
+          <div className="text-sm text-muted-foreground space-y-1">
+            <p><strong>테스트 결과:</strong> 샘플 테스트 결과를 생성하고 결과 페이지로 이동합니다</p>
+            <p><strong>플래너 데이터:</strong> 과목 8~10개 · 시간표 25개 · 할 일 10개 · 학습 기록 5개 · 캘린더 일정 10개</p>
+          </div>
         </CardContent>
       </Card>
 

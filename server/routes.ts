@@ -616,18 +616,51 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const userId = req.session.userId || "guest-user";
       const now = new Date();
+      const { schoolLevel = "high", grade = 1 } = req.body;
 
-      // Korean high school subjects with colors
-      const subjectData = [
-        { name: "국어", color: "#ef4444", icon: "📚" },
-        { name: "영어", color: "#3b82f6", icon: "🌍" },
-        { name: "수학", color: "#10b981", icon: "📐" },
-        { name: "과학", color: "#8b5cf6", icon: "🔬" },
-        { name: "사회", color: "#f59e0b", icon: "🌏" },
-        { name: "체육", color: "#ec4899", icon: "⚽" },
-        { name: "음악", color: "#14b8a6", icon: "🎵" },
-        { name: "미술", color: "#f97316", icon: "🎨" },
-      ];
+      // Subject data by school level
+      const subjectsBySchoolLevel: Record<string, { name: string; color: string; icon: string }[]> = {
+        elementary: [
+          { name: "국어", color: "#ef4444", icon: "📚" },
+          { name: "수학", color: "#10b981", icon: "📐" },
+          { name: "사회", color: "#f59e0b", icon: "🌏" },
+          { name: "과학", color: "#8b5cf6", icon: "🔬" },
+          { name: "영어", color: "#3b82f6", icon: "🌍" },
+          { name: "체육", color: "#ec4899", icon: "⚽" },
+          { name: "음악", color: "#14b8a6", icon: "🎵" },
+          { name: "미술", color: "#f97316", icon: "🎨" },
+        ],
+        middle: [
+          { name: "국어", color: "#ef4444", icon: "📚" },
+          { name: "영어", color: "#3b82f6", icon: "🌍" },
+          { name: "수학", color: "#10b981", icon: "📐" },
+          { name: "과학", color: "#8b5cf6", icon: "🔬" },
+          { name: "사회", color: "#f59e0b", icon: "🌏" },
+          { name: "역사", color: "#a855f7", icon: "🏛️" },
+          { name: "체육", color: "#ec4899", icon: "⚽" },
+          { name: "음악", color: "#14b8a6", icon: "🎵" },
+          { name: "미술", color: "#f97316", icon: "🎨" },
+          { name: "기술·가정", color: "#64748b", icon: "🔧" },
+        ],
+        high: [
+          { name: "국어", color: "#ef4444", icon: "📚" },
+          { name: "영어", color: "#3b82f6", icon: "🌍" },
+          { name: "수학", color: "#10b981", icon: "📐" },
+          { name: "과학", color: "#8b5cf6", icon: "🔬" },
+          { name: "사회", color: "#f59e0b", icon: "🌏" },
+          { name: "체육", color: "#ec4899", icon: "⚽" },
+          { name: "음악", color: "#14b8a6", icon: "🎵" },
+          { name: "미술", color: "#f97316", icon: "🎨" },
+        ],
+      };
+
+      const schoolLevelNames: Record<string, string> = {
+        elementary: "초등학교",
+        middle: "중학교",
+        high: "고등학교",
+      };
+
+      const subjectData = subjectsBySchoolLevel[schoolLevel] || subjectsBySchoolLevel.high;
 
       // Create subjects
       const subjects = [];
@@ -902,7 +935,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         await storage.createCalendarTask({
           userId,
           title: task.title,
-          description: `고등학교 1학년 ${task.category}`,
+          description: `${schoolLevelNames[schoolLevel] || "고등학교"} ${grade}학년 ${task.category}`,
           dueDate: dueDate.toISOString().split("T")[0],
           category: task.category,
           color: task.color,
@@ -913,6 +946,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
       res.json({
         message: "Sample data generated successfully",
+        schoolLevel: schoolLevelNames[schoolLevel] || "고등학교",
+        grade,
         counts: {
           subjects: subjects.length,
           timetable: timetableData.length,
