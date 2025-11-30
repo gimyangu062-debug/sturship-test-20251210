@@ -158,8 +158,7 @@ export default function Settings() {
       if (autoFillWeeklyContent && selectedCurriculum) {
         for (const semesterData of selectedCurriculum.semesters) {
           for (const week of semesterData.weeks) {
-            await apiRequest("POST", "/api/weekly-contents", {
-              subjectId: result.id,
+            await apiRequest("POST", `/api/subjects/${result.id}/weekly-contents`, {
               semester: semesterData.semester,
               week: week.week,
               title: week.title,
@@ -174,7 +173,6 @@ export default function Settings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/weekly-contents"] });
       subjectForm.reset();
       setSubjectDialogOpen(false);
       setSelectedCurriculum(null);
@@ -198,8 +196,7 @@ export default function Settings() {
       if (autoFillWeeklyContent && selectedCurriculum) {
         for (const semesterData of selectedCurriculum.semesters) {
           for (const week of semesterData.weeks) {
-            await apiRequest("POST", "/api/weekly-contents", {
-              subjectId: result.id,
+            await apiRequest("POST", `/api/subjects/${result.id}/weekly-contents`, {
               semester: semesterData.semester,
               week: week.week,
               title: week.title,
@@ -214,7 +211,6 @@ export default function Settings() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/weekly-contents"] });
       subjectForm.reset();
       setSubjectDialogOpen(false);
       setDuplicateDialogOpen(false);
@@ -612,38 +608,36 @@ export default function Settings() {
                       <div className="space-y-2">
                         <Label className="flex items-center gap-2">
                           <Search className="h-4 w-4" />
-                          교육과정 검색
+                          교육과정에서 선택 (선택 시 주차별 내용 자동 입력)
                         </Label>
                         <Input
-                          placeholder="과목명 검색 (예: 수학, 영어, 물리)"
+                          placeholder="과목명으로 검색... (예: 수학, 영어, 물리)"
                           value={curriculumSearch}
                           onChange={(e) => setCurriculumSearch(e.target.value)}
                           data-testid="input-curriculum-search"
                         />
-                        {curriculumSearch && (
-                          <ScrollArea className="h-48 border rounded-md p-2">
-                            <div className="space-y-1">
-                              {filteredCurriculum.map((subject) => (
-                                <button
-                                  key={subject.id}
-                                  type="button"
-                                  className={`w-full text-left p-2 rounded-md hover-elevate ${selectedCurriculum?.id === subject.id ? "bg-primary/10 border border-primary" : ""}`}
-                                  onClick={() => {
-                                    setSelectedCurriculum(subject);
-                                    subjectForm.setValue("name", subject.name);
-                                  }}
-                                  data-testid={`curriculum-item-${subject.id}`}
-                                >
-                                  <div className="font-medium">{subject.name}</div>
-                                  <div className="text-xs text-muted-foreground">{subject.category}</div>
-                                </button>
-                              ))}
-                              {filteredCurriculum.length === 0 && (
-                                <p className="text-sm text-muted-foreground text-center py-4">검색 결과가 없습니다</p>
-                              )}
-                            </div>
-                          </ScrollArea>
-                        )}
+                        <ScrollArea className="h-48 border rounded-md p-2">
+                          <div className="space-y-1">
+                            {filteredCurriculum.map((subject) => (
+                              <button
+                                key={subject.id}
+                                type="button"
+                                className={`w-full text-left p-2 rounded-md hover-elevate ${selectedCurriculum?.id === subject.id ? "bg-primary/10 border border-primary" : ""}`}
+                                onClick={() => {
+                                  setSelectedCurriculum(subject);
+                                  subjectForm.setValue("name", subject.name);
+                                }}
+                                data-testid={`curriculum-item-${subject.id}`}
+                              >
+                                <div className="font-medium">{subject.name}</div>
+                                <div className="text-xs text-muted-foreground">{subject.category}</div>
+                              </button>
+                            ))}
+                            {filteredCurriculum.length === 0 && (
+                              <p className="text-sm text-muted-foreground text-center py-4">검색 결과가 없습니다</p>
+                            )}
+                          </div>
+                        </ScrollArea>
                       </div>
 
                       {selectedCurriculum && (
