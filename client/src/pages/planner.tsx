@@ -67,10 +67,11 @@ import {
   type StrategyType,
   type StrategyLevel,
 } from "@/data/learning-strategies";
-import type { Subject, Timetable, StudyTodo, StudyRecord, TimeBlock, DailyPlan, Reflection, ReviewSchedule, StrategyProgress, UserTestResult, MetacognitionCheck } from "@shared/schema";
+import type { Subject, Timetable, StudyTodo, StudyRecord, TimeBlock, DailyPlan, Reflection, ReviewSchedule, StrategyProgress, UserTestResult, MetacognitionCheck, WeeklyContent } from "@shared/schema";
 import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 
 const DAYS = ["월", "화", "수", "목", "금"];
 const COLORS = ["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#8b5cf6", "#ec4899"];
@@ -3816,6 +3817,14 @@ function MonthlyPlanTab({ subjects }: { subjects: Subject[] }) {
   );
 }
 
+type ExamPlan = {
+  targetScore: string;
+  studyPlan: string;
+  weakPoints: string;
+  examScope: string;
+  selectedWeekIds: string[];
+};
+
 function ExamPlanTab({ subjects, examType }: { subjects: Subject[]; examType: "midterm" | "final" }) {
   const { toast } = useToast();
   const examName = examType === "midterm" ? "중간고사" : "기말고사";
@@ -3838,29 +3847,55 @@ function ExamPlanTab({ subjects, examType }: { subjects: Subject[]; examType: "m
     return today.toISOString().split("T")[0];
   });
 
-  const defaultExamPlansByName: Record<string, { targetScore: string; studyPlan: string; weakPoints: string }> = {
-    "국어": { targetScore: "90점", studyPlan: "교과서 3회독 + 기출 문제 50문항", weakPoints: "비문학 독해, 문법" },
-    "수학": { targetScore: "95점", studyPlan: "개념정리 + 문제집 2회독", weakPoints: "함수의 극한, 미분" },
-    "영어": { targetScore: "88점", studyPlan: "단어 암기 + 독해 지문 100개", weakPoints: "관계대명사, 가정법" },
-    "한국사": { targetScore: "92점", studyPlan: "연표 암기 + 기출 분석", weakPoints: "일제강점기, 근현대사" },
-    "통합사회": { targetScore: "85점", studyPlan: "개념 정리 + 탐구 활동", weakPoints: "인권, 시장경제" },
-    "통합과학": { targetScore: "90점", studyPlan: "실험 정리 + 문제 풀이", weakPoints: "화학 반응, 에너지" },
-    "과학탐구실험": { targetScore: "95점", studyPlan: "실험 보고서 완성", weakPoints: "데이터 분석" },
+  const [scopeSelectorOpen, setScopeSelectorOpen] = useState<string | null>(null);
+
+  const defaultExamPlansByName: Record<string, Omit<ExamPlan, 'selectedWeekIds'>> = {
+    "국어": { targetScore: "90점", studyPlan: "교과서 3회독 + 기출 문제 50문항", weakPoints: "비문학 독해, 문법", examScope: "" },
+    "수학": { targetScore: "95점", studyPlan: "개념정리 + 문제집 2회독", weakPoints: "함수의 극한, 미분", examScope: "" },
+    "영어": { targetScore: "88점", studyPlan: "단어 암기 + 독해 지문 100개", weakPoints: "관계대명사, 가정법", examScope: "" },
+    "한국사": { targetScore: "92점", studyPlan: "연표 암기 + 기출 분석", weakPoints: "일제강점기, 근현대사", examScope: "" },
+    "통합사회": { targetScore: "85점", studyPlan: "개념 정리 + 탐구 활동", weakPoints: "인권, 시장경제", examScope: "" },
+    "통합과학": { targetScore: "90점", studyPlan: "실험 정리 + 문제 풀이", weakPoints: "화학 반응, 에너지", examScope: "" },
+    "과학탐구실험": { targetScore: "95점", studyPlan: "실험 보고서 완성", weakPoints: "데이터 분석", examScope: "" },
   };
 
   const getDefaultExamPlans = () => {
-    const plans: Record<string, { targetScore: string; studyPlan: string; weakPoints: string }> = {};
+    const plans: Record<string, ExamPlan> = {};
     subjects.forEach(subject => {
       const defaultPlan = defaultExamPlansByName[subject.name];
       if (defaultPlan) {
-        plans[subject.id] = defaultPlan;
+        plans[subject.id] = { ...defaultPlan, selectedWeekIds: [] };
+      } else {
+        plans[subject.id] = { targetScore: "", studyPlan: "", weakPoints: "", examScope: "", selectedWeekIds: [] };
       }
     });
     return plans;
   };
 
-  const [subjectPlans, setSubjectPlans] = useState<Record<string, { targetScore: string; studyPlan: string; weakPoints: string }>>(() => getDefaultExamPlans());
+  const [subjectPlans, setSubjectPlans] = useState<Record<string, ExamPlan>>(() => getDefaultExamPlans());
   const [saveExamPlanOpen, setSaveExamPlanOpen] = useState(false);
+
+  // Fetch weekly contents for all subjects
+  const { data: allWeeklyContents = {} } = useQuery<Record<string, WeeklyContent[]>>({
+    queryKey: ["/api/all-weekly-contents", subjects.map(s => s.id).join(",")],
+    queryFn: async () => {
+      const result: Record<string, WeeklyContent[]> = {};
+      for (const subject of subjects) {
+        try {
+          const res = await fetch(`/api/subjects/${subject.id}/weekly-contents`);
+          if (res.ok) {
+            result[subject.id] = await res.json();
+          } else {
+            result[subject.id] = [];
+          }
+        } catch {
+          result[subject.id] = [];
+        }
+      }
+      return result;
+    },
+    enabled: subjects.length > 0,
+  });
 
   const daysUntilExam = Math.ceil((new Date(examDate).getTime() - new Date().getTime()) / (1000 * 60 * 60 * 24));
 
@@ -3884,12 +3919,36 @@ function ExamPlanTab({ subjects, examType }: { subjects: Subject[]; examType: "m
     },
   });
 
-  const handleSubjectPlanChange = (subjectId: string, field: string, value: string) => {
+  const handleSubjectPlanChange = (subjectId: string, field: string, value: string | string[]) => {
     setSubjectPlans(prev => ({
       ...prev,
       [subjectId]: {
-        ...prev[subjectId],
+        ...prev[subjectId] || { targetScore: "", studyPlan: "", weakPoints: "", examScope: "", selectedWeekIds: [] },
         [field]: value,
+      },
+    }));
+  };
+
+  const handleWeekToggle = (subjectId: string, weekId: string, checked: boolean) => {
+    const currentPlan = subjectPlans[subjectId] || { targetScore: "", studyPlan: "", weakPoints: "", examScope: "", selectedWeekIds: [] };
+    const currentWeekIds = currentPlan.selectedWeekIds || [];
+    const newWeekIds = checked 
+      ? [...currentWeekIds, weekId]
+      : currentWeekIds.filter(id => id !== weekId);
+    
+    const weeklyContents = allWeeklyContents[subjectId] || [];
+    const selectedContents = weeklyContents.filter(wc => newWeekIds.includes(wc.id));
+    const examScopeText = selectedContents
+      .sort((a, b) => a.week - b.week)
+      .map(wc => `${wc.week}주차: ${wc.title}`)
+      .join(', ');
+    
+    setSubjectPlans(prev => ({
+      ...prev,
+      [subjectId]: {
+        ...prev[subjectId] || { targetScore: "", studyPlan: "", weakPoints: "", examScope: "", selectedWeekIds: [] },
+        selectedWeekIds: newWeekIds,
+        examScope: examScopeText,
       },
     }));
   };
@@ -3897,7 +3956,7 @@ function ExamPlanTab({ subjects, examType }: { subjects: Subject[]; examType: "m
   const subjectStats = subjects.map(subject => {
     const subjectBlocks = examBlocks.filter(b => b.subjectId === subject.id);
     const completed = subjectBlocks.filter(b => b.isCompleted).length;
-    const plan = subjectPlans[subject.id] || { targetScore: "", studyPlan: "", weakPoints: "" };
+    const plan = subjectPlans[subject.id] || { targetScore: "", studyPlan: "", weakPoints: "", examScope: "", selectedWeekIds: [] };
     return {
       subject,
       total: subjectBlocks.length,
@@ -3987,7 +4046,7 @@ function ExamPlanTab({ subjects, examType }: { subjects: Subject[]; examType: "m
                         <Badge variant="secondary">{stats.completed}/{stats.total} 완료</Badge>
                       )}
                     </div>
-                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                    <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-3">
                       <div className="space-y-1">
                         <Label className="text-xs">목표 점수</Label>
                         <Input
@@ -4015,6 +4074,100 @@ function ExamPlanTab({ subjects, examType }: { subjects: Subject[]; examType: "m
                           data-testid={`input-weak-${subject.id}`}
                         />
                       </div>
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <div className="flex items-center justify-between">
+                        <Label className="text-xs">시험 범위</Label>
+                        <Popover open={scopeSelectorOpen === subject.id} onOpenChange={(open) => setScopeSelectorOpen(open ? subject.id : null)}>
+                          <PopoverTrigger asChild>
+                            <Button 
+                              variant="outline" 
+                              size="sm"
+                              data-testid={`button-select-scope-${subject.id}`}
+                            >
+                              <BookOpen className="h-3 w-3 mr-1" />
+                              주차별 내용에서 선택
+                            </Button>
+                          </PopoverTrigger>
+                          <PopoverContent className="w-80" align="end">
+                            <div className="space-y-3">
+                              <div className="font-medium text-sm">주차별 내용 선택</div>
+                              {(allWeeklyContents[subject.id] || []).length === 0 ? (
+                                <p className="text-sm text-muted-foreground py-2">
+                                  등록된 주차별 내용이 없습니다. 과목 상세 페이지에서 주차별 내용을 추가해주세요.
+                                </p>
+                              ) : (
+                                <ScrollArea className="h-60">
+                                  <div className="space-y-2 pr-4">
+                                    {(allWeeklyContents[subject.id] || [])
+                                      .sort((a, b) => a.week - b.week)
+                                      .map((wc) => (
+                                        <div key={wc.id} className="flex items-start gap-2">
+                                          <Checkbox
+                                            id={`week-${wc.id}`}
+                                            checked={(subjectPlans[subject.id]?.selectedWeekIds || []).includes(wc.id)}
+                                            onCheckedChange={(checked) => handleWeekToggle(subject.id, wc.id, checked as boolean)}
+                                            data-testid={`checkbox-week-${wc.id}`}
+                                          />
+                                          <label 
+                                            htmlFor={`week-${wc.id}`}
+                                            className="text-sm leading-tight cursor-pointer"
+                                          >
+                                            <span className="font-medium">{wc.week}주차</span>
+                                            <span className="text-muted-foreground ml-1">: {wc.title}</span>
+                                            {wc.content && (
+                                              <p className="text-xs text-muted-foreground mt-0.5 line-clamp-2">{wc.content}</p>
+                                            )}
+                                          </label>
+                                        </div>
+                                      ))}
+                                  </div>
+                                </ScrollArea>
+                              )}
+                              <div className="flex justify-end">
+                                <Button 
+                                  size="sm" 
+                                  onClick={() => setScopeSelectorOpen(null)}
+                                  data-testid={`button-close-scope-${subject.id}`}
+                                >
+                                  확인
+                                </Button>
+                              </div>
+                            </div>
+                          </PopoverContent>
+                        </Popover>
+                      </div>
+                      <Textarea
+                        placeholder="시험 범위를 입력하세요 (예: 1단원~3단원, 1주차~8주차)"
+                        value={subjectPlans[subject.id]?.examScope || ""}
+                        onChange={(e) => handleSubjectPlanChange(subject.id, "examScope", e.target.value)}
+                        className="min-h-[60px] text-sm"
+                        data-testid={`input-scope-${subject.id}`}
+                      />
+                      {(subjectPlans[subject.id]?.selectedWeekIds || []).length > 0 && (
+                        <div className="flex flex-wrap gap-1">
+                          {(subjectPlans[subject.id]?.selectedWeekIds || []).map((weekId) => {
+                            const wc = (allWeeklyContents[subject.id] || []).find(w => w.id === weekId);
+                            return wc ? (
+                              <Badge 
+                                key={weekId} 
+                                variant="secondary" 
+                                className="text-xs"
+                                data-testid={`badge-week-${weekId}`}
+                              >
+                                {wc.week}주차
+                                <button
+                                  onClick={() => handleWeekToggle(subject.id, weekId, false)}
+                                  className="ml-1 hover:text-destructive"
+                                >
+                                  <X className="h-3 w-3" />
+                                </button>
+                              </Badge>
+                            ) : null;
+                          })}
+                        </div>
+                      )}
                     </div>
                   </div>
                 );
