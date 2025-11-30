@@ -49,7 +49,8 @@ import {
   BarChart3,
   BookMarked,
   Flame,
-  X
+  X,
+  Loader2
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -3355,6 +3356,15 @@ function WeeklyPlanTab({ subjects }: { subjects: Subject[] }) {
   const [weeklyReflectionOpen, setWeeklyReflectionOpen] = useState(false);
   const [selectedDayDate, setSelectedDayDate] = useState<Date | null>(null);
   const [dayDetailOpen, setDayDetailOpen] = useState(false);
+  const [generateDialogOpen, setGenerateDialogOpen] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [generationOptions, setGenerationOptions] = useState({
+    studyHoursPerDay: 4,
+    includeWeekends: true,
+    blockDuration: 50,
+    breakDuration: 10,
+    startTime: "16:00",
+  });
   
   const weekDates = getWeekDates(currentWeekStart);
   const dayNames = ["월", "화", "수", "목", "금", "토", "일"];
@@ -3405,6 +3415,92 @@ function WeeklyPlanTab({ subjects }: { subjects: Subject[] }) {
       toast({ title: "주간 회고가 업데이트되었습니다" });
     },
   });
+
+  const createTimeBlockMutation = useMutation({
+    mutationFn: async (block: { blockDate: string; startTime: string; endTime: string; title: string; subjectId?: string; blockType?: string; notes?: string }) => {
+      return await apiRequest("POST", "/api/time-blocks", block);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/time-blocks/range", weekStart, weekEnd] });
+    },
+  });
+
+  const generateWeeklyPlan = async () => {
+    if (subjects.length === 0) {
+      toast({ title: "과목을 먼저 추가해주세요", variant: "destructive" });
+      return;
+    }
+    
+    setIsGenerating(true);
+    try {
+      const { studyHoursPerDay, includeWeekends, blockDuration, breakDuration, startTime } = generationOptions;
+      const totalStudyMinutes = studyHoursPerDay * 60;
+      const blocksPerDay = Math.ceil(totalStudyMinutes / blockDuration);
+      const daysToSchedule = includeWeekends ? 7 : 5;
+      
+      const studyDays = weekDates.slice(0, daysToSchedule);
+      let subjectIndex = 0;
+      let createdCount = 0;
+      
+      for (const date of studyDays) {
+        const dateStr = date.toISOString().split("T")[0];
+        const existingBlocks = weeklyBlocks.filter(b => b.blockDate === dateStr);
+        
+        const [startHour, startMinute] = startTime.split(":").map(Number);
+        let currentMinutes = startHour * 60 + startMinute;
+        
+        const isTimeSlotTaken = (start: number, end: number) => {
+          const startStr = `${String(Math.floor(start / 60)).padStart(2, "0")}:${String(start % 60).padStart(2, "0")}`;
+          const endStr = `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`;
+          return existingBlocks.some(block => {
+            return !(endStr <= block.startTime || startStr >= block.endTime);
+          });
+        };
+        
+        let blocksCreated = 0;
+        const maxAttempts = blocksPerDay + 10;
+        let attempts = 0;
+        
+        while (blocksCreated < blocksPerDay && attempts < maxAttempts && currentMinutes < 23 * 60) {
+          attempts++;
+          const endMinutes = currentMinutes + blockDuration;
+          
+          if (isTimeSlotTaken(currentMinutes, endMinutes)) {
+            currentMinutes += 30;
+            continue;
+          }
+          
+          const subject = subjects[subjectIndex % subjects.length];
+          subjectIndex++;
+          
+          const startTimeStr = `${String(Math.floor(currentMinutes / 60)).padStart(2, "0")}:${String(currentMinutes % 60).padStart(2, "0")}`;
+          const endTimeStr = `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:${String(endMinutes % 60).padStart(2, "0")}`;
+          
+          await createTimeBlockMutation.mutateAsync({
+            blockDate: dateStr,
+            startTime: startTimeStr,
+            endTime: endTimeStr,
+            title: `${subject.name} 학습`,
+            subjectId: subject.id,
+            blockType: "study",
+            notes: "자동 생성된 학습 블록",
+          });
+          
+          blocksCreated++;
+          createdCount++;
+          currentMinutes = endMinutes + breakDuration;
+        }
+      }
+      
+      queryClient.invalidateQueries({ queryKey: ["/api/time-blocks/range", weekStart, weekEnd] });
+      setGenerateDialogOpen(false);
+      toast({ title: `${createdCount}개의 학습 블록이 생성되었습니다` });
+    } catch (error) {
+      toast({ title: "계획 생성에 실패했습니다", variant: "destructive" });
+    } finally {
+      setIsGenerating(false);
+    }
+  };
 
   const navigateWeek = (direction: number) => {
     const newStart = new Date(currentWeekStart);
@@ -3479,6 +3575,115 @@ function WeeklyPlanTab({ subjects }: { subjects: Subject[] }) {
                 }}
                 isPending={createReflectionMutation.isPending || updateReflectionMutation.isPending}
               />
+            </DialogContent>
+          </Dialog>
+          <Dialog open={generateDialogOpen} onOpenChange={setGenerateDialogOpen}>
+            <DialogTrigger asChild>
+              <Button variant="default" data-testid="button-generate-weekly-plan">
+                <Sparkles className="h-4 w-4 mr-2" />
+                자동 생성
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>주간 계획 자동 생성</DialogTitle>
+                <DialogDescription>학습 옵션을 설정하고 계획을 자동으로 생성하세요</DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label>하루 학습 시간 (시간)</Label>
+                  <Select 
+                    value={String(generationOptions.studyHoursPerDay)}
+                    onValueChange={(v) => setGenerationOptions(prev => ({ ...prev, studyHoursPerDay: Number(v) }))}
+                  >
+                    <SelectTrigger data-testid="select-study-hours">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map(h => (
+                        <SelectItem key={h} value={String(h)}>{h}시간</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>학습 블록 길이 (분)</Label>
+                  <Select 
+                    value={String(generationOptions.blockDuration)}
+                    onValueChange={(v) => setGenerationOptions(prev => ({ ...prev, blockDuration: Number(v) }))}
+                  >
+                    <SelectTrigger data-testid="select-block-duration">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[25, 30, 45, 50, 60, 90].map(m => (
+                        <SelectItem key={m} value={String(m)}>{m}분</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>휴식 시간 (분)</Label>
+                  <Select 
+                    value={String(generationOptions.breakDuration)}
+                    onValueChange={(v) => setGenerationOptions(prev => ({ ...prev, breakDuration: Number(v) }))}
+                  >
+                    <SelectTrigger data-testid="select-break-duration">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[5, 10, 15, 20, 30].map(m => (
+                        <SelectItem key={m} value={String(m)}>{m}분</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>학습 시작 시간</Label>
+                  <Input
+                    type="time"
+                    value={generationOptions.startTime}
+                    onChange={(e) => setGenerationOptions(prev => ({ ...prev, startTime: e.target.value }))}
+                    data-testid="input-start-time"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="include-weekends"
+                    checked={generationOptions.includeWeekends}
+                    onCheckedChange={(checked) => setGenerationOptions(prev => ({ ...prev, includeWeekends: checked as boolean }))}
+                    data-testid="checkbox-include-weekends"
+                  />
+                  <Label htmlFor="include-weekends">주말 포함</Label>
+                </div>
+                <div className="bg-muted/50 p-3 rounded-lg text-sm">
+                  <p className="font-medium mb-1">생성 예상</p>
+                  <p className="text-muted-foreground">
+                    {generationOptions.includeWeekends ? 7 : 5}일 x {Math.ceil((generationOptions.studyHoursPerDay * 60) / generationOptions.blockDuration)}블록 = 약 {(generationOptions.includeWeekends ? 7 : 5) * Math.ceil((generationOptions.studyHoursPerDay * 60) / generationOptions.blockDuration)}개 학습 블록
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    (학습 {generationOptions.studyHoursPerDay}시간 = {generationOptions.blockDuration}분 블록 x {Math.ceil((generationOptions.studyHoursPerDay * 60) / generationOptions.blockDuration)}개)
+                  </p>
+                </div>
+                <div className="flex justify-end gap-2">
+                  <Button variant="outline" onClick={() => setGenerateDialogOpen(false)} data-testid="button-cancel-generate">
+                    취소
+                  </Button>
+                  <Button onClick={generateWeeklyPlan} disabled={isGenerating} data-testid="button-confirm-generate">
+                    {isGenerating ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        생성 중...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="h-4 w-4 mr-2" />
+                        계획 생성
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
             </DialogContent>
           </Dialog>
         </div>
@@ -3599,11 +3804,22 @@ function WeeklyPlanTab({ subjects }: { subjects: Subject[] }) {
 }
 
 function MonthlyPlanTab({ subjects }: { subjects: Subject[] }) {
+  const { toast } = useToast();
   const [currentMonth, setCurrentMonth] = useState(() => new Date());
   const [selectedDayNum, setSelectedDayNum] = useState<number | null>(null);
   const [dayDetailOpen, setDayDetailOpen] = useState(false);
   const [selectedSubject, setSelectedSubject] = useState<Subject | null>(null);
   const [subjectDetailOpen, setSubjectDetailOpen] = useState(false);
+  const [generateDialogOpen, setGenerateDialogOpen] = useState(false);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [generationOptions, setGenerationOptions] = useState({
+    studyHoursPerDay: 3,
+    includeWeekends: true,
+    blockDuration: 50,
+    breakDuration: 10,
+    startTime: "16:00",
+    skipExistingDays: true,
+  });
   
   const year = currentMonth.getFullYear();
   const month = currentMonth.getMonth();
@@ -3645,6 +3861,97 @@ function MonthlyPlanTab({ subjects }: { subjects: Subject[] }) {
     setCurrentMonth(newMonth);
   };
 
+  const createTimeBlockMutation = useMutation({
+    mutationFn: async (block: { blockDate: string; startTime: string; endTime: string; title: string; subjectId?: string; blockType?: string; notes?: string }) => {
+      return await apiRequest("POST", "/api/time-blocks", block);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/time-blocks/month", monthStart] });
+    },
+  });
+
+  const generateMonthlyPlan = async () => {
+    if (subjects.length === 0) {
+      toast({ title: "과목을 먼저 추가해주세요", variant: "destructive" });
+      return;
+    }
+    
+    setIsGenerating(true);
+    try {
+      const { studyHoursPerDay, includeWeekends, blockDuration, breakDuration, startTime, skipExistingDays } = generationOptions;
+      const totalStudyMinutes = studyHoursPerDay * 60;
+      const blocksPerDay = Math.ceil(totalStudyMinutes / blockDuration);
+      
+      let subjectIndex = 0;
+      let createdCount = 0;
+      
+      for (let d = 1; d <= daysInMonth; d++) {
+        const date = new Date(year, month, d);
+        const dayOfWeek = date.getDay();
+        
+        if (!includeWeekends && (dayOfWeek === 0 || dayOfWeek === 6)) continue;
+        
+        const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+        const existingBlocks = monthlyBlocks.filter(b => b.blockDate === dateStr);
+        
+        if (skipExistingDays && existingBlocks.length > 0) continue;
+        
+        const [startHour, startMinute] = startTime.split(":").map(Number);
+        let currentMinutes = startHour * 60 + startMinute;
+        
+        const isTimeSlotTaken = (start: number, end: number) => {
+          const startStr = `${String(Math.floor(start / 60)).padStart(2, "0")}:${String(start % 60).padStart(2, "0")}`;
+          const endStr = `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`;
+          return existingBlocks.some(block => {
+            return !(endStr <= block.startTime || startStr >= block.endTime);
+          });
+        };
+        
+        let blocksCreated = 0;
+        const maxAttempts = blocksPerDay + 10;
+        let attempts = 0;
+        
+        while (blocksCreated < blocksPerDay && attempts < maxAttempts && currentMinutes < 23 * 60) {
+          attempts++;
+          const endMinutes = currentMinutes + blockDuration;
+          
+          if (isTimeSlotTaken(currentMinutes, endMinutes)) {
+            currentMinutes += 30;
+            continue;
+          }
+          
+          const subject = subjects[subjectIndex % subjects.length];
+          subjectIndex++;
+          
+          const startTimeStr = `${String(Math.floor(currentMinutes / 60)).padStart(2, "0")}:${String(currentMinutes % 60).padStart(2, "0")}`;
+          const endTimeStr = `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:${String(endMinutes % 60).padStart(2, "0")}`;
+          
+          await createTimeBlockMutation.mutateAsync({
+            blockDate: dateStr,
+            startTime: startTimeStr,
+            endTime: endTimeStr,
+            title: `${subject.name} 학습`,
+            subjectId: subject.id,
+            blockType: "study",
+            notes: "자동 생성된 학습 블록",
+          });
+          
+          blocksCreated++;
+          createdCount++;
+          currentMinutes = endMinutes + breakDuration;
+        }
+      }
+      
+      queryClient.invalidateQueries({ queryKey: ["/api/time-blocks/month", monthStart] });
+      setGenerateDialogOpen(false);
+      toast({ title: `${createdCount}개의 학습 블록이 생성되었습니다` });
+    } catch (error) {
+      toast({ title: "계획 생성에 실패했습니다", variant: "destructive" });
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
   const getBlocksForDate = (day: number) => {
     const dateStr = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
     return monthlyBlocks.filter(b => b.blockDate === dateStr);
@@ -3683,13 +3990,133 @@ function MonthlyPlanTab({ subjects }: { subjects: Subject[] }) {
             <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
-        <Button
-          variant="outline"
-          onClick={() => setCurrentMonth(new Date())}
-          data-testid="button-this-month"
-        >
-          이번 달
-        </Button>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            onClick={() => setCurrentMonth(new Date())}
+            data-testid="button-this-month"
+          >
+            이번 달
+          </Button>
+          <Dialog open={generateDialogOpen} onOpenChange={setGenerateDialogOpen}>
+            <DialogTrigger asChild>
+              <Button variant="default" data-testid="button-generate-monthly-plan">
+                <Sparkles className="h-4 w-4 mr-2" />
+                자동 생성
+              </Button>
+            </DialogTrigger>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>월간 계획 자동 생성</DialogTitle>
+                <DialogDescription>한 달 동안의 학습 계획을 자동으로 생성합니다</DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4">
+                <div className="space-y-2">
+                  <Label>하루 학습 시간 (시간)</Label>
+                  <Select 
+                    value={String(generationOptions.studyHoursPerDay)}
+                    onValueChange={(v) => setGenerationOptions(prev => ({ ...prev, studyHoursPerDay: Number(v) }))}
+                  >
+                    <SelectTrigger data-testid="select-monthly-study-hours">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[1, 2, 3, 4, 5, 6, 7, 8].map(h => (
+                        <SelectItem key={h} value={String(h)}>{h}시간</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>학습 블록 길이 (분)</Label>
+                  <Select 
+                    value={String(generationOptions.blockDuration)}
+                    onValueChange={(v) => setGenerationOptions(prev => ({ ...prev, blockDuration: Number(v) }))}
+                  >
+                    <SelectTrigger data-testid="select-monthly-block-duration">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[25, 30, 45, 50, 60, 90].map(m => (
+                        <SelectItem key={m} value={String(m)}>{m}분</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>휴식 시간 (분)</Label>
+                  <Select 
+                    value={String(generationOptions.breakDuration)}
+                    onValueChange={(v) => setGenerationOptions(prev => ({ ...prev, breakDuration: Number(v) }))}
+                  >
+                    <SelectTrigger data-testid="select-monthly-break-duration">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {[5, 10, 15, 20, 30].map(m => (
+                        <SelectItem key={m} value={String(m)}>{m}분</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="space-y-2">
+                  <Label>학습 시작 시간</Label>
+                  <Input
+                    type="time"
+                    value={generationOptions.startTime}
+                    onChange={(e) => setGenerationOptions(prev => ({ ...prev, startTime: e.target.value }))}
+                    data-testid="input-monthly-start-time"
+                  />
+                </div>
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="monthly-include-weekends"
+                    checked={generationOptions.includeWeekends}
+                    onCheckedChange={(checked) => setGenerationOptions(prev => ({ ...prev, includeWeekends: checked as boolean }))}
+                    data-testid="checkbox-monthly-include-weekends"
+                  />
+                  <Label htmlFor="monthly-include-weekends">주말 포함</Label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Checkbox
+                    id="skip-existing-days"
+                    checked={generationOptions.skipExistingDays}
+                    onCheckedChange={(checked) => setGenerationOptions(prev => ({ ...prev, skipExistingDays: checked as boolean }))}
+                    data-testid="checkbox-skip-existing-days"
+                  />
+                  <Label htmlFor="skip-existing-days">이미 계획이 있는 날 건너뛰기</Label>
+                </div>
+                <div className="bg-muted/50 p-3 rounded-lg text-sm">
+                  <p className="font-medium mb-1">생성 예상</p>
+                  <p className="text-muted-foreground">
+                    {daysInMonth}일 x {Math.ceil((generationOptions.studyHoursPerDay * 60) / generationOptions.blockDuration)}블록 = 최대 {daysInMonth * Math.ceil((generationOptions.studyHoursPerDay * 60) / generationOptions.blockDuration)}개 학습 블록
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    (학습 {generationOptions.studyHoursPerDay}시간 = {generationOptions.blockDuration}분 블록 x {Math.ceil((generationOptions.studyHoursPerDay * 60) / generationOptions.blockDuration)}개)
+                  </p>
+                </div>
+                <div className="flex justify-end gap-2">
+                  <Button variant="outline" onClick={() => setGenerateDialogOpen(false)} data-testid="button-cancel-monthly-generate">
+                    취소
+                  </Button>
+                  <Button onClick={generateMonthlyPlan} disabled={isGenerating} data-testid="button-confirm-monthly-generate">
+                    {isGenerating ? (
+                      <>
+                        <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                        생성 중...
+                      </>
+                    ) : (
+                      <>
+                        <Sparkles className="h-4 w-4 mr-2" />
+                        계획 생성
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-4 gap-4">
