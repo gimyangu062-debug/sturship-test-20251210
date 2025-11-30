@@ -14,6 +14,8 @@ import {
   insertTimeBlockSchema,
   insertReflectionSchema,
   insertReviewScheduleSchema,
+  insertUserSettingsSchema,
+  insertAcademicEventSchema,
 } from "@shared/schema";
 import { google } from "googleapis";
 import { randomBytes } from "crypto";
@@ -608,6 +610,86 @@ export async function registerRoutes(app: Express): Promise<Server> {
     } catch (error) {
       console.error("Error deleting test result:", error);
       res.status(500).json({ error: "Failed to delete test result" });
+    }
+  });
+
+  // User Settings API Routes
+  app.get("/api/settings", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const settings = await storage.getUserSettings(userId);
+      if (!settings) {
+        return res.json({
+          userId,
+          schoolLevel: "high",
+          grade: 1,
+          semester: "2025-1",
+          academicYear: "2025",
+          semesterStart: null,
+          semesterEnd: null,
+        });
+      }
+      res.json(settings);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch settings" });
+    }
+  });
+
+  app.put("/api/settings", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const validated = insertUserSettingsSchema.parse({
+        ...req.body,
+        userId,
+      });
+      const settings = await storage.upsertUserSettings(validated);
+      res.json(settings);
+    } catch (error) {
+      console.error("Error updating settings:", error);
+      res.status(400).json({ error: "Invalid request data" });
+    }
+  });
+
+  // Academic Events API Routes
+  app.get("/api/academic-events", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const events = await storage.getAcademicEventsByUser(userId);
+      res.json(events);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch academic events" });
+    }
+  });
+
+  app.post("/api/academic-events", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const validated = insertAcademicEventSchema.parse({
+        ...req.body,
+        userId,
+      });
+      const event = await storage.createAcademicEvent(validated);
+      res.status(201).json(event);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid request data" });
+    }
+  });
+
+  app.patch("/api/academic-events/:id", async (req, res) => {
+    try {
+      const event = await storage.updateAcademicEvent(req.params.id, req.body);
+      res.json(event);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update academic event" });
+    }
+  });
+
+  app.delete("/api/academic-events/:id", async (req, res) => {
+    try {
+      await storage.deleteAcademicEvent(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(400).json({ error: "Failed to delete academic event" });
     }
   });
 

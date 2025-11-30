@@ -21,6 +21,10 @@ import {
   type InsertGoogleToken,
   type User,
   type InsertUser,
+  type UserSettings,
+  type InsertUserSettings,
+  type AcademicEvent,
+  type InsertAcademicEvent,
   type Subject,
   type InsertSubject,
   type Timetable,
@@ -57,6 +61,8 @@ import {
   calendarTasks,
   googleTokens,
   users,
+  userSettings,
+  academicEvents,
   subjects,
   timetable,
   studyTodos,
@@ -186,6 +192,16 @@ export interface IStorage {
   getUserById(id: string): Promise<User | undefined>;
   createUser(user: InsertUser): Promise<User>;
   updateUserLastLogin(id: string): Promise<User | undefined>;
+
+  // User Settings
+  getUserSettings(userId: string): Promise<UserSettings | undefined>;
+  upsertUserSettings(data: InsertUserSettings): Promise<UserSettings>;
+
+  // Academic Events
+  getAcademicEventsByUser(userId: string): Promise<AcademicEvent[]>;
+  createAcademicEvent(event: InsertAcademicEvent): Promise<AcademicEvent>;
+  updateAcademicEvent(id: string, data: Partial<AcademicEvent>): Promise<AcademicEvent | undefined>;
+  deleteAcademicEvent(id: string): Promise<boolean>;
 
   // Subjects
   getSubjectsByUser(userId: string): Promise<Subject[]>;
@@ -761,6 +777,24 @@ export class MemStorage implements IStorage {
     this.users.set(id, updatedUser);
     return updatedUser;
   }
+
+  // User Settings (stub implementations)
+  async getUserSettings(userId: string): Promise<UserSettings | undefined> { return undefined; }
+  async upsertUserSettings(data: InsertUserSettings): Promise<UserSettings> {
+    const id = randomUUID();
+    const now = new Date().toISOString();
+    return { ...data, id, updatedAt: now, schoolLevel: data.schoolLevel ?? "high", grade: data.grade ?? 1, semester: data.semester ?? "2025-1", academicYear: data.academicYear ?? "2025", semesterStart: data.semesterStart ?? null, semesterEnd: data.semesterEnd ?? null };
+  }
+
+  // Academic Events (stub implementations)
+  async getAcademicEventsByUser(userId: string): Promise<AcademicEvent[]> { return []; }
+  async createAcademicEvent(event: InsertAcademicEvent): Promise<AcademicEvent> {
+    const id = randomUUID();
+    const createdAt = new Date().toISOString();
+    return { ...event, id, createdAt, endDate: event.endDate ?? null, description: event.description ?? null };
+  }
+  async updateAcademicEvent(id: string, data: Partial<AcademicEvent>): Promise<AcademicEvent | undefined> { return undefined; }
+  async deleteAcademicEvent(id: string): Promise<boolean> { return true; }
 
   // Subjects (simple stub implementations)
   async getSubjectsByUser(userId: string): Promise<Subject[]> { return []; }
@@ -1455,6 +1489,62 @@ export class DbStorage implements IStorage {
       .where(eq(users.id, id))
       .returning();
     return result[0];
+  }
+
+  // User Settings
+  async getUserSettings(userId: string): Promise<UserSettings | undefined> {
+    const result = await db.select().from(userSettings).where(eq(userSettings.userId, userId)).limit(1);
+    return result[0];
+  }
+
+  async upsertUserSettings(data: InsertUserSettings): Promise<UserSettings> {
+    const existing = await this.getUserSettings(data.userId);
+    const now = new Date().toISOString();
+    
+    if (existing) {
+      const result = await db.update(userSettings)
+        .set({ ...data, updatedAt: now })
+        .where(eq(userSettings.userId, data.userId))
+        .returning();
+      return result[0];
+    } else {
+      const id = randomUUID();
+      const result = await db.insert(userSettings).values({
+        ...data,
+        id,
+        updatedAt: now,
+      }).returning();
+      return result[0];
+    }
+  }
+
+  // Academic Events
+  async getAcademicEventsByUser(userId: string): Promise<AcademicEvent[]> {
+    return await db.select().from(academicEvents).where(eq(academicEvents.userId, userId));
+  }
+
+  async createAcademicEvent(event: InsertAcademicEvent): Promise<AcademicEvent> {
+    const id = randomUUID();
+    const createdAt = new Date().toISOString();
+    const result = await db.insert(academicEvents).values({
+      ...event,
+      id,
+      createdAt,
+    }).returning();
+    return result[0];
+  }
+
+  async updateAcademicEvent(id: string, data: Partial<AcademicEvent>): Promise<AcademicEvent | undefined> {
+    const result = await db.update(academicEvents)
+      .set(data)
+      .where(eq(academicEvents.id, id))
+      .returning();
+    return result[0];
+  }
+
+  async deleteAcademicEvent(id: string): Promise<boolean> {
+    await db.delete(academicEvents).where(eq(academicEvents.id, id));
+    return true;
   }
 
   // Subjects

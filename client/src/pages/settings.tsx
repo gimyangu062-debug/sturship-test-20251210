@@ -1,0 +1,633 @@
+import { useState, useEffect } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { z } from "zod";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { ScrollArea } from "@/components/ui/scroll-area";
+import { Badge } from "@/components/ui/badge";
+import { 
+  Settings as SettingsIcon, 
+  GraduationCap, 
+  Calendar, 
+  BookOpen, 
+  Plus, 
+  Trash2, 
+  Save,
+  School,
+  CalendarDays
+} from "lucide-react";
+import type { Subject, UserSettings, AcademicEvent } from "@shared/schema";
+import { insertSubjectSchema } from "@shared/schema";
+
+const schoolLevelOptions = [
+  { value: "elementary", label: "초등학교", grades: [3, 4, 5, 6] },
+  { value: "middle", label: "중학교", grades: [1, 2, 3] },
+  { value: "high", label: "고등학교", grades: [1, 2, 3] },
+];
+
+const academicEventTypes = [
+  { value: "semester_start", label: "학기 시작" },
+  { value: "semester_end", label: "학기 종료" },
+  { value: "midterm", label: "중간고사" },
+  { value: "final", label: "기말고사" },
+  { value: "vacation_start", label: "방학 시작" },
+  { value: "vacation_end", label: "방학 종료" },
+  { value: "event", label: "학교 행사" },
+  { value: "holiday", label: "공휴일/휴일" },
+];
+
+const subjectFormSchema = insertSubjectSchema.omit({ userId: true });
+type SubjectFormData = z.infer<typeof subjectFormSchema>;
+
+const academicEventFormSchema = z.object({
+  title: z.string().min(1, "제목을 입력하세요"),
+  eventType: z.string().min(1, "유형을 선택하세요"),
+  startDate: z.string().min(1, "시작일을 입력하세요"),
+  endDate: z.string().optional(),
+  description: z.string().optional(),
+});
+type AcademicEventFormData = z.infer<typeof academicEventFormSchema>;
+
+const COLORS = ["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#8b5cf6", "#ec4899", "#14b8a6", "#f97316"];
+
+export default function Settings() {
+  const { toast } = useToast();
+  const [subjectDialogOpen, setSubjectDialogOpen] = useState(false);
+  const [eventDialogOpen, setEventDialogOpen] = useState(false);
+  const [deleteSubjectId, setDeleteSubjectId] = useState<string | null>(null);
+  const [deleteEventId, setDeleteEventId] = useState<string | null>(null);
+
+  const { data: settings, isLoading: settingsLoading } = useQuery<UserSettings>({
+    queryKey: ["/api/settings"],
+  });
+
+  const { data: subjects = [] } = useQuery<Subject[]>({
+    queryKey: ["/api/subjects"],
+  });
+
+  const { data: academicEvents = [] } = useQuery<AcademicEvent[]>({
+    queryKey: ["/api/academic-events"],
+  });
+
+  const [schoolLevel, setSchoolLevel] = useState("high");
+  const [grade, setGrade] = useState(1);
+  const [semester, setSemester] = useState("2025-1");
+  const [academicYear, setAcademicYear] = useState("2025");
+  const [semesterStart, setSemesterStart] = useState("");
+  const [semesterEnd, setSemesterEnd] = useState("");
+
+  useEffect(() => {
+    if (settings) {
+      setSchoolLevel(settings.schoolLevel || "high");
+      setGrade(settings.grade || 1);
+      setSemester(settings.semester || "2025-1");
+      setAcademicYear(settings.academicYear || "2025");
+      setSemesterStart(settings.semesterStart || "");
+      setSemesterEnd(settings.semesterEnd || "");
+    }
+  }, [settings]);
+
+  const selectedSchoolOption = schoolLevelOptions.find(opt => opt.value === schoolLevel);
+  const availableGrades = selectedSchoolOption?.grades || [1, 2, 3];
+
+  const subjectForm = useForm<SubjectFormData>({
+    resolver: zodResolver(subjectFormSchema),
+    defaultValues: { name: "", color: "#3b82f6" },
+  });
+
+  const eventForm = useForm<AcademicEventFormData>({
+    resolver: zodResolver(academicEventFormSchema),
+    defaultValues: { title: "", eventType: "", startDate: "", endDate: "", description: "" },
+  });
+
+  const updateSettingsMutation = useMutation({
+    mutationFn: async (data: Partial<UserSettings>) => {
+      return await apiRequest("PUT", "/api/settings", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/settings"] });
+      toast({ title: "설정이 저장되었습니다" });
+    },
+    onError: () => {
+      toast({ title: "설정 저장 실패", variant: "destructive" });
+    },
+  });
+
+  const createSubjectMutation = useMutation({
+    mutationFn: async (data: SubjectFormData) => {
+      return await apiRequest("POST", "/api/subjects", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      subjectForm.reset();
+      setSubjectDialogOpen(false);
+      toast({ title: "과목이 추가되었습니다" });
+    },
+  });
+
+  const deleteSubjectMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("DELETE", `/api/subjects/${id}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      setDeleteSubjectId(null);
+      toast({ title: "과목이 삭제되었습니다" });
+    },
+  });
+
+  const createEventMutation = useMutation({
+    mutationFn: async (data: AcademicEventFormData) => {
+      return await apiRequest("POST", "/api/academic-events", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/academic-events"] });
+      eventForm.reset();
+      setEventDialogOpen(false);
+      toast({ title: "학사일정이 추가되었습니다" });
+    },
+  });
+
+  const deleteEventMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("DELETE", `/api/academic-events/${id}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/academic-events"] });
+      setDeleteEventId(null);
+      toast({ title: "학사일정이 삭제되었습니다" });
+    },
+  });
+
+  const handleSaveSettings = () => {
+    updateSettingsMutation.mutate({
+      schoolLevel,
+      grade,
+      semester,
+      academicYear,
+      semesterStart: semesterStart || null,
+      semesterEnd: semesterEnd || null,
+    });
+  };
+
+  const handleSchoolLevelChange = (value: string) => {
+    setSchoolLevel(value);
+    const newGrades = schoolLevelOptions.find(opt => opt.value === value)?.grades || [1];
+    if (!newGrades.includes(grade)) {
+      setGrade(newGrades[0]);
+    }
+  };
+
+  if (settingsLoading) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <div className="text-muted-foreground">로딩 중...</div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto p-6 max-w-4xl">
+      <div className="flex items-center gap-3 mb-6">
+        <SettingsIcon className="h-8 w-8 text-primary" />
+        <h1 className="text-3xl font-bold">설정</h1>
+      </div>
+
+      <Tabs defaultValue="school" className="space-y-6">
+        <TabsList className="grid w-full grid-cols-3">
+          <TabsTrigger value="school" data-testid="tab-school">
+            <School className="h-4 w-4 mr-2" />
+            학교 정보
+          </TabsTrigger>
+          <TabsTrigger value="calendar" data-testid="tab-calendar">
+            <CalendarDays className="h-4 w-4 mr-2" />
+            학사일정
+          </TabsTrigger>
+          <TabsTrigger value="subjects" data-testid="tab-subjects">
+            <BookOpen className="h-4 w-4 mr-2" />
+            과목 관리
+          </TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="school">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <GraduationCap className="h-5 w-5" />
+                학교 및 학년 설정
+              </CardTitle>
+              <CardDescription>
+                학교급과 학년을 설정하면 맞춤형 학습 플래너가 제공됩니다
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <Label htmlFor="schoolLevel">학교급</Label>
+                  <Select value={schoolLevel} onValueChange={handleSchoolLevelChange}>
+                    <SelectTrigger id="schoolLevel" data-testid="select-school-level">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {schoolLevelOptions.map(opt => (
+                        <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="grade">학년</Label>
+                  <Select value={grade.toString()} onValueChange={(v) => setGrade(parseInt(v))}>
+                    <SelectTrigger id="grade" data-testid="select-grade">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableGrades.map(g => (
+                        <SelectItem key={g} value={g.toString()}>{g}학년</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="academicYear">학년도</Label>
+                  <Select value={academicYear} onValueChange={setAcademicYear}>
+                    <SelectTrigger id="academicYear" data-testid="select-academic-year">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="2024">2024년</SelectItem>
+                      <SelectItem value="2025">2025년</SelectItem>
+                      <SelectItem value="2026">2026년</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="semester">학기</Label>
+                  <Select value={semester} onValueChange={setSemester}>
+                    <SelectTrigger id="semester" data-testid="select-semester">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value={`${academicYear}-1`}>{academicYear}년 1학기</SelectItem>
+                      <SelectItem value={`${academicYear}-2`}>{academicYear}년 2학기</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="space-y-2">
+                  <Label htmlFor="semesterStart">학기 시작일</Label>
+                  <Input 
+                    id="semesterStart"
+                    type="date" 
+                    value={semesterStart} 
+                    onChange={(e) => setSemesterStart(e.target.value)}
+                    data-testid="input-semester-start"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label htmlFor="semesterEnd">학기 종료일</Label>
+                  <Input 
+                    id="semesterEnd"
+                    type="date" 
+                    value={semesterEnd} 
+                    onChange={(e) => setSemesterEnd(e.target.value)}
+                    data-testid="input-semester-end"
+                  />
+                </div>
+              </div>
+
+              <Button 
+                onClick={handleSaveSettings} 
+                disabled={updateSettingsMutation.isPending}
+                data-testid="button-save-settings"
+              >
+                <Save className="h-4 w-4 mr-2" />
+                {updateSettingsMutation.isPending ? "저장 중..." : "설정 저장"}
+              </Button>
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="calendar">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Calendar className="h-5 w-5" />
+                    학사일정 관리
+                  </CardTitle>
+                  <CardDescription>
+                    중요한 학사일정을 등록하여 학습 계획에 반영하세요
+                  </CardDescription>
+                </div>
+                <Dialog open={eventDialogOpen} onOpenChange={setEventDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button data-testid="button-add-event">
+                      <Plus className="h-4 w-4 mr-2" />
+                      일정 추가
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>학사일정 추가</DialogTitle>
+                      <DialogDescription>새로운 학사일정을 등록하세요</DialogDescription>
+                    </DialogHeader>
+                    <Form {...eventForm}>
+                      <form onSubmit={eventForm.handleSubmit((data) => createEventMutation.mutate(data))} className="space-y-4">
+                        <FormField
+                          control={eventForm.control}
+                          name="title"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>제목</FormLabel>
+                              <FormControl>
+                                <Input {...field} placeholder="예: 1학기 중간고사" data-testid="input-event-title" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={eventForm.control}
+                          name="eventType"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>유형</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger data-testid="select-event-type">
+                                    <SelectValue placeholder="일정 유형 선택" />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {academicEventTypes.map(type => (
+                                    <SelectItem key={type.value} value={type.value}>{type.label}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <div className="grid grid-cols-2 gap-4">
+                          <FormField
+                            control={eventForm.control}
+                            name="startDate"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>시작일</FormLabel>
+                                <FormControl>
+                                  <Input type="date" {...field} data-testid="input-event-start" />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={eventForm.control}
+                            name="endDate"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>종료일 (선택)</FormLabel>
+                                <FormControl>
+                                  <Input type="date" {...field} data-testid="input-event-end" />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                        </div>
+                        <FormField
+                          control={eventForm.control}
+                          name="description"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>설명 (선택)</FormLabel>
+                              <FormControl>
+                                <Input {...field} placeholder="추가 설명" data-testid="input-event-description" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <Button type="submit" className="w-full" disabled={createEventMutation.isPending} data-testid="button-submit-event">
+                          {createEventMutation.isPending ? "추가 중..." : "일정 추가"}
+                        </Button>
+                      </form>
+                    </Form>
+                  </DialogContent>
+                </Dialog>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {academicEvents.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  등록된 학사일정이 없습니다
+                </div>
+              ) : (
+                <ScrollArea className="h-[400px]">
+                  <div className="space-y-3">
+                    {academicEvents.map((event) => {
+                      const eventType = academicEventTypes.find(t => t.value === event.eventType);
+                      return (
+                        <div 
+                          key={event.id} 
+                          className="flex items-center justify-between p-4 border rounded-lg"
+                          data-testid={`event-item-${event.id}`}
+                        >
+                          <div className="flex items-center gap-3">
+                            <Calendar className="h-5 w-5 text-muted-foreground" />
+                            <div>
+                              <div className="font-medium">{event.title}</div>
+                              <div className="text-sm text-muted-foreground">
+                                <Badge variant="secondary" className="mr-2">{eventType?.label || event.eventType}</Badge>
+                                {event.startDate}
+                                {event.endDate && ` ~ ${event.endDate}`}
+                              </div>
+                            </div>
+                          </div>
+                          <Button 
+                            variant="ghost" 
+                            size="icon"
+                            onClick={() => setDeleteEventId(event.id)}
+                            data-testid={`button-delete-event-${event.id}`}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </ScrollArea>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="subjects">
+          <Card>
+            <CardHeader>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <BookOpen className="h-5 w-5" />
+                    과목 관리
+                  </CardTitle>
+                  <CardDescription>
+                    학습할 과목을 추가하고 관리하세요
+                  </CardDescription>
+                </div>
+                <Dialog open={subjectDialogOpen} onOpenChange={setSubjectDialogOpen}>
+                  <DialogTrigger asChild>
+                    <Button data-testid="button-add-subject">
+                      <Plus className="h-4 w-4 mr-2" />
+                      과목 추가
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent>
+                    <DialogHeader>
+                      <DialogTitle>과목 추가</DialogTitle>
+                      <DialogDescription>새로운 과목을 등록하세요</DialogDescription>
+                    </DialogHeader>
+                    <Form {...subjectForm}>
+                      <form onSubmit={subjectForm.handleSubmit((data) => createSubjectMutation.mutate(data))} className="space-y-4">
+                        <FormField
+                          control={subjectForm.control}
+                          name="name"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>과목명</FormLabel>
+                              <FormControl>
+                                <Input {...field} placeholder="예: 수학" data-testid="input-subject-name" />
+                              </FormControl>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <FormField
+                          control={subjectForm.control}
+                          name="color"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>색상</FormLabel>
+                              <div className="flex gap-2 flex-wrap">
+                                {COLORS.map((color) => (
+                                  <button
+                                    key={color}
+                                    type="button"
+                                    className={`w-8 h-8 rounded-full border-2 ${field.value === color ? "border-foreground" : "border-transparent"}`}
+                                    style={{ backgroundColor: color }}
+                                    onClick={() => field.onChange(color)}
+                                    data-testid={`color-${color}`}
+                                  />
+                                ))}
+                              </div>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
+                        <Button type="submit" className="w-full" disabled={createSubjectMutation.isPending} data-testid="button-submit-subject">
+                          {createSubjectMutation.isPending ? "추가 중..." : "과목 추가"}
+                        </Button>
+                      </form>
+                    </Form>
+                  </DialogContent>
+                </Dialog>
+              </div>
+            </CardHeader>
+            <CardContent>
+              {subjects.length === 0 ? (
+                <div className="text-center py-8 text-muted-foreground">
+                  등록된 과목이 없습니다
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {subjects.map((subject) => (
+                    <div 
+                      key={subject.id} 
+                      className="flex items-center justify-between p-4 border rounded-lg"
+                      data-testid={`subject-item-${subject.id}`}
+                    >
+                      <div className="flex items-center gap-3">
+                        <div 
+                          className="w-4 h-4 rounded-full" 
+                          style={{ backgroundColor: subject.color || "#3b82f6" }} 
+                        />
+                        <span className="font-medium">{subject.name}</span>
+                      </div>
+                      <Button 
+                        variant="ghost" 
+                        size="icon"
+                        onClick={() => setDeleteSubjectId(subject.id)}
+                        data-testid={`button-delete-subject-${subject.id}`}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+      </Tabs>
+
+      <AlertDialog open={!!deleteSubjectId} onOpenChange={() => setDeleteSubjectId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>과목 삭제</AlertDialogTitle>
+            <AlertDialogDescription>
+              이 과목을 삭제하시겠습니까? 관련된 시간표, 할 일, 학습 기록도 함께 삭제될 수 있습니다.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete-subject">취소</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={() => deleteSubjectId && deleteSubjectMutation.mutate(deleteSubjectId)}
+              data-testid="button-confirm-delete-subject"
+            >
+              삭제
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={!!deleteEventId} onOpenChange={() => setDeleteEventId(null)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>학사일정 삭제</AlertDialogTitle>
+            <AlertDialogDescription>
+              이 학사일정을 삭제하시겠습니까?
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-delete-event">취소</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={() => deleteEventId && deleteEventMutation.mutate(deleteEventId)}
+              data-testid="button-confirm-delete-event"
+            >
+              삭제
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </div>
+  );
+}

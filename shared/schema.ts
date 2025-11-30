@@ -137,6 +137,39 @@ export const users = pgTable("users", {
   lastLoginAt: text("last_login_at").notNull(),
 });
 
+// 사용자 설정 테이블
+export const userSettings = pgTable("user_settings", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull().unique(),
+  schoolLevel: text("school_level").default("high"),
+  grade: integer("grade").default(1),
+  semester: text("semester").default("2025-1"),
+  academicYear: text("academic_year").default("2025"),
+  semesterStart: text("semester_start"),
+  semesterEnd: text("semester_end"),
+  updatedAt: text("updated_at").notNull(),
+});
+
+export const insertUserSettingsSchema = createInsertSchema(userSettings).omit({ id: true });
+export type InsertUserSettings = z.infer<typeof insertUserSettingsSchema>;
+export type UserSettings = typeof userSettings.$inferSelect;
+
+// 학사일정 테이블
+export const academicEvents = pgTable("academic_events", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  title: text("title").notNull(),
+  eventType: text("event_type").notNull(),
+  startDate: text("start_date").notNull(),
+  endDate: text("end_date"),
+  description: text("description"),
+  createdAt: text("created_at").notNull(),
+});
+
+export const insertAcademicEventSchema = createInsertSchema(academicEvents).omit({ id: true, createdAt: true });
+export type InsertAcademicEvent = z.infer<typeof insertAcademicEventSchema>;
+export type AcademicEvent = typeof academicEvents.$inferSelect;
+
 // 과목 테이블
 export const subjects = pgTable("subjects", {
   id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),

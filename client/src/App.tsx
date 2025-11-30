@@ -33,6 +33,7 @@ import AnimalTypeGuide from "@/pages/animal-type-guide";
 import IntegratedTest from "@/pages/integrated-test";
 import TestResult from "@/pages/test-result";
 import Guide from "@/pages/guide";
+import Settings from "@/pages/settings";
 
 type UserData = {
   loggedIn: boolean;
@@ -51,6 +52,7 @@ function Router() {
       <Route path="/calendar" component={Calendar} />
       <Route path="/planner" component={Planner} />
       <Route path="/planner/subject/:id" component={SubjectDetail} />
+      <Route path="/settings" component={Settings} />
       <Route path="/my-page" component={MyPage} />
       <Route path="/test1" component={AnimalTest1} />
       <Route path="/test2" component={AnimalTest2} />

@@ -1,4 +1,4 @@
-import { Home, Calendar, ClipboardList, User, HelpCircle } from "lucide-react";
+import { Home, Calendar, ClipboardList, User, HelpCircle, Settings } from "lucide-react";
 import { Link, useLocation } from "wouter";
 import {
   Sidebar,
@@ -26,6 +26,11 @@ const menuItems = [
     title: "플래너",
     url: "/planner",
     icon: ClipboardList,
+  },
+  {
+    title: "설정",
+    url: "/settings",
+    icon: Settings,
   },
   {
     title: "마이페이지",
