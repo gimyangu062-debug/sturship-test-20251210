@@ -785,18 +785,20 @@ function MetacognitionTab({ subjects }: { subjects: Subject[] }) {
     queryKey: ["/api/metacognition-checks"],
   });
 
-  const seedMutation = useMutation({
-    mutationFn: async () => {
-      const { METACOGNITION_SEED_DATA } = await import("@/data/metacognition-seed-data");
-      const res = await apiRequest("POST", "/api/metacognition-checks/seed", { seedData: METACOGNITION_SEED_DATA });
+  const generateMutation = useMutation({
+    mutationFn: async ({ subjectIds, conceptCount }: { subjectIds?: string[], conceptCount?: number }) => {
+      const res = await apiRequest("POST", "/api/metacognition-checks/generate", { 
+        subjectIds, 
+        conceptCount: conceptCount || 2 
+      });
       return res.json();
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/metacognition-checks"] });
-      toast({ title: data.message || "샘플 데이터가 추가되었습니다" });
+      toast({ title: data.message || "메타인지 개념이 자동 생성되었습니다" });
     },
-    onError: () => {
-      toast({ title: "샘플 데이터 추가 실패", variant: "destructive" });
+    onError: (error: any) => {
+      toast({ title: error.message || "자동 생성 실패", variant: "destructive" });
     },
   });
 
@@ -945,12 +947,12 @@ function MetacognitionTab({ subjects }: { subjects: Subject[] }) {
             <div className="flex gap-2 flex-wrap">
               <Button
                 variant="outline"
-                onClick={() => seedMutation.mutate()}
-                disabled={seedMutation.isPending}
-                data-testid="button-seed-metacognition"
+                onClick={() => generateMutation.mutate({ conceptCount: 2 })}
+                disabled={generateMutation.isPending || subjects.length === 0}
+                data-testid="button-generate-metacognition"
               >
                 <Sparkles className="h-4 w-4 mr-2" />
-                {seedMutation.isPending ? "추가 중..." : "샘플 데이터 추가"}
+                {generateMutation.isPending ? "생성 중..." : "자동 생성"}
               </Button>
               <Dialog open={addCheckOpen} onOpenChange={setAddCheckOpen}>
                 <DialogTrigger asChild>

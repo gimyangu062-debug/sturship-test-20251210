@@ -2399,6 +2399,101 @@ ${studySummary}
     }
   });
 
+  // AI 기반 메타인지 자동 생성 API
+  app.post("/api/metacognition-checks/generate", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const { subjectIds, conceptCount = 3 } = req.body;
+      
+      // 사용자 과목 조회
+      const subjects = await storage.getSubjectsByUser(userId);
+      const targetSubjects = subjectIds && subjectIds.length > 0
+        ? subjects.filter(s => subjectIds.includes(s.id))
+        : subjects.slice(0, 5); // 최대 5개 과목
+
+      if (targetSubjects.length === 0) {
+        return res.status(400).json({ error: "과목을 먼저 추가해주세요" });
+      }
+
+      const prompt = `당신은 한국 고등학교 교사입니다. 다음 과목들에 대해 메타인지 학습 점검용 개념과 문제를 생성해주세요.
+
+대상 과목: ${targetSubjects.map(s => s.name).join(", ")}
+
+각 과목당 ${conceptCount}개의 개념을 생성하고, 각 개념에 대해 3개의 확인 문제를 만들어주세요.
+
+요청사항:
+- 실제 고등학교 교육과정에 맞는 개념 사용
+- 다양한 난이도의 문제 포함 (상/중/하)
+- 구체적인 학습 방법 제안
+- 한국어로 작성
+
+반드시 다음 JSON 형식으로만 응답하세요:
+{
+  "concepts": [
+    {
+      "subjectName": "과목명",
+      "chapter": "단원명",
+      "conceptName": "개념명",
+      "checkType": "self-check" | "quiz" | "practice" | "exam",
+      "studyMethod": "추천 학습 방법",
+      "predictedScore": 1-5 사이 숫자,
+      "questions": [
+        {
+          "difficulty": "상" | "중" | "하",
+          "prompt": "문제 내용",
+          "format": "multiple-choice" | "short-answer",
+          "options": ["선택지1", "선택지2", "선택지3", "선택지4"] (객관식인 경우만),
+          "answerKey": "정답",
+          "explanation": "해설"
+        }
+      ]
+    }
+  ]
+}`;
+
+      const response = await openai.chat.completions.create({
+        model: "gpt-5",
+        messages: [{ role: "user", content: prompt }],
+        response_format: { type: "json_object" },
+        max_completion_tokens: 8192,
+      });
+
+      const responseText = response.choices[0]?.message?.content || "{}";
+      const parsed = JSON.parse(responseText);
+
+      if (!parsed.concepts || !Array.isArray(parsed.concepts)) {
+        return res.status(500).json({ error: "AI 응답 파싱 실패" });
+      }
+
+      // 생성된 개념들을 데이터베이스에 저장
+      const subjectMap = new Map(subjects.map(s => [s.name, s.id]));
+      const createdChecks = [];
+
+      for (const concept of parsed.concepts) {
+        const subjectId = subjectMap.get(concept.subjectName);
+        const check = await storage.createMetacognitionCheck({
+          userId,
+          subjectId: subjectId || null,
+          conceptName: concept.conceptName,
+          chapter: concept.chapter || "",
+          predictedScore: concept.predictedScore || 3,
+          checkType: concept.checkType || "self-check",
+          studyMethod: concept.studyMethod || "",
+          questions: concept.questions || [],
+        });
+        createdChecks.push(check);
+      }
+
+      res.status(201).json({ 
+        message: `${createdChecks.length}개의 메타인지 체크가 자동 생성되었습니다`,
+        count: createdChecks.length 
+      });
+    } catch (error) {
+      console.error("Metacognition generation error:", error);
+      res.status(500).json({ error: "메타인지 자동 생성에 실패했습니다" });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
