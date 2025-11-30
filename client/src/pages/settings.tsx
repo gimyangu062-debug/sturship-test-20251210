@@ -29,7 +29,10 @@ import {
   School,
   CalendarDays,
   Search,
-  Sparkles
+  Sparkles,
+  Upload,
+  FileText,
+  Loader2
 } from "lucide-react";
 import type { Subject, UserSettings, AcademicEvent } from "@shared/schema";
 import { insertSubjectSchema } from "@shared/schema";
@@ -73,6 +76,7 @@ export default function Settings() {
   const [deleteSubjectId, setDeleteSubjectId] = useState<string | null>(null);
   const [deleteEventId, setDeleteEventId] = useState<string | null>(null);
   const [curriculumSearch, setCurriculumSearch] = useState("");
+  const [hwpUploading, setHwpUploading] = useState(false);
   const [selectedCurriculum, setSelectedCurriculum] = useState<CurriculumSubject | null>(null);
   const [autoFillWeeklyContent, setAutoFillWeeklyContent] = useState(true);
   const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
@@ -280,6 +284,57 @@ export default function Settings() {
     }
   };
 
+  const handleHwpUpload = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    if (!file) return;
+
+    if (!file.name.endsWith('.hwp')) {
+      toast({ 
+        title: "지원하지 않는 파일 형식", 
+        description: "HWP 파일만 업로드 가능합니다.",
+        variant: "destructive"
+      });
+      return;
+    }
+
+    setHwpUploading(true);
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const response = await fetch('/api/academic-events/upload-hwp', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const result = await response.json();
+      
+      if (response.ok && result.success) {
+        queryClient.invalidateQueries({ queryKey: ["/api/academic-events"] });
+        toast({ 
+          title: "학사력 업로드 완료", 
+          description: result.message
+        });
+      } else {
+        toast({ 
+          title: "업로드 실패", 
+          description: result.error || "파일 처리 중 오류가 발생했습니다.",
+          variant: "destructive"
+        });
+      }
+    } catch (error) {
+      console.error('HWP upload error:', error);
+      toast({ 
+        title: "업로드 실패", 
+        description: "파일 업로드 중 오류가 발생했습니다.",
+        variant: "destructive"
+      });
+    } finally {
+      setHwpUploading(false);
+      event.target.value = '';
+    }
+  };
+
   if (settingsLoading) {
     return (
       <div className="flex items-center justify-center h-64">
@@ -428,13 +483,37 @@ export default function Settings() {
                     중요한 학사일정을 등록하여 학습 계획에 반영하세요
                   </CardDescription>
                 </div>
-                <Dialog open={eventDialogOpen} onOpenChange={setEventDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button data-testid="button-add-event">
-                      <Plus className="h-4 w-4 mr-2" />
-                      일정 추가
+                <div className="flex items-center gap-2">
+                  <div className="relative">
+                    <input
+                      type="file"
+                      accept=".hwp"
+                      onChange={handleHwpUpload}
+                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
+                      disabled={hwpUploading}
+                      data-testid="input-hwp-upload"
+                    />
+                    <Button variant="outline" disabled={hwpUploading} data-testid="button-hwp-upload">
+                      {hwpUploading ? (
+                        <>
+                          <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                          업로드 중...
+                        </>
+                      ) : (
+                        <>
+                          <FileText className="h-4 w-4 mr-2" />
+                          학사력 가져오기 (.hwp)
+                        </>
+                      )}
                     </Button>
-                  </DialogTrigger>
+                  </div>
+                  <Dialog open={eventDialogOpen} onOpenChange={setEventDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button data-testid="button-add-event">
+                        <Plus className="h-4 w-4 mr-2" />
+                        일정 추가
+                      </Button>
+                    </DialogTrigger>
                   <DialogContent>
                     <DialogHeader>
                       <DialogTitle>학사일정 추가</DialogTitle>
@@ -525,6 +604,7 @@ export default function Settings() {
                     </Form>
                   </DialogContent>
                 </Dialog>
+                </div>
               </div>
             </CardHeader>
             <CardContent>
