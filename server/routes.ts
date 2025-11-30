@@ -20,6 +20,8 @@ import {
 import { google } from "googleapis";
 import { randomBytes } from "crypto";
 import OpenAI from "openai";
+import multer from "multer";
+import { parse as parseHWP } from "hwp.js";
 
 // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
 const openai = new OpenAI({
@@ -690,6 +692,238 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.json({ success: true });
     } catch (error) {
       res.status(400).json({ error: "Failed to delete academic event" });
+    }
+  });
+
+  // HWP File Upload for Academic Calendar
+  const upload = multer({ 
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
+    fileFilter: (req, file, cb) => {
+      if (file.originalname.endsWith('.hwp')) {
+        cb(null, true);
+      } else {
+        cb(new Error('HWP 파일만 업로드 가능합니다.'));
+      }
+    }
+  });
+
+  // Helper function to extract text from HWP document
+  function extractTextFromHWP(hwpDoc: any): string {
+    let text = '';
+    try {
+      if (hwpDoc.sections) {
+        for (const section of hwpDoc.sections) {
+          if (section.content) {
+            for (const paragraph of section.content) {
+              if (paragraph.content) {
+                for (const item of paragraph.content) {
+                  if (typeof item === 'string') {
+                    text += item + '\n';
+                  } else if (item.content) {
+                    text += item.content + '\n';
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    } catch (e) {
+      console.error('Error extracting text:', e);
+    }
+    return text;
+  }
+
+  // Helper function to parse academic events from text
+  function parseAcademicEvents(text: string): Array<{
+    title: string;
+    eventType: string;
+    startDate: string;
+    endDate?: string;
+    description?: string;
+  }> {
+    const events: Array<{
+      title: string;
+      eventType: string;
+      startDate: string;
+      endDate?: string;
+      description?: string;
+    }> = [];
+
+    // Common Korean academic event patterns
+    const datePatterns = [
+      // Format: 2025.03.02 or 2025-03-02 or 2025/03/02
+      /(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})/g,
+      // Format: 3월 2일 or 3. 2.
+      /(\d{1,2})월\s*(\d{1,2})일/g,
+    ];
+
+    // Split text into lines and process
+    const lines = text.split('\n').filter(line => line.trim());
+    
+    for (const line of lines) {
+      const trimmedLine = line.trim();
+      
+      // Try to find date patterns
+      const dateMatch = trimmedLine.match(/(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})/);
+      const monthDayMatch = trimmedLine.match(/(\d{1,2})월\s*(\d{1,2})일/);
+      
+      if (dateMatch || monthDayMatch) {
+        let startDate: string;
+        let title = trimmedLine;
+        
+        if (dateMatch) {
+          const [, year, month, day] = dateMatch;
+          startDate = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+          title = trimmedLine.replace(dateMatch[0], '').trim();
+        } else if (monthDayMatch) {
+          const [, month, day] = monthDayMatch;
+          const currentYear = new Date().getFullYear();
+          startDate = `${currentYear}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
+          title = trimmedLine.replace(monthDayMatch[0], '').trim();
+        } else {
+          continue;
+        }
+        
+        // Remove common date separators and clean title
+        title = title.replace(/^[\s\-~:,]+/, '').replace(/[\s\-~:,]+$/, '').trim();
+        
+        if (title.length < 2) continue;
+        
+        // Determine event type based on keywords
+        let eventType = 'event';
+        const lowerTitle = title.toLowerCase();
+        
+        if (lowerTitle.includes('개학') || lowerTitle.includes('학기 시작') || lowerTitle.includes('학기시작')) {
+          eventType = 'semester_start';
+        } else if (lowerTitle.includes('종업') || lowerTitle.includes('학기 종료') || lowerTitle.includes('학기종료') || lowerTitle.includes('종료식')) {
+          eventType = 'semester_end';
+        } else if (lowerTitle.includes('중간고사') || lowerTitle.includes('중간 고사') || lowerTitle.includes('1차 지필')) {
+          eventType = 'midterm';
+        } else if (lowerTitle.includes('기말고사') || lowerTitle.includes('기말 고사') || lowerTitle.includes('2차 지필')) {
+          eventType = 'final';
+        } else if (lowerTitle.includes('방학 시작') || lowerTitle.includes('방학시작')) {
+          eventType = 'vacation_start';
+        } else if (lowerTitle.includes('방학 종료') || lowerTitle.includes('방학종료') || lowerTitle.includes('방학 끝')) {
+          eventType = 'vacation_end';
+        } else if (lowerTitle.includes('공휴일') || lowerTitle.includes('대체휴일') || lowerTitle.includes('휴업일') || lowerTitle.includes('휴일')) {
+          eventType = 'holiday';
+        }
+        
+        events.push({
+          title,
+          eventType,
+          startDate,
+        });
+      }
+    }
+    
+    return events;
+  }
+
+  app.post("/api/academic-events/upload-hwp", upload.single('file'), async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      
+      if (!req.file) {
+        return res.status(400).json({ error: "파일이 업로드되지 않았습니다." });
+      }
+
+      // Parse HWP file
+      let extractedText = '';
+      try {
+        const uint8Array = new Uint8Array(req.file.buffer);
+        const hwpDoc = parseHWP(uint8Array);
+        extractedText = extractTextFromHWP(hwpDoc);
+      } catch (hwpError) {
+        console.error('HWP parsing error:', hwpError);
+        // Try to extract text from raw buffer as fallback
+        extractedText = req.file.buffer.toString('utf-8');
+      }
+
+      // Parse academic events from the extracted text
+      const parsedEvents = parseAcademicEvents(extractedText);
+      
+      // If no events found with pattern matching, try using AI
+      if (parsedEvents.length === 0 && extractedText.length > 10) {
+        try {
+          const aiResponse = await openai.chat.completions.create({
+            model: "gpt-4o",
+            messages: [
+              {
+                role: "system",
+                content: `당신은 한국 학교의 학사력(학사일정)을 분석하는 전문가입니다. 
+주어진 텍스트에서 학사일정을 추출해서 JSON 배열로 반환해주세요.
+각 이벤트는 다음 형식을 따릅니다:
+{
+  "title": "일정 제목",
+  "eventType": "semester_start|semester_end|midterm|final|vacation_start|vacation_end|event|holiday",
+  "startDate": "YYYY-MM-DD",
+  "endDate": "YYYY-MM-DD" (선택사항, 기간이 있는 경우),
+  "description": "추가 설명" (선택사항)
+}
+
+eventType 분류 기준:
+- semester_start: 개학, 학기 시작
+- semester_end: 종업, 학기 종료
+- midterm: 중간고사, 1차 지필평가
+- final: 기말고사, 2차 지필평가
+- vacation_start: 방학 시작
+- vacation_end: 방학 종료
+- event: 일반 학교 행사
+- holiday: 공휴일, 휴업일
+
+JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
+              },
+              {
+                role: "user",
+                content: `다음 텍스트에서 학사일정을 추출해주세요:\n\n${extractedText.substring(0, 4000)}`
+              }
+            ],
+            temperature: 0.3,
+            max_tokens: 2000,
+          });
+
+          const aiContent = aiResponse.choices[0]?.message?.content || '[]';
+          try {
+            const jsonMatch = aiContent.match(/\[[\s\S]*\]/);
+            if (jsonMatch) {
+              const aiEvents = JSON.parse(jsonMatch[0]);
+              parsedEvents.push(...aiEvents);
+            }
+          } catch (jsonError) {
+            console.error('AI response JSON parsing error:', jsonError);
+          }
+        } catch (aiError) {
+          console.error('AI parsing error:', aiError);
+        }
+      }
+
+      // Save parsed events to database
+      const createdEvents = [];
+      for (const event of parsedEvents) {
+        try {
+          const validated = insertAcademicEventSchema.parse({
+            ...event,
+            userId,
+          });
+          const created = await storage.createAcademicEvent(validated);
+          createdEvents.push(created);
+        } catch (e) {
+          console.error('Error creating event:', e, event);
+        }
+      }
+
+      res.json({
+        success: true,
+        message: `${createdEvents.length}개의 학사일정이 추가되었습니다.`,
+        events: createdEvents,
+        rawText: extractedText.substring(0, 500), // Preview for debugging
+      });
+    } catch (error) {
+      console.error('HWP upload error:', error);
+      res.status(500).json({ error: "파일 처리 중 오류가 발생했습니다." });
     }
   });
 
