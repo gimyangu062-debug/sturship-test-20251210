@@ -14,7 +14,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
-import { insertSubjectSchema, insertStudyTodoSchema, insertStudyRecordSchema } from "@shared/schema";
+import { insertStudyTodoSchema, insertStudyRecordSchema } from "@shared/schema";
 import { z } from "zod";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
@@ -54,7 +54,7 @@ import {
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { HIGH_SCHOOL_CURRICULUM, searchCurriculum, type CurriculumSubject } from "@/data/high-school-curriculum";
+import { HIGH_SCHOOL_CURRICULUM, type CurriculumSubject } from "@/data/high-school-curriculum";
 import { 
   STUDY_METHODS, 
   STRATEGY_LEVELS, 
@@ -74,9 +74,6 @@ import { Switch } from "@/components/ui/switch";
 
 const DAYS = ["월", "화", "수", "목", "금"];
 const COLORS = ["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#8b5cf6", "#ec4899"];
-
-const subjectFormSchema = insertSubjectSchema.omit({ userId: true });
-type SubjectFormData = z.infer<typeof subjectFormSchema>;
 
 const todoFormSchema = insertStudyTodoSchema.omit({ userId: true });
 type TodoFormData = z.infer<typeof todoFormSchema>;
@@ -116,25 +113,9 @@ type RecordFormData = z.infer<typeof recordFormSchema>;
 export default function Planner() {
   const { toast } = useToast();
   const [, navigate] = useLocation();
-  const [subjectDialogOpen, setSubjectDialogOpen] = useState(false);
   const [todoDialogOpen, setTodoDialogOpen] = useState(false);
   const [recordDialogOpen, setRecordDialogOpen] = useState(false);
-  const [curriculumSearch, setCurriculumSearch] = useState("");
-  const [selectedCurriculum, setSelectedCurriculum] = useState<CurriculumSubject | null>(null);
   const [selectedSemester, setSelectedSemester] = useState<string>("2025-1");
-  const [autoFillWeeklyContent, setAutoFillWeeklyContent] = useState(true);
-  const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
-  const [pendingSubjectData, setPendingSubjectData] = useState<SubjectFormData | null>(null);
-  const [existingSubjectId, setExistingSubjectId] = useState<string | null>(null);
-
-  const filteredCurriculum = curriculumSearch 
-    ? searchCurriculum(curriculumSearch)
-    : HIGH_SCHOOL_CURRICULUM;
-
-  const subjectForm = useForm<SubjectFormData>({
-    resolver: zodResolver(subjectFormSchema),
-    defaultValues: { name: "", color: undefined },
-  });
 
   const todoForm = useForm<TodoFormData>({
     resolver: zodResolver(todoFormSchema),
@@ -163,108 +144,6 @@ export default function Planner() {
   const { data: timetable = [] } = useQuery<Timetable[]>({ queryKey: ["/api/timetable"] });
   const { data: todos = [] } = useQuery<StudyTodo[]>({ queryKey: ["/api/study-todos"] });
   const { data: records = [] } = useQuery<StudyRecord[]>({ queryKey: ["/api/study-records"] });
-
-  const handleSubjectSubmit = async (data: SubjectFormData) => {
-    const existingSubject = subjects.find(s => s.name === data.name);
-    if (existingSubject) {
-      setPendingSubjectData(data);
-      setExistingSubjectId(existingSubject.id);
-      setDuplicateDialogOpen(true);
-    } else {
-      createSubjectMutation.mutate(data);
-    }
-  };
-
-  const replaceSubjectMutation = useMutation({
-    mutationFn: async ({ existingId, data }: { existingId: string; data: SubjectFormData }) => {
-      await apiRequest("DELETE", `/api/subjects/${existingId}`, {});
-      
-      const response = await apiRequest("POST", "/api/subjects", data);
-      const result = await response.json() as { id: string };
-      
-      if (autoFillWeeklyContent && selectedCurriculum) {
-        for (const semesterData of selectedCurriculum.semesters) {
-          for (const week of semesterData.weeks) {
-            await apiRequest("POST", "/api/weekly-contents", {
-              subjectId: result.id,
-              semester: semesterData.semester,
-              week: week.week,
-              title: week.title,
-              content: week.content,
-              objectives: week.objectives,
-              resources: week.resources,
-            });
-          }
-        }
-      }
-      return result;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/weekly-contents"] });
-      subjectForm.reset();
-      setSubjectDialogOpen(false);
-      setDuplicateDialogOpen(false);
-      setSelectedCurriculum(null);
-      setCurriculumSearch("");
-      setPendingSubjectData(null);
-      setExistingSubjectId(null);
-      toast({ 
-        title: "과목이 교체되었습니다",
-        description: autoFillWeeklyContent && selectedCurriculum 
-          ? "1학기와 2학기 주차별 학습 내용이 모두 추가되었습니다."
-          : undefined
-      });
-    },
-  });
-
-  const createSubjectMutation = useMutation({
-    mutationFn: async (data: SubjectFormData) => {
-      const response = await apiRequest("POST", "/api/subjects", data);
-      const result = await response.json() as { id: string };
-      
-      if (autoFillWeeklyContent && selectedCurriculum) {
-        for (const semesterData of selectedCurriculum.semesters) {
-          for (const week of semesterData.weeks) {
-            await apiRequest("POST", "/api/weekly-contents", {
-              subjectId: result.id,
-              semester: semesterData.semester,
-              week: week.week,
-              title: week.title,
-              content: week.content,
-              objectives: week.objectives,
-              resources: week.resources,
-            });
-          }
-        }
-      }
-      return result;
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
-      queryClient.invalidateQueries({ queryKey: ["/api/weekly-contents"] });
-      subjectForm.reset();
-      setSubjectDialogOpen(false);
-      setSelectedCurriculum(null);
-      setCurriculumSearch("");
-      toast({ 
-        title: "과목이 추가되었습니다",
-        description: autoFillWeeklyContent && selectedCurriculum 
-          ? "1학기와 2학기 주차별 학습 내용이 모두 추가되었습니다."
-          : undefined
-      });
-    },
-  });
-
-  const deleteSubjectMutation = useMutation({
-    mutationFn: async (id: string) => {
-      return await apiRequest("DELETE", `/api/subjects/${id}`, {});
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
-      toast({ title: "과목이 삭제되었습니다" });
-    },
-  });
 
   const createTodoMutation = useMutation({
     mutationFn: async (data: TodoFormData) => {

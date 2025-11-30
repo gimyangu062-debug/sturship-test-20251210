@@ -16,6 +16,8 @@ import { z } from "zod";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Badge } from "@/components/ui/badge";
+import { Switch } from "@/components/ui/switch";
+import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { 
   Settings as SettingsIcon, 
   GraduationCap, 
@@ -25,10 +27,13 @@ import {
   Trash2, 
   Save,
   School,
-  CalendarDays
+  CalendarDays,
+  Search,
+  Sparkles
 } from "lucide-react";
 import type { Subject, UserSettings, AcademicEvent } from "@shared/schema";
 import { insertSubjectSchema } from "@shared/schema";
+import { HIGH_SCHOOL_CURRICULUM, searchCurriculum, type CurriculumSubject } from "@/data/high-school-curriculum";
 
 const schoolLevelOptions = [
   { value: "elementary", label: "초등학교", grades: [3, 4, 5, 6] },
@@ -67,6 +72,16 @@ export default function Settings() {
   const [eventDialogOpen, setEventDialogOpen] = useState(false);
   const [deleteSubjectId, setDeleteSubjectId] = useState<string | null>(null);
   const [deleteEventId, setDeleteEventId] = useState<string | null>(null);
+  const [curriculumSearch, setCurriculumSearch] = useState("");
+  const [selectedCurriculum, setSelectedCurriculum] = useState<CurriculumSubject | null>(null);
+  const [autoFillWeeklyContent, setAutoFillWeeklyContent] = useState(true);
+  const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
+  const [pendingSubjectData, setPendingSubjectData] = useState<SubjectFormData | null>(null);
+  const [existingSubjectId, setExistingSubjectId] = useState<string | null>(null);
+
+  const filteredCurriculum = curriculumSearch 
+    ? searchCurriculum(curriculumSearch)
+    : HIGH_SCHOOL_CURRICULUM;
 
   const { data: settings, isLoading: settingsLoading } = useQuery<UserSettings>({
     queryKey: ["/api/settings"],
@@ -124,15 +139,95 @@ export default function Settings() {
     },
   });
 
+  const handleSubjectSubmit = async (data: SubjectFormData) => {
+    const existingSubject = subjects.find(s => s.name === data.name);
+    if (existingSubject) {
+      setPendingSubjectData(data);
+      setExistingSubjectId(existingSubject.id);
+      setDuplicateDialogOpen(true);
+    } else {
+      createSubjectMutation.mutate(data);
+    }
+  };
+
   const createSubjectMutation = useMutation({
     mutationFn: async (data: SubjectFormData) => {
-      return await apiRequest("POST", "/api/subjects", data);
+      const response = await apiRequest("POST", "/api/subjects", data);
+      const result = await response.json() as { id: string };
+      
+      if (autoFillWeeklyContent && selectedCurriculum) {
+        for (const semesterData of selectedCurriculum.semesters) {
+          for (const week of semesterData.weeks) {
+            await apiRequest("POST", "/api/weekly-contents", {
+              subjectId: result.id,
+              semester: semesterData.semester,
+              week: week.week,
+              title: week.title,
+              content: week.content,
+              objectives: week.objectives,
+              resources: week.resources,
+            });
+          }
+        }
+      }
+      return result;
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/weekly-contents"] });
       subjectForm.reset();
       setSubjectDialogOpen(false);
-      toast({ title: "과목이 추가되었습니다" });
+      setSelectedCurriculum(null);
+      setCurriculumSearch("");
+      toast({ 
+        title: "과목이 추가되었습니다",
+        description: autoFillWeeklyContent && selectedCurriculum 
+          ? "1학기와 2학기 주차별 학습 내용이 모두 추가되었습니다."
+          : undefined
+      });
+    },
+  });
+
+  const replaceSubjectMutation = useMutation({
+    mutationFn: async ({ existingId, data }: { existingId: string; data: SubjectFormData }) => {
+      await apiRequest("DELETE", `/api/subjects/${existingId}`, {});
+      
+      const response = await apiRequest("POST", "/api/subjects", data);
+      const result = await response.json() as { id: string };
+      
+      if (autoFillWeeklyContent && selectedCurriculum) {
+        for (const semesterData of selectedCurriculum.semesters) {
+          for (const week of semesterData.weeks) {
+            await apiRequest("POST", "/api/weekly-contents", {
+              subjectId: result.id,
+              semester: semesterData.semester,
+              week: week.week,
+              title: week.title,
+              content: week.content,
+              objectives: week.objectives,
+              resources: week.resources,
+            });
+          }
+        }
+      }
+      return result;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/weekly-contents"] });
+      subjectForm.reset();
+      setSubjectDialogOpen(false);
+      setDuplicateDialogOpen(false);
+      setSelectedCurriculum(null);
+      setCurriculumSearch("");
+      setPendingSubjectData(null);
+      setExistingSubjectId(null);
+      toast({ 
+        title: "과목이 교체되었습니다",
+        description: autoFillWeeklyContent && selectedCurriculum 
+          ? "1학기와 2학기 주차별 학습 내용이 모두 추가되었습니다."
+          : undefined
+      });
     },
   });
 
@@ -494,60 +589,149 @@ export default function Settings() {
                     학습할 과목을 추가하고 관리하세요
                   </CardDescription>
                 </div>
-                <Dialog open={subjectDialogOpen} onOpenChange={setSubjectDialogOpen}>
+                <Dialog open={subjectDialogOpen} onOpenChange={(open) => {
+                  setSubjectDialogOpen(open);
+                  if (!open) {
+                    setSelectedCurriculum(null);
+                    setCurriculumSearch("");
+                  }
+                }}>
                   <DialogTrigger asChild>
                     <Button data-testid="button-add-subject">
                       <Plus className="h-4 w-4 mr-2" />
                       과목 추가
                     </Button>
                   </DialogTrigger>
-                  <DialogContent>
+                  <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
                     <DialogHeader>
                       <DialogTitle>과목 추가</DialogTitle>
-                      <DialogDescription>새로운 과목을 등록하세요</DialogDescription>
+                      <DialogDescription>교육과정에서 과목을 검색하거나 직접 입력하세요</DialogDescription>
                     </DialogHeader>
-                    <Form {...subjectForm}>
-                      <form onSubmit={subjectForm.handleSubmit((data) => createSubjectMutation.mutate(data))} className="space-y-4">
-                        <FormField
-                          control={subjectForm.control}
-                          name="name"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>과목명</FormLabel>
-                              <FormControl>
-                                <Input {...field} placeholder="예: 수학" data-testid="input-subject-name" />
-                              </FormControl>
-                              <FormMessage />
-                            </FormItem>
-                          )}
+                    
+                    <div className="space-y-4">
+                      <div className="space-y-2">
+                        <Label className="flex items-center gap-2">
+                          <Search className="h-4 w-4" />
+                          교육과정 검색
+                        </Label>
+                        <Input
+                          placeholder="과목명 검색 (예: 수학, 영어, 물리)"
+                          value={curriculumSearch}
+                          onChange={(e) => setCurriculumSearch(e.target.value)}
+                          data-testid="input-curriculum-search"
                         />
-                        <FormField
-                          control={subjectForm.control}
-                          name="color"
-                          render={({ field }) => (
-                            <FormItem>
-                              <FormLabel>색상</FormLabel>
-                              <div className="flex gap-2 flex-wrap">
-                                {COLORS.map((color) => (
-                                  <button
-                                    key={color}
-                                    type="button"
-                                    className={`w-8 h-8 rounded-full border-2 ${field.value === color ? "border-foreground" : "border-transparent"}`}
-                                    style={{ backgroundColor: color }}
-                                    onClick={() => field.onChange(color)}
-                                    data-testid={`color-${color}`}
-                                  />
-                                ))}
-                              </div>
-                              <FormMessage />
-                            </FormItem>
+                        {curriculumSearch && (
+                          <ScrollArea className="h-48 border rounded-md p-2">
+                            <div className="space-y-1">
+                              {filteredCurriculum.map((subject) => (
+                                <button
+                                  key={subject.id}
+                                  type="button"
+                                  className={`w-full text-left p-2 rounded-md hover-elevate ${selectedCurriculum?.id === subject.id ? "bg-primary/10 border border-primary" : ""}`}
+                                  onClick={() => {
+                                    setSelectedCurriculum(subject);
+                                    subjectForm.setValue("name", subject.name);
+                                  }}
+                                  data-testid={`curriculum-item-${subject.id}`}
+                                >
+                                  <div className="font-medium">{subject.name}</div>
+                                  <div className="text-xs text-muted-foreground">{subject.category}</div>
+                                </button>
+                              ))}
+                              {filteredCurriculum.length === 0 && (
+                                <p className="text-sm text-muted-foreground text-center py-4">검색 결과가 없습니다</p>
+                              )}
+                            </div>
+                          </ScrollArea>
+                        )}
+                      </div>
+
+                      {selectedCurriculum && (
+                        <div className="p-3 border rounded-lg bg-muted/50">
+                          <div className="flex items-center gap-2 mb-2">
+                            <Sparkles className="h-4 w-4 text-primary" />
+                            <span className="font-medium">선택된 과목: {selectedCurriculum.name}</span>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Switch
+                              checked={autoFillWeeklyContent}
+                              onCheckedChange={setAutoFillWeeklyContent}
+                              data-testid="switch-auto-fill"
+                            />
+                            <Label className="text-sm">주차별 학습 내용 자동 채우기</Label>
+                          </div>
+                          {autoFillWeeklyContent && (
+                            <Accordion type="single" collapsible className="mt-2">
+                              <AccordionItem value="preview">
+                                <AccordionTrigger className="text-sm">주차별 내용 미리보기</AccordionTrigger>
+                                <AccordionContent>
+                                  <ScrollArea className="h-32">
+                                    <div className="space-y-2 text-xs">
+                                      {selectedCurriculum.semesters.map((sem) => (
+                                        <div key={sem.semester}>
+                                          <div className="font-medium text-primary">{sem.semester}</div>
+                                          {sem.weeks.slice(0, 3).map((week) => (
+                                            <div key={week.week} className="pl-2 text-muted-foreground">
+                                              {week.week}주차: {week.title}
+                                            </div>
+                                          ))}
+                                          {sem.weeks.length > 3 && (
+                                            <div className="pl-2 text-muted-foreground">... 외 {sem.weeks.length - 3}개 주차</div>
+                                          )}
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </ScrollArea>
+                                </AccordionContent>
+                              </AccordionItem>
+                            </Accordion>
                           )}
-                        />
-                        <Button type="submit" className="w-full" disabled={createSubjectMutation.isPending} data-testid="button-submit-subject">
-                          {createSubjectMutation.isPending ? "추가 중..." : "과목 추가"}
-                        </Button>
-                      </form>
-                    </Form>
+                        </div>
+                      )}
+
+                      <Form {...subjectForm}>
+                        <form onSubmit={subjectForm.handleSubmit(handleSubjectSubmit)} className="space-y-4">
+                          <FormField
+                            control={subjectForm.control}
+                            name="name"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>과목명</FormLabel>
+                                <FormControl>
+                                  <Input {...field} placeholder="예: 수학" data-testid="input-subject-name" />
+                                </FormControl>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <FormField
+                            control={subjectForm.control}
+                            name="color"
+                            render={({ field }) => (
+                              <FormItem>
+                                <FormLabel>색상</FormLabel>
+                                <div className="flex gap-2 flex-wrap">
+                                  {COLORS.map((color) => (
+                                    <button
+                                      key={color}
+                                      type="button"
+                                      className={`w-8 h-8 rounded-full border-2 ${field.value === color ? "border-foreground" : "border-transparent"}`}
+                                      style={{ backgroundColor: color }}
+                                      onClick={() => field.onChange(color)}
+                                      data-testid={`color-${color}`}
+                                    />
+                                  ))}
+                                </div>
+                                <FormMessage />
+                              </FormItem>
+                            )}
+                          />
+                          <Button type="submit" className="w-full" disabled={createSubjectMutation.isPending} data-testid="button-submit-subject">
+                            {createSubjectMutation.isPending ? "추가 중..." : "과목 추가"}
+                          </Button>
+                        </form>
+                      </Form>
+                    </div>
                   </DialogContent>
                 </Dialog>
               </div>
@@ -624,6 +808,43 @@ export default function Settings() {
               data-testid="button-confirm-delete-event"
             >
               삭제
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={duplicateDialogOpen} onOpenChange={setDuplicateDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>동일한 과목이 이미 존재합니다</AlertDialogTitle>
+            <AlertDialogDescription>
+              "{pendingSubjectData?.name}" 과목이 이미 등록되어 있습니다. 
+              기존 과목을 교체하시겠습니까? 기존 과목과 관련된 데이터는 삭제됩니다.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel 
+              onClick={() => {
+                setDuplicateDialogOpen(false);
+                setPendingSubjectData(null);
+                setExistingSubjectId(null);
+              }}
+              data-testid="button-cancel-replace"
+            >
+              취소
+            </AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={() => {
+                if (existingSubjectId && pendingSubjectData) {
+                  replaceSubjectMutation.mutate({ 
+                    existingId: existingSubjectId, 
+                    data: pendingSubjectData 
+                  });
+                }
+              }}
+              data-testid="button-confirm-replace"
+            >
+              교체하기
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
