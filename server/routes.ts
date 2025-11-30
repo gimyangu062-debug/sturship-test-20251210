@@ -1345,6 +1345,19 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
     }
   });
 
+  app.post("/api/subjects/batch-delete", async (req, res) => {
+    try {
+      const { ids } = req.body;
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ error: "ids array is required" });
+      }
+      const count = await storage.deleteSubjectsBatch(ids);
+      res.json({ success: true, deletedCount: count });
+    } catch (error) {
+      res.status(400).json({ error: "Failed to delete subjects" });
+    }
+  });
+
   // Weekly Contents
   app.get("/api/subjects/:subjectId/weekly-contents", async (req, res) => {
     try {
@@ -1577,6 +1590,19 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
       res.json({ success: true });
     } catch (error) {
       res.status(400).json({ error: "Failed to delete todo" });
+    }
+  });
+
+  app.post("/api/study-todos/batch-delete", async (req, res) => {
+    try {
+      const { ids } = req.body;
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ error: "ids array is required" });
+      }
+      const count = await storage.deleteTodosBatch(ids);
+      res.json({ success: true, deletedCount: count });
+    } catch (error) {
+      res.status(400).json({ error: "Failed to delete todos" });
     }
   });
 

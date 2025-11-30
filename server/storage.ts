@@ -78,7 +78,7 @@ import {
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
-import { eq, and, gte, lte, lt } from "drizzle-orm";
+import { eq, and, gte, lte, lt, inArray } from "drizzle-orm";
 
 export type BulkCreateResult = {
   inserted: Student[];
@@ -209,6 +209,7 @@ export interface IStorage {
   updateSubject(id: string, data: Partial<Subject>): Promise<Subject | undefined>;
   deleteSubject(id: string): Promise<boolean>;
   deleteAllSubjects(userId: string): Promise<number>;
+  deleteSubjectsBatch(ids: string[]): Promise<number>;
 
   // Timetable
   getTimetableByUser(userId: string): Promise<Timetable[]>;
@@ -221,6 +222,7 @@ export interface IStorage {
   createTodo(todo: InsertStudyTodo): Promise<StudyTodo>;
   updateTodo(id: string, data: Partial<StudyTodo>): Promise<StudyTodo | undefined>;
   deleteTodo(id: string): Promise<boolean>;
+  deleteTodosBatch(ids: string[]): Promise<number>;
 
   // Study Records
   getRecordsByUser(userId: string): Promise<StudyRecord[]>;
@@ -807,6 +809,7 @@ export class MemStorage implements IStorage {
   async updateSubject(id: string, data: Partial<Subject>): Promise<Subject | undefined> { return undefined; }
   async deleteSubject(id: string): Promise<boolean> { return true; }
   async deleteAllSubjects(userId: string): Promise<number> { return 0; }
+  async deleteSubjectsBatch(ids: string[]): Promise<number> { return 0; }
 
   // Timetable
   async getTimetableByUser(userId: string): Promise<Timetable[]> { return []; }
@@ -827,6 +830,7 @@ export class MemStorage implements IStorage {
   }
   async updateTodo(id: string, data: Partial<StudyTodo>): Promise<StudyTodo | undefined> { return undefined; }
   async deleteTodo(id: string): Promise<boolean> { return true; }
+  async deleteTodosBatch(ids: string[]): Promise<number> { return 0; }
 
   // Study Records
   async getRecordsByUser(userId: string): Promise<StudyRecord[]> { return []; }
@@ -1578,6 +1582,12 @@ export class DbStorage implements IStorage {
     return userSubjects.length;
   }
 
+  async deleteSubjectsBatch(ids: string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    await db.delete(subjects).where(inArray(subjects.id, ids));
+    return ids.length;
+  }
+
   // Timetable
   async getTimetableByUser(userId: string): Promise<Timetable[]> {
     return await db.select().from(timetable).where(eq(timetable.userId, userId));
@@ -1618,6 +1628,12 @@ export class DbStorage implements IStorage {
   async deleteTodo(id: string): Promise<boolean> {
     await db.delete(studyTodos).where(eq(studyTodos.id, id));
     return true;
+  }
+
+  async deleteTodosBatch(ids: string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    await db.delete(studyTodos).where(inArray(studyTodos.id, ids));
+    return ids.length;
   }
 
   // Study Records
