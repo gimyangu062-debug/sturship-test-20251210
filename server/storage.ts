@@ -1830,6 +1830,7 @@ export class DbStorage implements IStorage {
       completedAt: null,
       strategyType: insertBlock.strategyType ?? null,
       strategyLevel: insertBlock.strategyLevel ?? null,
+      learningStyleType: insertBlock.learningStyleType ?? null,
       createdAt: now,
     };
     await db.insert(timeBlocks).values(block);

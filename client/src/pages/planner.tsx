@@ -118,6 +118,12 @@ export default function Planner() {
   const [todoDialogOpen, setTodoDialogOpen] = useState(false);
   const [recordDialogOpen, setRecordDialogOpen] = useState(false);
   const [selectedSemester, setSelectedSemester] = useState<string>("2025-1");
+  const [selectedSubjects, setSelectedSubjects] = useState<Set<string>>(new Set());
+  const [selectedTodos, setSelectedTodos] = useState<Set<string>>(new Set());
+  const [subjectSelectMode, setSubjectSelectMode] = useState(false);
+  const [todoSelectMode, setTodoSelectMode] = useState(false);
+  const [deleteSubjectsDialogOpen, setDeleteSubjectsDialogOpen] = useState(false);
+  const [deleteTodosDialogOpen, setDeleteTodosDialogOpen] = useState(false);
 
   const todoForm = useForm<TodoFormData>({
     resolver: zodResolver(todoFormSchema),
@@ -220,6 +226,84 @@ export default function Planner() {
     },
   });
 
+  const batchDeleteSubjectsMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      return await apiRequest("POST", "/api/subjects/batch-delete", { ids });
+    },
+    onSuccess: (_, deletedIds) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/study-todos"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/study-records"] });
+      setSelectedSubjects(new Set());
+      setSubjectSelectMode(false);
+      setDeleteSubjectsDialogOpen(false);
+      toast({ title: `${deletedIds.length}개 과목이 삭제되었습니다` });
+    },
+    onError: (error: Error) => {
+      toast({ 
+        title: "삭제 실패", 
+        description: error.message || "과목 삭제에 실패했습니다",
+        variant: "destructive" 
+      });
+    },
+  });
+
+  const batchDeleteTodosMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      return await apiRequest("POST", "/api/study-todos/batch-delete", { ids });
+    },
+    onSuccess: (_, deletedIds) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/study-todos"] });
+      setSelectedTodos(new Set());
+      setTodoSelectMode(false);
+      setDeleteTodosDialogOpen(false);
+      toast({ title: `${deletedIds.length}개 할 일이 삭제되었습니다` });
+    },
+    onError: (error: Error) => {
+      toast({ 
+        title: "삭제 실패", 
+        description: error.message || "할 일 삭제에 실패했습니다",
+        variant: "destructive" 
+      });
+    },
+  });
+
+  const toggleSubjectSelection = (id: string) => {
+    const newSelection = new Set(selectedSubjects);
+    if (newSelection.has(id)) {
+      newSelection.delete(id);
+    } else {
+      newSelection.add(id);
+    }
+    setSelectedSubjects(newSelection);
+  };
+
+  const toggleTodoSelection = (id: string) => {
+    const newSelection = new Set(selectedTodos);
+    if (newSelection.has(id)) {
+      newSelection.delete(id);
+    } else {
+      newSelection.add(id);
+    }
+    setSelectedTodos(newSelection);
+  };
+
+  const selectAllSubjects = () => {
+    if (selectedSubjects.size === subjects.length) {
+      setSelectedSubjects(new Set());
+    } else {
+      setSelectedSubjects(new Set(subjects.map(s => s.id)));
+    }
+  };
+
+  const selectAllTodos = () => {
+    if (selectedTodos.size === todos.length) {
+      setSelectedTodos(new Set());
+    } else {
+      setSelectedTodos(new Set(todos.map(t => t.id)));
+    }
+  };
+
   const handleToggleTodo = (todo: StudyTodo) => {
     updateTodoMutation.mutate({
       id: todo.id,
@@ -289,10 +373,60 @@ export default function Planner() {
                   <CardTitle>과목 목록</CardTitle>
                   <CardDescription>학습할 과목을 확인하세요. 과목 추가 및 관리는 설정에서 할 수 있습니다.</CardDescription>
                 </div>
-                <Button variant="outline" onClick={() => navigate("/settings")} data-testid="button-go-to-settings">
-                  <GraduationCap className="h-4 w-4 mr-2" />
-                  설정에서 과목 관리
-                </Button>
+                <div className="flex gap-2 flex-wrap">
+                  {subjects.length > 0 && (
+                    <>
+                      {subjectSelectMode ? (
+                        <>
+                          <Button 
+                            variant="outline" 
+                            size="sm"
+                            onClick={selectAllSubjects}
+                            data-testid="button-select-all-subjects"
+                          >
+                            {selectedSubjects.size === subjects.length ? "전체 해제" : "전체 선택"}
+                          </Button>
+                          <Button 
+                            variant="destructive" 
+                            size="sm"
+                            disabled={selectedSubjects.size === 0}
+                            onClick={() => setDeleteSubjectsDialogOpen(true)}
+                            data-testid="button-delete-selected-subjects"
+                          >
+                            <Trash2 className="h-4 w-4 mr-2" />
+                            선택 삭제 ({selectedSubjects.size})
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => {
+                              setSubjectSelectMode(false);
+                              setSelectedSubjects(new Set());
+                            }}
+                            data-testid="button-cancel-select-subjects"
+                          >
+                            <X className="h-4 w-4 mr-2" />
+                            취소
+                          </Button>
+                        </>
+                      ) : (
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => setSubjectSelectMode(true)}
+                          data-testid="button-select-mode-subjects"
+                        >
+                          <CheckSquare className="h-4 w-4 mr-2" />
+                          선택 삭제
+                        </Button>
+                      )}
+                    </>
+                  )}
+                  <Button variant="outline" onClick={() => navigate("/settings")} data-testid="button-go-to-settings">
+                    <GraduationCap className="h-4 w-4 mr-2" />
+                    설정에서 과목 관리
+                  </Button>
+                </div>
               </div>
             </CardHeader>
             <CardContent>
@@ -309,23 +443,62 @@ export default function Planner() {
                   subjects.map((subject) => (
                     <div
                       key={subject.id}
-                      className="flex items-center justify-between p-4 border rounded-lg hover-elevate cursor-pointer"
+                      className={`flex items-center justify-between p-4 border rounded-lg ${subjectSelectMode ? '' : 'hover-elevate cursor-pointer'} ${selectedSubjects.has(subject.id) ? 'border-primary bg-primary/5' : ''}`}
                       data-testid={`subject-${subject.id}`}
-                      onClick={() => navigate(`/planner/subject/${subject.id}`)}
+                      onClick={() => {
+                        if (subjectSelectMode) {
+                          toggleSubjectSelection(subject.id);
+                        } else {
+                          navigate(`/planner/subject/${subject.id}`);
+                        }
+                      }}
                     >
                       <div className="flex items-center gap-3">
+                        {subjectSelectMode && (
+                          <Checkbox 
+                            checked={selectedSubjects.has(subject.id)}
+                            onCheckedChange={() => toggleSubjectSelection(subject.id)}
+                            data-testid={`checkbox-subject-${subject.id}`}
+                            onClick={(e) => e.stopPropagation()}
+                          />
+                        )}
                         {subject.color && (
                           <div className="h-4 w-4 rounded-full" style={{ backgroundColor: subject.color }} />
                         )}
                         <span className="font-medium">{subject.name}</span>
                       </div>
-                      <Badge variant="secondary">클릭하여 상세보기</Badge>
+                      {!subjectSelectMode && <Badge variant="secondary">클릭하여 상세보기</Badge>}
                     </div>
                   ))
                 )}
               </div>
             </CardContent>
           </Card>
+
+          <AlertDialog open={deleteSubjectsDialogOpen} onOpenChange={setDeleteSubjectsDialogOpen}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>선택한 과목을 삭제하시겠습니까?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {selectedSubjects.size}개의 과목이 삭제됩니다. 관련된 할 일과 학습 기록도 함께 삭제됩니다. 이 작업은 되돌릴 수 없습니다.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel data-testid="button-cancel-delete-subjects">취소</AlertDialogCancel>
+                <AlertDialogAction 
+                  onClick={() => batchDeleteSubjectsMutation.mutate(Array.from(selectedSubjects))}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  data-testid="button-confirm-delete-subjects"
+                >
+                  {batchDeleteSubjectsMutation.isPending ? (
+                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" />삭제 중...</>
+                  ) : (
+                    "삭제"
+                  )}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </TabsContent>
 
         <TabsContent value="daily-plan" className="space-y-4">
@@ -365,18 +538,67 @@ export default function Planner() {
         <TabsContent value="todos" className="space-y-4">
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between flex-wrap gap-2">
                 <div>
                   <CardTitle>할 일</CardTitle>
                   <CardDescription>학습 할 일을 관리하세요</CardDescription>
                 </div>
-                <Dialog open={todoDialogOpen} onOpenChange={setTodoDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button data-testid="button-add-todo">
-                      <Plus className="h-4 w-4 mr-2" />
-                      할 일 추가
-                    </Button>
-                  </DialogTrigger>
+                <div className="flex gap-2 flex-wrap">
+                  {todos.length > 0 && (
+                    <>
+                      {todoSelectMode ? (
+                        <>
+                          <Button 
+                            variant="outline" 
+                            size="sm"
+                            onClick={selectAllTodos}
+                            data-testid="button-select-all-todos"
+                          >
+                            {selectedTodos.size === todos.length ? "전체 해제" : "전체 선택"}
+                          </Button>
+                          <Button 
+                            variant="destructive" 
+                            size="sm"
+                            disabled={selectedTodos.size === 0}
+                            onClick={() => setDeleteTodosDialogOpen(true)}
+                            data-testid="button-delete-selected-todos"
+                          >
+                            <Trash2 className="h-4 w-4 mr-2" />
+                            선택 삭제 ({selectedTodos.size})
+                          </Button>
+                          <Button 
+                            variant="ghost" 
+                            size="sm"
+                            onClick={() => {
+                              setTodoSelectMode(false);
+                              setSelectedTodos(new Set());
+                            }}
+                            data-testid="button-cancel-select-todos"
+                          >
+                            <X className="h-4 w-4 mr-2" />
+                            취소
+                          </Button>
+                        </>
+                      ) : (
+                        <Button 
+                          variant="outline" 
+                          size="sm"
+                          onClick={() => setTodoSelectMode(true)}
+                          data-testid="button-select-mode-todos"
+                        >
+                          <CheckSquare className="h-4 w-4 mr-2" />
+                          선택 삭제
+                        </Button>
+                      )}
+                    </>
+                  )}
+                  <Dialog open={todoDialogOpen} onOpenChange={setTodoDialogOpen}>
+                    <DialogTrigger asChild>
+                      <Button data-testid="button-add-todo">
+                        <Plus className="h-4 w-4 mr-2" />
+                        할 일 추가
+                      </Button>
+                    </DialogTrigger>
                   <DialogContent>
                     <DialogHeader>
                       <DialogTitle>새 할 일 추가</DialogTitle>
@@ -476,6 +698,7 @@ export default function Planner() {
                     </Form>
                   </DialogContent>
                 </Dialog>
+                </div>
               </div>
             </CardHeader>
             <CardContent>
@@ -486,17 +709,23 @@ export default function Planner() {
                   todos.map((todo) => (
                     <div
                       key={todo.id}
-                      className="flex items-center justify-between p-4 border rounded-lg"
+                      className={`flex items-center justify-between p-4 border rounded-lg ${selectedTodos.has(todo.id) ? 'border-primary bg-primary/5' : ''}`}
                       data-testid={`todo-${todo.id}`}
                     >
                       <div className="flex items-center gap-3 flex-1">
-                        <input
-                          type="checkbox"
-                          checked={!!todo.isCompleted}
-                          onChange={() => handleToggleTodo(todo)}
-                          className="h-5 w-5 rounded"
-                          data-testid={`checkbox-todo-${todo.id}`}
-                        />
+                        {todoSelectMode ? (
+                          <Checkbox 
+                            checked={selectedTodos.has(todo.id)}
+                            onCheckedChange={() => toggleTodoSelection(todo.id)}
+                            data-testid={`checkbox-select-todo-${todo.id}`}
+                          />
+                        ) : (
+                          <Checkbox
+                            checked={!!todo.isCompleted}
+                            onCheckedChange={() => handleToggleTodo(todo)}
+                            data-testid={`checkbox-complete-todo-${todo.id}`}
+                          />
+                        )}
                         <div className="flex-1">
                           <p className={`font-medium ${todo.isCompleted ? 'line-through text-muted-foreground' : ''}`}>
                             {todo.title}
@@ -523,20 +752,47 @@ export default function Planner() {
                           </div>
                         </div>
                       </div>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => deleteTodoMutation.mutate(todo.id)}
-                        data-testid={`button-delete-todo-${todo.id}`}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
+                      {!todoSelectMode && (
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => deleteTodoMutation.mutate(todo.id)}
+                          data-testid={`button-delete-todo-${todo.id}`}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      )}
                     </div>
                   ))
                 )}
               </div>
             </CardContent>
           </Card>
+
+          <AlertDialog open={deleteTodosDialogOpen} onOpenChange={setDeleteTodosDialogOpen}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>선택한 할 일을 삭제하시겠습니까?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {selectedTodos.size}개의 할 일이 삭제됩니다. 이 작업은 되돌릴 수 없습니다.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel data-testid="button-cancel-delete-todos">취소</AlertDialogCancel>
+                <AlertDialogAction 
+                  onClick={() => batchDeleteTodosMutation.mutate(Array.from(selectedTodos))}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  data-testid="button-confirm-delete-todos"
+                >
+                  {batchDeleteTodosMutation.isPending ? (
+                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" />삭제 중...</>
+                  ) : (
+                    "삭제"
+                  )}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </TabsContent>
 
         <TabsContent value="records" className="space-y-4">

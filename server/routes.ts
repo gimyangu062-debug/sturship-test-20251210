@@ -1347,11 +1347,18 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
 
   app.post("/api/subjects/batch-delete", async (req, res) => {
     try {
+      const userId = req.session.userId || "guest-user";
       const { ids } = req.body;
       if (!Array.isArray(ids) || ids.length === 0) {
         return res.status(400).json({ error: "ids array is required" });
       }
-      const count = await storage.deleteSubjectsBatch(ids);
+      const userSubjects = await storage.getSubjectsByUser(userId);
+      const userSubjectIds = new Set(userSubjects.map(s => s.id));
+      const validIds = ids.filter(id => userSubjectIds.has(id));
+      if (validIds.length === 0) {
+        return res.status(400).json({ error: "No valid subjects to delete" });
+      }
+      const count = await storage.deleteSubjectsBatch(validIds);
       res.json({ success: true, deletedCount: count });
     } catch (error) {
       res.status(400).json({ error: "Failed to delete subjects" });
@@ -1595,11 +1602,18 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
 
   app.post("/api/study-todos/batch-delete", async (req, res) => {
     try {
+      const userId = req.session.userId || "guest-user";
       const { ids } = req.body;
       if (!Array.isArray(ids) || ids.length === 0) {
         return res.status(400).json({ error: "ids array is required" });
       }
-      const count = await storage.deleteTodosBatch(ids);
+      const userTodos = await storage.getTodosByUser(userId);
+      const userTodoIds = new Set(userTodos.map(t => t.id));
+      const validIds = ids.filter(id => userTodoIds.has(id));
+      if (validIds.length === 0) {
+        return res.status(400).json({ error: "No valid todos to delete" });
+      }
+      const count = await storage.deleteTodosBatch(validIds);
       res.json({ success: true, deletedCount: count });
     } catch (error) {
       res.status(400).json({ error: "Failed to delete todos" });
