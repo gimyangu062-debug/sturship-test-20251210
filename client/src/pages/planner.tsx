@@ -1092,6 +1092,7 @@ function MetacognitionTab({ subjects }: { subjects: Subject[] }) {
   const [conceptOpen, setConceptOpen] = useState(false);
   const [deleteCheckDialogOpen, setDeleteCheckDialogOpen] = useState(false);
   const [checkToDelete, setCheckToDelete] = useState<string | null>(null);
+  const [generateDialogOpen, setGenerateDialogOpen] = useState(false);
 
   const curriculumOptions = useMemo(() => {
     const chapters: { value: string; label: string; subject: string }[] = [];
@@ -1157,6 +1158,7 @@ function MetacognitionTab({ subjects }: { subjects: Subject[] }) {
     },
     onSuccess: (data) => {
       queryClient.invalidateQueries({ queryKey: ["/api/metacognition-checks"] });
+      setGenerateDialogOpen(false);
       toast({ title: data.message || "메타인지 개념이 자동 생성되었습니다" });
     },
     onError: (error: any) => {
@@ -1318,12 +1320,12 @@ function MetacognitionTab({ subjects }: { subjects: Subject[] }) {
             <div className="flex gap-2 flex-wrap">
               <Button
                 variant="outline"
-                onClick={() => generateMutation.mutate({ conceptCount: 2 })}
-                disabled={generateMutation.isPending || subjects.length === 0}
+                onClick={() => setGenerateDialogOpen(true)}
+                disabled={subjects.length === 0}
                 data-testid="button-generate-metacognition"
               >
                 <Sparkles className="h-4 w-4 mr-2" />
-                {generateMutation.isPending ? "생성 중..." : "자동 생성"}
+                자동 생성
               </Button>
               <Dialog open={addCheckOpen} onOpenChange={setAddCheckOpen}>
                 <DialogTrigger asChild>
@@ -1769,6 +1771,33 @@ function MetacognitionTab({ subjects }: { subjects: Subject[] }) {
                 <><Loader2 className="h-4 w-4 mr-2 animate-spin" />삭제 중...</>
               ) : (
                 "삭제"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={generateDialogOpen} onOpenChange={(open) => !generateMutation.isPending && setGenerateDialogOpen(open)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>메타인지 개념을 자동 생성하시겠습니까?</AlertDialogTitle>
+            <AlertDialogDescription>
+              등록된 과목의 교육과정을 기반으로 학습할 개념들이 자동으로 생성됩니다.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-generate-metacognition">
+              취소
+            </AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={() => generateMutation.mutate({ conceptCount: 2 })}
+              disabled={generateMutation.isPending}
+              data-testid="button-confirm-generate-metacognition"
+            >
+              {generateMutation.isPending ? (
+                <><Loader2 className="h-4 w-4 mr-2 animate-spin" />생성 중...</>
+              ) : (
+                "생성"
               )}
             </AlertDialogAction>
           </AlertDialogFooter>
