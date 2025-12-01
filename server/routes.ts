@@ -1278,6 +1278,320 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
     }
   });
 
+  // Generate planner data based on selected subjects and test results
+  app.post("/api/generate-planner-data", async (req, res) => {
+    try {
+      const userId = req.session.userId;
+      if (!userId) {
+        return res.status(401).json({ error: "로그인이 필요합니다." });
+      }
+
+      const { schoolLevel = "high", grade = 1, subjectIds = [] } = req.body;
+      
+      if (!Array.isArray(subjectIds) || subjectIds.length === 0) {
+        return res.status(400).json({ error: "최소 1개 이상의 과목을 선택해주세요." });
+      }
+
+      // Verify ALL subjects belong to the user (strict validation)
+      const userSubjects = await storage.getSubjectsByUser(userId);
+      const userSubjectIds = new Set(userSubjects.map(s => s.id));
+      const invalidSubjectIds = subjectIds.filter((id: string) => !userSubjectIds.has(id));
+      
+      if (invalidSubjectIds.length > 0) {
+        return res.status(400).json({ error: "선택한 과목 중 일부가 유효하지 않습니다." });
+      }
+
+      const selectedSubjects = userSubjects.filter(s => subjectIds.includes(s.id));
+      
+      if (selectedSubjects.length === 0) {
+        return res.status(400).json({ error: "선택한 과목을 찾을 수 없습니다." });
+      }
+
+      // Get existing data to check for duplicates (we won't delete user data, just avoid creating duplicates)
+      const existingTimetable = await storage.getTimetableByUser(userId);
+      const existingTodos = await storage.getTodosByUser(userId);
+      const existingRecords = await storage.getRecordsByUser(userId);
+      
+      // Helper to check if a timetable entry already exists (same subject, day, and time)
+      const timetableExists = (subjectId: string, dayOfWeek: number, startTime: string) => {
+        return existingTimetable.some(e => 
+          e.subjectId === subjectId && e.dayOfWeek === dayOfWeek && e.startTime === startTime
+        );
+      };
+      
+      // Helper to check if a similar todo already exists (same subject and similar title)
+      const todoExists = (subjectId: string, titleSuffix: string) => {
+        return existingTodos.some(t => 
+          t.subjectId === subjectId && t.title?.includes(titleSuffix)
+        );
+      };
+      
+      // Helper to check if a record already exists for the same subject and date
+      const recordExists = (subjectId: string, studyDate: string) => {
+        return existingRecords.some(r => 
+          r.subjectId === subjectId && r.studyDate === studyDate
+        );
+      };
+
+      // Get user's test result for personalization
+      const testResult = await storage.getUserTestResult(userId);
+      const learningStyle = testResult?.learningStyle || null;
+      const mbtiType = testResult?.mbtiType || null;
+
+      const now = new Date();
+      const schoolLevelNames: Record<string, string> = {
+        elementary: "초등학교",
+        middle: "중학교", 
+        high: "고등학교",
+      };
+
+      // Generate timetable for selected subjects (distribute across Mon-Fri)
+      const periods = [
+        { start: "09:00", end: "09:50" },
+        { start: "10:00", end: "10:50" },
+        { start: "11:00", end: "11:50" },
+        { start: "13:00", end: "13:50" },
+        { start: "14:00", end: "14:50" },
+      ];
+      
+      let timetableCount = 0;
+      for (let day = 1; day <= 5; day++) {
+        const shuffledSubjects = [...selectedSubjects].sort(() => Math.random() - 0.5);
+        for (let i = 0; i < Math.min(periods.length, shuffledSubjects.length); i++) {
+          // Skip if timetable entry already exists for this subject, day, and time
+          if (timetableExists(shuffledSubjects[i].id, day, periods[i].start)) {
+            continue;
+          }
+          await storage.createTimetableEntry({
+            userId,
+            subjectId: shuffledSubjects[i].id,
+            dayOfWeek: day,
+            startTime: periods[i].start,
+            endTime: periods[i].end,
+            room: `${Math.floor(Math.random() * 3) + 1}층 ${Math.floor(Math.random() * 10) + 1}반`,
+          });
+          timetableCount++;
+        }
+      }
+
+      // Generate todos based on learning style and MBTI
+      const todoTemplates: { titleSuffix: string; descSuffix: string; priority: string; daysFromNow: number }[] = [];
+      
+      // Learning style-based todo templates
+      if (learningStyle === "시각형") {
+        todoTemplates.push(
+          { titleSuffix: "마인드맵 정리", descSuffix: "개념을 시각화하여 마인드맵 작성", priority: "high", daysFromNow: 2 },
+          { titleSuffix: "도표/차트 만들기", descSuffix: "핵심 내용을 도표나 차트로 정리", priority: "medium", daysFromNow: 4 },
+          { titleSuffix: "영상 강의 시청", descSuffix: "시각적 자료가 풍부한 강의 학습", priority: "medium", daysFromNow: 6 }
+        );
+      } else if (learningStyle === "청각형") {
+        todoTemplates.push(
+          { titleSuffix: "강의 요약 녹음", descSuffix: "핵심 내용을 소리내어 녹음하고 복습", priority: "high", daysFromNow: 2 },
+          { titleSuffix: "그룹 토론 참여", descSuffix: "친구들과 내용 토론하기", priority: "medium", daysFromNow: 4 },
+          { titleSuffix: "오디오북/팟캐스트", descSuffix: "관련 오디오 콘텐츠 청취", priority: "medium", daysFromNow: 6 }
+        );
+      } else if (learningStyle === "읽기/쓰기형") {
+        todoTemplates.push(
+          { titleSuffix: "요약 노트 작성", descSuffix: "핵심 내용을 직접 정리하여 필기", priority: "high", daysFromNow: 2 },
+          { titleSuffix: "개념 정리 리포트", descSuffix: "배운 내용을 글로 작성", priority: "medium", daysFromNow: 4 },
+          { titleSuffix: "플래시카드 만들기", descSuffix: "암기 카드 작성 및 복습", priority: "medium", daysFromNow: 6 }
+        );
+      } else if (learningStyle === "운동형") {
+        todoTemplates.push(
+          { titleSuffix: "실습 문제 풀기", descSuffix: "직접 손으로 문제를 풀며 학습", priority: "high", daysFromNow: 2 },
+          { titleSuffix: "실험/체험 활동", descSuffix: "직접 해보며 개념 체득", priority: "medium", daysFromNow: 4 },
+          { titleSuffix: "모의 테스트", descSuffix: "실제 시험처럼 연습", priority: "medium", daysFromNow: 6 }
+        );
+      } else {
+        // Default templates if no learning style
+        todoTemplates.push(
+          { titleSuffix: "복습하기", descSuffix: "핵심 개념 정리", priority: "high", daysFromNow: 2 },
+          { titleSuffix: "문제 풀이", descSuffix: "연습문제 완료", priority: "medium", daysFromNow: 4 },
+          { titleSuffix: "수행평가 준비", descSuffix: "발표자료 준비", priority: "high", daysFromNow: 7 }
+        );
+      }
+      
+      // MBTI-based additional todo
+      if (mbtiType) {
+        const mbtiFirst = mbtiType.charAt(0);
+        const mbtiLast = mbtiType.charAt(3);
+        
+        if (mbtiFirst === 'E') {
+          todoTemplates.push({ titleSuffix: "스터디 그룹 참여", descSuffix: "함께 공부하며 동기부여", priority: "medium", daysFromNow: 5 });
+        } else if (mbtiFirst === 'I') {
+          todoTemplates.push({ titleSuffix: "집중 자습 시간", descSuffix: "조용한 환경에서 깊이 있는 학습", priority: "medium", daysFromNow: 5 });
+        }
+        
+        if (mbtiLast === 'J') {
+          todoTemplates.push({ titleSuffix: "학습 계획 수립", descSuffix: "체계적인 주간 학습 계획 세우기", priority: "high", daysFromNow: 1 });
+        } else if (mbtiLast === 'P') {
+          todoTemplates.push({ titleSuffix: "유연한 학습 시간", descSuffix: "컨디션에 따라 자유롭게 학습", priority: "medium", daysFromNow: 3 });
+        }
+      }
+
+      let todoCount = 0;
+      for (const subject of selectedSubjects) {
+        // Use up to 3 templates per subject (more personalized todos)
+        let addedForSubject = 0;
+        for (const template of todoTemplates) {
+          if (addedForSubject >= 3) break; // Limit to 3 todos per subject
+          
+          // Skip if a similar todo already exists for this subject
+          if (todoExists(subject.id, template.titleSuffix)) {
+            continue;
+          }
+          
+          const dueDate = new Date(now);
+          dueDate.setDate(dueDate.getDate() + template.daysFromNow + Math.floor(Math.random() * 3));
+          await storage.createTodo({
+            userId,
+            subjectId: subject.id,
+            title: `${subject.name} ${template.titleSuffix}`,
+            description: template.descSuffix,
+            dueDate: dueDate.toISOString().split("T")[0],
+            priority: template.priority,
+          });
+          todoCount++;
+          addedForSubject++;
+        }
+      }
+
+      // Generate study records based on learning style (past sessions with style-specific activities)
+      const recordTemplates: { notesSuffix: string; duration: number; rating: number }[] = [];
+      
+      if (learningStyle === "시각형") {
+        recordTemplates.push(
+          { notesSuffix: "마인드맵 그리며 개념 정리", duration: 60, rating: 5 },
+          { notesSuffix: "도표 보며 핵심 암기", duration: 45, rating: 4 },
+          { notesSuffix: "영상 강의 시청 및 메모", duration: 90, rating: 5 }
+        );
+      } else if (learningStyle === "청각형") {
+        recordTemplates.push(
+          { notesSuffix: "강의 녹음 들으며 복습", duration: 60, rating: 5 },
+          { notesSuffix: "소리내어 읽으며 암기", duration: 45, rating: 4 },
+          { notesSuffix: "토론 참여 및 설명 연습", duration: 75, rating: 5 }
+        );
+      } else if (learningStyle === "읽기/쓰기형") {
+        recordTemplates.push(
+          { notesSuffix: "필기 노트 정리 및 복습", duration: 60, rating: 5 },
+          { notesSuffix: "요약본 작성 및 암기", duration: 50, rating: 4 },
+          { notesSuffix: "플래시카드 만들기", duration: 40, rating: 4 }
+        );
+      } else if (learningStyle === "운동형") {
+        recordTemplates.push(
+          { notesSuffix: "직접 문제 풀며 학습", duration: 70, rating: 5 },
+          { notesSuffix: "실습 활동으로 이해", duration: 60, rating: 5 },
+          { notesSuffix: "걸으며 암기 연습", duration: 45, rating: 4 }
+        );
+      } else {
+        recordTemplates.push(
+          { notesSuffix: "기본 개념 학습", duration: 60, rating: 4 },
+          { notesSuffix: "문제 풀이 연습", duration: 90, rating: 5 },
+          { notesSuffix: "복습 및 정리", duration: 45, rating: 4 }
+        );
+      }
+
+      let recordCount = 0;
+      for (let i = 0; i < Math.min(selectedSubjects.length, 5); i++) {
+        const subject = selectedSubjects[i];
+        const template = recordTemplates[i % recordTemplates.length];
+        const studyDate = new Date(now);
+        studyDate.setDate(studyDate.getDate() - (i + 1));
+        const studyDateStr = studyDate.toISOString().split("T")[0];
+        
+        // Skip if a record already exists for this subject and date
+        if (recordExists(subject.id, studyDateStr)) {
+          continue;
+        }
+        
+        const startHour = 14 + Math.floor(Math.random() * 4);
+        const startTime = `${startHour}:00`;
+        const endMinutes = template.duration;
+        const endHour = startHour + Math.floor(endMinutes / 60);
+        const endMin = endMinutes % 60;
+        
+        await storage.createRecord({
+          userId,
+          subjectId: subject.id,
+          studyDate: studyDateStr,
+          startTime,
+          endTime: `${endHour}:${endMin.toString().padStart(2, '0')}`,
+          duration: template.duration,
+          notes: `${subject.name} ${template.notesSuffix}`,
+          rating: template.rating,
+        });
+        recordCount++;
+      }
+
+      // Generate calendar tasks (upcoming events)
+      // Get existing calendar tasks for duplicate checking
+      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const nextMonth = now.getMonth() === 11 
+        ? `${now.getFullYear() + 1}-01` 
+        : `${now.getFullYear()}-${String(now.getMonth() + 2).padStart(2, '0')}`;
+      const existingCalendarTasks = [
+        ...(await storage.getCalendarTasksByMonth(currentMonth)),
+        ...(await storage.getCalendarTasksByMonth(nextMonth))
+      ].filter(t => t.userId === userId);
+      
+      // Helper to check if a calendar task already exists
+      const calendarTaskExists = (subjectName: string, suffix: string) => {
+        return existingCalendarTasks.some(t => 
+          t.title?.includes(subjectName) && t.title?.includes(suffix)
+        );
+      };
+      
+      const calendarTemplates = [
+        { suffix: "수행평가", category: "수행평가", daysFromNow: 5 },
+        { suffix: "단원평가", category: "시험", daysFromNow: 10 },
+        { suffix: "과제 제출", category: "과제", daysFromNow: 7 },
+      ];
+
+      let calendarCount = 0;
+      for (let i = 0; i < Math.min(selectedSubjects.length, 5); i++) {
+        const subject = selectedSubjects[i];
+        const template = calendarTemplates[i % calendarTemplates.length];
+        
+        // Skip if a similar calendar task already exists
+        if (calendarTaskExists(subject.name, template.suffix)) {
+          continue;
+        }
+        
+        const dueDate = new Date(now);
+        dueDate.setDate(dueDate.getDate() + template.daysFromNow + Math.floor(Math.random() * 5));
+        
+        await storage.createCalendarTask({
+          userId,
+          title: `${subject.name} ${template.suffix}`,
+          description: `${schoolLevelNames[schoolLevel] || "고등학교"} ${grade}학년 ${template.category}`,
+          dueDate: dueDate.toISOString().split("T")[0],
+          category: template.category,
+          color: subject.color,
+          isAllDay: 1,
+          isRecurring: 0,
+        });
+        calendarCount++;
+      }
+
+      res.json({
+        message: "플래너 데이터가 성공적으로 생성되었습니다.",
+        schoolLevel: schoolLevelNames[schoolLevel] || "고등학교",
+        grade,
+        testResult: { learningStyle, mbtiType },
+        counts: {
+          subjects: selectedSubjects.length,
+          timetable: timetableCount,
+          todos: todoCount,
+          records: recordCount,
+          calendarTasks: calendarCount,
+        },
+      });
+    } catch (error) {
+      console.error("Error generating planner data:", error);
+      res.status(500).json({ error: "플래너 데이터 생성에 실패했습니다." });
+    }
+  });
+
   // Planner API Routes - Subjects
   app.get("/api/subjects", async (req, res) => {
     try {
