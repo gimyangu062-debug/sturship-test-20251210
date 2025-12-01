@@ -17,6 +17,7 @@ import {
   insertUserSettingsSchema,
   insertAcademicEventSchema,
 } from "@shared/schema";
+import { getTimetableTemplate, dayNames } from "./data/timetableTemplates";
 import { google } from "googleapis";
 import { randomBytes } from "crypto";
 import OpenAI from "openai";
@@ -1345,29 +1346,28 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
         high: "고등학교",
       };
 
-      // Generate timetable for selected subjects (distribute across Mon-Fri)
-      const periods = [
-        { start: "09:00", end: "09:50" },
-        { start: "10:00", end: "10:50" },
-        { start: "11:00", end: "11:50" },
-        { start: "13:00", end: "13:50" },
-        { start: "14:00", end: "14:50" },
-      ];
+      // Generate timetable using school-level specific template
+      const timetableTemplate = getTimetableTemplate(schoolLevel);
+      const classSlots = timetableTemplate.slots.filter(slot => !slot.isLunch);
       
       let timetableCount = 0;
       for (let day = 1; day <= 5; day++) {
         const shuffledSubjects = [...selectedSubjects].sort(() => Math.random() - 0.5);
-        for (let i = 0; i < Math.min(periods.length, shuffledSubjects.length); i++) {
-          // Skip if timetable entry already exists for this subject, day, and time
-          if (timetableExists(shuffledSubjects[i].id, day, periods[i].start)) {
+        for (let i = 0; i < classSlots.length; i++) {
+          const slot = classSlots[i];
+          const subject = shuffledSubjects[i % shuffledSubjects.length];
+          
+          // Skip if timetable entry already exists for this day and time
+          if (timetableExists(subject.id, day, slot.startTime)) {
             continue;
           }
+          
           await storage.createTimetableEntry({
             userId,
-            subjectId: shuffledSubjects[i].id,
+            subjectId: subject.id,
             dayOfWeek: day,
-            startTime: periods[i].start,
-            endTime: periods[i].end,
+            startTime: slot.startTime,
+            endTime: slot.endTime,
             room: `${Math.floor(Math.random() * 3) + 1}층 ${Math.floor(Math.random() * 10) + 1}반`,
           });
           timetableCount++;
@@ -1676,6 +1676,103 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
       res.json({ success: true, deletedCount: count });
     } catch (error) {
       res.status(400).json({ error: "Failed to delete subjects" });
+    }
+  });
+
+  // Add subject to timetable based on school level template
+  app.post("/api/timetable/add-subject", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const { subjectId, replaceSubjectId } = req.body;
+      
+      if (!subjectId) {
+        return res.status(400).json({ error: "subjectId is required" });
+      }
+      
+      // Get user settings for school level
+      const userSettings = await storage.getUserSettings(userId);
+      const schoolLevel = userSettings?.schoolLevel || "high";
+      
+      // Get the subject to add
+      const subjects = await storage.getSubjectsByUser(userId);
+      const subject = subjects.find(s => s.id === subjectId);
+      if (!subject) {
+        return res.status(404).json({ error: "Subject not found" });
+      }
+      
+      // Get template for school level
+      const template = getTimetableTemplate(schoolLevel);
+      const classSlots = template.slots.filter(slot => !slot.isLunch);
+      
+      // Get existing timetable entries
+      const existingEntries = await storage.getTimetableByUser(userId);
+      
+      let addedCount = 0;
+      
+      if (replaceSubjectId) {
+        // Replace another subject's entries with this subject
+        const entriesToReplace = existingEntries.filter((e: { subjectId: string }) => e.subjectId === replaceSubjectId);
+        
+        for (const entry of entriesToReplace) {
+          // Delete the old entry
+          await storage.deleteTimetableEntry(entry.id);
+          
+          // Create new entry with the new subject
+          await storage.createTimetableEntry({
+            userId,
+            subjectId: subject.id,
+            dayOfWeek: entry.dayOfWeek,
+            startTime: entry.startTime,
+            endTime: entry.endTime,
+            room: entry.room || "",
+          });
+          addedCount++;
+        }
+        
+        res.json({ 
+          success: true, 
+          message: `${addedCount}개의 시간표 항목이 교체되었습니다.`,
+          addedCount 
+        });
+      } else {
+        // Find available slots (ones not already occupied)
+        const occupiedSlots = new Set(
+          existingEntries.map((e: { dayOfWeek: number; startTime: string }) => `${e.dayOfWeek}-${e.startTime}`)
+        );
+        
+        // Add subject to available slots (distribute across days)
+        let slotsPerDay = Math.floor(classSlots.length / 5); // Aim for even distribution
+        if (slotsPerDay === 0) slotsPerDay = 1;
+        
+        for (let day = 1; day <= 5; day++) {
+          let addedForDay = 0;
+          for (const slot of classSlots) {
+            const slotKey = `${day}-${slot.startTime}`;
+            if (!occupiedSlots.has(slotKey) && addedForDay < slotsPerDay) {
+              await storage.createTimetableEntry({
+                userId,
+                subjectId: subject.id,
+                dayOfWeek: day,
+                startTime: slot.startTime,
+                endTime: slot.endTime,
+                room: `${Math.floor(Math.random() * 3) + 1}층 ${Math.floor(Math.random() * 10) + 1}반`,
+              });
+              addedCount++;
+              addedForDay++;
+              occupiedSlots.add(slotKey);
+            }
+          }
+        }
+        
+        res.json({ 
+          success: true, 
+          message: `${addedCount}개의 시간표 항목이 추가되었습니다.`,
+          addedCount 
+        });
+      }
+    } catch (error) {
+      console.error("Error adding subject to timetable:", error);
+      res.status(500).json({ error: "Failed to add subject to timetable" });
     }
   });
 

@@ -82,6 +82,10 @@ export default function Settings() {
   const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
   const [pendingSubjectData, setPendingSubjectData] = useState<SubjectFormData | null>(null);
   const [existingSubjectId, setExistingSubjectId] = useState<string | null>(null);
+  const [timetableDialogOpen, setTimetableDialogOpen] = useState(false);
+  const [newSubjectId, setNewSubjectId] = useState<string | null>(null);
+  const [newSubjectName, setNewSubjectName] = useState<string>("");
+  const [selectedReplaceSubjectId, setSelectedReplaceSubjectId] = useState<string | null>(null);
 
   const filteredCurriculum = curriculumSearch 
     ? searchCurriculum(curriculumSearch)
@@ -173,9 +177,9 @@ export default function Settings() {
           }
         }
       }
-      return result;
+      return { id: result.id, name: data.name };
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
       subjectForm.reset();
       setSubjectDialogOpen(false);
@@ -187,6 +191,11 @@ export default function Settings() {
           ? "1학기와 2학기 주차별 학습 내용이 모두 추가되었습니다."
           : undefined
       });
+      // Ask about adding to timetable
+      setNewSubjectId(result.id);
+      setNewSubjectName(result.name);
+      setSelectedReplaceSubjectId(null);
+      setTimetableDialogOpen(true);
     },
   });
 
@@ -211,9 +220,9 @@ export default function Settings() {
           }
         }
       }
-      return result;
+      return { id: result.id, name: data.name };
     },
-    onSuccess: () => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
       subjectForm.reset();
       setSubjectDialogOpen(false);
@@ -228,6 +237,35 @@ export default function Settings() {
           ? "1학기와 2학기 주차별 학습 내용이 모두 추가되었습니다."
           : undefined
       });
+      // Ask about adding to timetable
+      setNewSubjectId(result.id);
+      setNewSubjectName(result.name);
+      setSelectedReplaceSubjectId(null);
+      setTimetableDialogOpen(true);
+    },
+  });
+
+  const addToTimetableMutation = useMutation({
+    mutationFn: async ({ subjectId, replaceSubjectId }: { subjectId: string; replaceSubjectId?: string }) => {
+      return await apiRequest("POST", "/api/timetable/add-subject", {
+        subjectId,
+        replaceSubjectId,
+      });
+    },
+    onSuccess: async (response) => {
+      const result = await response.json() as { message: string; addedCount: number };
+      queryClient.invalidateQueries({ queryKey: ["/api/timetable"] });
+      setTimetableDialogOpen(false);
+      setNewSubjectId(null);
+      setNewSubjectName("");
+      setSelectedReplaceSubjectId(null);
+      toast({ 
+        title: "시간표가 업데이트되었습니다",
+        description: result.message
+      });
+    },
+    onError: () => {
+      toast({ title: "시간표 업데이트 실패", variant: "destructive" });
     },
   });
 
@@ -1059,6 +1097,67 @@ export default function Settings() {
               data-testid="button-confirm-replace"
             >
               교체하기
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={timetableDialogOpen} onOpenChange={setTimetableDialogOpen}>
+        <AlertDialogContent className="max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle>시간표에 추가하시겠습니까?</AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3">
+                <p>"{newSubjectName}" 과목을 시간표에 추가하시겠습니까?</p>
+                
+                {subjects.filter(s => s.id !== newSubjectId).length > 0 && (
+                  <div className="space-y-2">
+                    <p className="text-sm font-medium">다른 과목을 교체하시려면 선택하세요:</p>
+                    <Select value={selectedReplaceSubjectId || ""} onValueChange={setSelectedReplaceSubjectId}>
+                      <SelectTrigger data-testid="select-replace-subject">
+                        <SelectValue placeholder="교체할 과목 선택 (선택사항)" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {subjects.filter(s => s.id !== newSubjectId).map(s => (
+                          <SelectItem key={s.id} value={s.id} data-testid={`select-item-subject-${s.id}`}>
+                            <span className="flex items-center gap-2">
+                              <span className="w-3 h-3 rounded-full" style={{ backgroundColor: s.color || "#3b82f6" }} />
+                              {s.name}
+                            </span>
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel 
+              onClick={() => {
+                setTimetableDialogOpen(false);
+                setNewSubjectId(null);
+                setNewSubjectName("");
+                setSelectedReplaceSubjectId(null);
+              }}
+              data-testid="button-cancel-timetable"
+            >
+              건너뛰기
+            </AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={() => {
+                if (newSubjectId) {
+                  addToTimetableMutation.mutate({ 
+                    subjectId: newSubjectId,
+                    replaceSubjectId: selectedReplaceSubjectId || undefined
+                  });
+                }
+              }}
+              disabled={addToTimetableMutation.isPending}
+              data-testid="button-confirm-timetable"
+            >
+              {addToTimetableMutation.isPending ? "추가 중..." : selectedReplaceSubjectId ? "교체하기" : "추가하기"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
