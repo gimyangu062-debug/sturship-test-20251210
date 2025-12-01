@@ -229,6 +229,7 @@ export interface IStorage {
   getRecordsByUserAndDate(userId: string, date: string): Promise<StudyRecord[]>;
   createRecord(record: InsertStudyRecord): Promise<StudyRecord>;
   deleteRecord(id: string): Promise<boolean>;
+  deleteRecordsBatch(ids: string[]): Promise<number>;
 
   // User Test Results
   getUserTestResult(userId: string): Promise<UserTestResult | undefined>;
@@ -835,6 +836,7 @@ export class MemStorage implements IStorage {
   // Study Records
   async getRecordsByUser(userId: string): Promise<StudyRecord[]> { return []; }
   async getRecordsByUserAndDate(userId: string, date: string): Promise<StudyRecord[]> { return []; }
+  async deleteRecordsBatch(ids: string[]): Promise<number> { return 0; }
   async createRecord(record: InsertStudyRecord): Promise<StudyRecord> {
     const id = randomUUID();
     const rec: StudyRecord = { ...record, notes: record.notes ?? null, rating: record.rating ?? null, id, createdAt: new Date().toISOString() };
@@ -1655,6 +1657,12 @@ export class DbStorage implements IStorage {
   async deleteRecord(id: string): Promise<boolean> {
     await db.delete(studyRecords).where(eq(studyRecords.id, id));
     return true;
+  }
+
+  async deleteRecordsBatch(ids: string[]): Promise<number> {
+    if (ids.length === 0) return 0;
+    await db.delete(studyRecords).where(inArray(studyRecords.id, ids));
+    return ids.length;
   }
 
   // User Test Results

@@ -120,10 +120,13 @@ export default function Planner() {
   const [selectedSemester, setSelectedSemester] = useState<string>("2025-1");
   const [selectedSubjects, setSelectedSubjects] = useState<Set<string>>(new Set());
   const [selectedTodos, setSelectedTodos] = useState<Set<string>>(new Set());
+  const [selectedRecords, setSelectedRecords] = useState<Set<string>>(new Set());
   const [subjectSelectMode, setSubjectSelectMode] = useState(false);
   const [todoSelectMode, setTodoSelectMode] = useState(false);
+  const [recordSelectMode, setRecordSelectMode] = useState(false);
   const [deleteSubjectsDialogOpen, setDeleteSubjectsDialogOpen] = useState(false);
   const [deleteTodosDialogOpen, setDeleteTodosDialogOpen] = useState(false);
+  const [deleteRecordsDialogOpen, setDeleteRecordsDialogOpen] = useState(false);
   const [deleteSingleTodoDialogOpen, setDeleteSingleTodoDialogOpen] = useState(false);
   const [todoToDelete, setTodoToDelete] = useState<string | null>(null);
   const [deleteSingleRecordDialogOpen, setDeleteSingleRecordDialogOpen] = useState(false);
@@ -294,6 +297,26 @@ export default function Planner() {
     },
   });
 
+  const batchDeleteRecordsMutation = useMutation({
+    mutationFn: async (ids: string[]) => {
+      return await apiRequest("POST", "/api/study-records/batch-delete", { ids });
+    },
+    onSuccess: (_, deletedIds) => {
+      queryClient.invalidateQueries({ queryKey: ["/api/study-records"] });
+      setSelectedRecords(new Set());
+      setRecordSelectMode(false);
+      setDeleteRecordsDialogOpen(false);
+      toast({ title: `${deletedIds.length}개 학습 기록이 삭제되었습니다` });
+    },
+    onError: (error: Error) => {
+      toast({ 
+        title: "삭제 실패", 
+        description: error.message || "학습 기록 삭제에 실패했습니다",
+        variant: "destructive" 
+      });
+    },
+  });
+
   const toggleSubjectSelection = (id: string) => {
     const newSelection = new Set(selectedSubjects);
     if (newSelection.has(id)) {
@@ -327,6 +350,24 @@ export default function Planner() {
       setSelectedTodos(new Set());
     } else {
       setSelectedTodos(new Set(todos.map(t => t.id)));
+    }
+  };
+
+  const toggleRecordSelection = (id: string) => {
+    const newSelection = new Set(selectedRecords);
+    if (newSelection.has(id)) {
+      newSelection.delete(id);
+    } else {
+      newSelection.add(id);
+    }
+    setSelectedRecords(newSelection);
+  };
+
+  const selectAllRecords = () => {
+    if (selectedRecords.size === records.length) {
+      setSelectedRecords(new Set());
+    } else {
+      setSelectedRecords(new Set(records.map(r => r.id)));
     }
   };
 
@@ -864,18 +905,42 @@ export default function Planner() {
         <TabsContent value="records" className="space-y-4">
           <Card>
             <CardHeader>
-              <div className="flex items-center justify-between">
+              <div className="flex items-center justify-between flex-wrap gap-2">
                 <div>
                   <CardTitle>학습 기록</CardTitle>
                   <CardDescription>학습 시간을 기록하고 관리하세요</CardDescription>
                 </div>
-                <Dialog open={recordDialogOpen} onOpenChange={setRecordDialogOpen}>
-                  <DialogTrigger asChild>
-                    <Button data-testid="button-add-record">
-                      <Plus className="h-4 w-4 mr-2" />
-                      기록 추가
-                    </Button>
-                  </DialogTrigger>
+                <div className="flex gap-2 flex-wrap">
+                  {recordSelectMode ? (
+                    <>
+                      <Button variant="outline" size="sm" onClick={selectAllRecords} data-testid="button-select-all-records">
+                        {selectedRecords.size === records.length ? "전체 해제" : "전체 선택"}
+                      </Button>
+                      <Button 
+                        variant="destructive" 
+                        size="sm" 
+                        disabled={selectedRecords.size === 0}
+                        onClick={() => setDeleteRecordsDialogOpen(true)}
+                        data-testid="button-delete-selected-records"
+                      >
+                        선택 삭제 ({selectedRecords.size})
+                      </Button>
+                      <Button variant="ghost" size="sm" onClick={() => { setRecordSelectMode(false); setSelectedRecords(new Set()); }} data-testid="button-cancel-record-select">
+                        취소
+                      </Button>
+                    </>
+                  ) : (
+                    <>
+                      <Button variant="outline" size="sm" onClick={() => setRecordSelectMode(true)} data-testid="button-record-select-mode">
+                        선택
+                      </Button>
+                      <Dialog open={recordDialogOpen} onOpenChange={setRecordDialogOpen}>
+                        <DialogTrigger asChild>
+                          <Button data-testid="button-add-record">
+                            <Plus className="h-4 w-4 mr-2" />
+                            기록 추가
+                          </Button>
+                        </DialogTrigger>
                   <DialogContent>
                     <DialogHeader>
                       <DialogTitle>새 학습 기록 추가</DialogTitle>
@@ -981,8 +1046,11 @@ export default function Planner() {
                     </Form>
                   </DialogContent>
                 </Dialog>
-              </div>
-            </CardHeader>
+              </>
+            )}
+          </div>
+        </div>
+      </CardHeader>
             <CardContent>
               <div className="space-y-2">
                 {records.length === 0 ? (
@@ -993,9 +1061,17 @@ export default function Planner() {
                     return (
                       <div
                         key={record.id}
-                        className="flex items-center justify-between p-4 border rounded-lg"
+                        className={`flex items-center justify-between p-4 border rounded-lg ${selectedRecords.has(record.id) ? 'border-primary bg-primary/5' : ''}`}
                         data-testid={`record-${record.id}`}
                       >
+                        {recordSelectMode && (
+                          <Checkbox
+                            checked={selectedRecords.has(record.id)}
+                            onCheckedChange={() => toggleRecordSelection(record.id)}
+                            className="mr-4"
+                            data-testid={`checkbox-record-${record.id}`}
+                          />
+                        )}
                         <div className="flex-1">
                           <div className="flex items-center gap-2">
                             {subject?.color && (
@@ -1013,17 +1089,19 @@ export default function Planner() {
                             <p className="text-sm text-muted-foreground mt-1">{record.notes}</p>
                           )}
                         </div>
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          onClick={() => {
-                            setRecordToDelete(record.id);
-                            setDeleteSingleRecordDialogOpen(true);
-                          }}
-                          data-testid={`button-delete-record-${record.id}`}
-                        >
-                          <Trash2 className="h-4 w-4 text-destructive" />
-                        </Button>
+                        {!recordSelectMode && (
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            onClick={() => {
+                              setRecordToDelete(record.id);
+                              setDeleteSingleRecordDialogOpen(true);
+                            }}
+                            data-testid={`button-delete-record-${record.id}`}
+                          >
+                            <Trash2 className="h-4 w-4 text-destructive" />
+                          </Button>
+                        )}
                       </div>
                     );
                   })
@@ -1058,6 +1136,32 @@ export default function Planner() {
                   data-testid="button-confirm-delete-single-record"
                 >
                   {deleteRecordMutation.isPending ? (
+                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" />삭제 중...</>
+                  ) : (
+                    "삭제"
+                  )}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+
+          <AlertDialog open={deleteRecordsDialogOpen} onOpenChange={(open) => !batchDeleteRecordsMutation.isPending && setDeleteRecordsDialogOpen(open)}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>선택한 학습 기록을 삭제하시겠습니까?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  {selectedRecords.size}개의 학습 기록이 삭제됩니다. 이 작업은 되돌릴 수 없습니다.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel data-testid="button-cancel-delete-records">취소</AlertDialogCancel>
+                <AlertDialogAction 
+                  onClick={() => batchDeleteRecordsMutation.mutate(Array.from(selectedRecords))}
+                  disabled={batchDeleteRecordsMutation.isPending}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  data-testid="button-confirm-delete-records"
+                >
+                  {batchDeleteRecordsMutation.isPending ? (
                     <><Loader2 className="h-4 w-4 mr-2 animate-spin" />삭제 중...</>
                   ) : (
                     "삭제"

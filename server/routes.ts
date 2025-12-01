@@ -1657,6 +1657,26 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
     }
   });
 
+  app.post("/api/study-records/batch-delete", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const { ids } = req.body;
+      if (!Array.isArray(ids) || ids.length === 0) {
+        return res.status(400).json({ error: "ids array is required" });
+      }
+      const userRecords = await storage.getRecordsByUser(userId);
+      const userRecordIds = new Set(userRecords.map(r => r.id));
+      const validIds = ids.filter(id => userRecordIds.has(id));
+      if (validIds.length === 0) {
+        return res.status(400).json({ error: "No valid records to delete" });
+      }
+      const count = await storage.deleteRecordsBatch(validIds);
+      res.json({ success: true, deletedCount: count });
+    } catch (error) {
+      res.status(400).json({ error: "Failed to delete records" });
+    }
+  });
+
   // Sample Test Result - 샘플 테스트 결과 생성
   app.post("/api/sample-test-result", async (req, res) => {
     try {
