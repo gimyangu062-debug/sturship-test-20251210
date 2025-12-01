@@ -124,6 +124,14 @@ export default function Planner() {
   const [todoSelectMode, setTodoSelectMode] = useState(false);
   const [deleteSubjectsDialogOpen, setDeleteSubjectsDialogOpen] = useState(false);
   const [deleteTodosDialogOpen, setDeleteTodosDialogOpen] = useState(false);
+  const [deleteSingleTodoDialogOpen, setDeleteSingleTodoDialogOpen] = useState(false);
+  const [todoToDelete, setTodoToDelete] = useState<string | null>(null);
+  const [deleteSingleRecordDialogOpen, setDeleteSingleRecordDialogOpen] = useState(false);
+  const [recordToDelete, setRecordToDelete] = useState<string | null>(null);
+  const [confirmAddTodoDialogOpen, setConfirmAddTodoDialogOpen] = useState(false);
+  const [confirmAddRecordDialogOpen, setConfirmAddRecordDialogOpen] = useState(false);
+  const [pendingTodoData, setPendingTodoData] = useState<TodoFormData | null>(null);
+  const [pendingRecordData, setPendingRecordData] = useState<RecordFormData | null>(null);
 
   const todoForm = useForm<TodoFormData>({
     resolver: zodResolver(todoFormSchema),
@@ -180,7 +188,16 @@ export default function Planner() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/study-todos"] });
+      setDeleteSingleTodoDialogOpen(false);
+      setTodoToDelete(null);
       toast({ title: "할 일이 삭제되었습니다" });
+    },
+    onError: (error: Error) => {
+      toast({ 
+        title: "삭제 실패", 
+        description: error.message || "할 일 삭제에 실패했습니다",
+        variant: "destructive" 
+      });
     },
   });
 
@@ -222,7 +239,16 @@ export default function Planner() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/study-records"] });
+      setDeleteSingleRecordDialogOpen(false);
+      setRecordToDelete(null);
       toast({ title: "학습 기록이 삭제되었습니다" });
+    },
+    onError: (error: Error) => {
+      toast({ 
+        title: "삭제 실패", 
+        description: error.message || "학습 기록 삭제에 실패했습니다",
+        variant: "destructive" 
+      });
     },
   });
 
@@ -475,7 +501,7 @@ export default function Planner() {
             </CardContent>
           </Card>
 
-          <AlertDialog open={deleteSubjectsDialogOpen} onOpenChange={setDeleteSubjectsDialogOpen}>
+          <AlertDialog open={deleteSubjectsDialogOpen} onOpenChange={(open) => !batchDeleteSubjectsMutation.isPending && setDeleteSubjectsDialogOpen(open)}>
             <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle>선택한 과목을 삭제하시겠습니까?</AlertDialogTitle>
@@ -487,6 +513,7 @@ export default function Planner() {
                 <AlertDialogCancel data-testid="button-cancel-delete-subjects">취소</AlertDialogCancel>
                 <AlertDialogAction 
                   onClick={() => batchDeleteSubjectsMutation.mutate(Array.from(selectedSubjects))}
+                  disabled={batchDeleteSubjectsMutation.isPending}
                   className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                   data-testid="button-confirm-delete-subjects"
                 >
@@ -756,7 +783,10 @@ export default function Planner() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          onClick={() => deleteTodoMutation.mutate(todo.id)}
+                          onClick={() => {
+                            setTodoToDelete(todo.id);
+                            setDeleteSingleTodoDialogOpen(true);
+                          }}
                           data-testid={`button-delete-todo-${todo.id}`}
                         >
                           <Trash2 className="h-4 w-4 text-destructive" />
@@ -769,7 +799,7 @@ export default function Planner() {
             </CardContent>
           </Card>
 
-          <AlertDialog open={deleteTodosDialogOpen} onOpenChange={setDeleteTodosDialogOpen}>
+          <AlertDialog open={deleteTodosDialogOpen} onOpenChange={(open) => !batchDeleteTodosMutation.isPending && setDeleteTodosDialogOpen(open)}>
             <AlertDialogContent>
               <AlertDialogHeader>
                 <AlertDialogTitle>선택한 할 일을 삭제하시겠습니까?</AlertDialogTitle>
@@ -781,10 +811,46 @@ export default function Planner() {
                 <AlertDialogCancel data-testid="button-cancel-delete-todos">취소</AlertDialogCancel>
                 <AlertDialogAction 
                   onClick={() => batchDeleteTodosMutation.mutate(Array.from(selectedTodos))}
+                  disabled={batchDeleteTodosMutation.isPending}
                   className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                   data-testid="button-confirm-delete-todos"
                 >
                   {batchDeleteTodosMutation.isPending ? (
+                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" />삭제 중...</>
+                  ) : (
+                    "삭제"
+                  )}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+
+          <AlertDialog open={deleteSingleTodoDialogOpen} onOpenChange={(open) => !deleteTodoMutation.isPending && setDeleteSingleTodoDialogOpen(open)}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>할 일을 삭제하시겠습니까?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  이 할 일이 삭제됩니다. 이 작업은 되돌릴 수 없습니다.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel 
+                  data-testid="button-cancel-delete-single-todo"
+                  onClick={() => setTodoToDelete(null)}
+                >
+                  취소
+                </AlertDialogCancel>
+                <AlertDialogAction 
+                  onClick={() => {
+                    if (todoToDelete) {
+                      deleteTodoMutation.mutate(todoToDelete);
+                    }
+                  }}
+                  disabled={deleteTodoMutation.isPending}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  data-testid="button-confirm-delete-single-todo"
+                >
+                  {deleteTodoMutation.isPending ? (
                     <><Loader2 className="h-4 w-4 mr-2 animate-spin" />삭제 중...</>
                   ) : (
                     "삭제"
@@ -950,7 +1016,10 @@ export default function Planner() {
                         <Button
                           variant="ghost"
                           size="icon"
-                          onClick={() => deleteRecordMutation.mutate(record.id)}
+                          onClick={() => {
+                            setRecordToDelete(record.id);
+                            setDeleteSingleRecordDialogOpen(true);
+                          }}
                           data-testid={`button-delete-record-${record.id}`}
                         >
                           <Trash2 className="h-4 w-4 text-destructive" />
@@ -962,6 +1031,41 @@ export default function Planner() {
               </div>
             </CardContent>
           </Card>
+
+          <AlertDialog open={deleteSingleRecordDialogOpen} onOpenChange={(open) => !deleteRecordMutation.isPending && setDeleteSingleRecordDialogOpen(open)}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>학습 기록을 삭제하시겠습니까?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  이 학습 기록이 삭제됩니다. 이 작업은 되돌릴 수 없습니다.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel 
+                  data-testid="button-cancel-delete-single-record"
+                  onClick={() => setRecordToDelete(null)}
+                >
+                  취소
+                </AlertDialogCancel>
+                <AlertDialogAction 
+                  onClick={() => {
+                    if (recordToDelete) {
+                      deleteRecordMutation.mutate(recordToDelete);
+                    }
+                  }}
+                  disabled={deleteRecordMutation.isPending}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  data-testid="button-confirm-delete-single-record"
+                >
+                  {deleteRecordMutation.isPending ? (
+                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" />삭제 중...</>
+                  ) : (
+                    "삭제"
+                  )}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </TabsContent>
         
         <TabsContent value="metacognition" className="space-y-4">
@@ -986,6 +1090,8 @@ function MetacognitionTab({ subjects }: { subjects: Subject[] }) {
   const [studyMethod, setStudyMethod] = useState("");
   const [chapterOpen, setChapterOpen] = useState(false);
   const [conceptOpen, setConceptOpen] = useState(false);
+  const [deleteCheckDialogOpen, setDeleteCheckDialogOpen] = useState(false);
+  const [checkToDelete, setCheckToDelete] = useState<string | null>(null);
 
   const curriculumOptions = useMemo(() => {
     const chapters: { value: string; label: string; subject: string }[] = [];
@@ -1103,7 +1209,16 @@ function MetacognitionTab({ subjects }: { subjects: Subject[] }) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/metacognition-checks"] });
+      setDeleteCheckDialogOpen(false);
+      setCheckToDelete(null);
       toast({ title: "삭제되었습니다" });
+    },
+    onError: (error: Error) => {
+      toast({ 
+        title: "삭제 실패", 
+        description: error.message || "메타인지 기록 삭제에 실패했습니다",
+        variant: "destructive" 
+      });
     },
   });
 
@@ -1548,7 +1663,8 @@ function MetacognitionTab({ subjects }: { subjects: Subject[] }) {
                             size="icon"
                             onClick={(e) => {
                               e.stopPropagation();
-                              deleteCheckMutation.mutate(check.id);
+                              setCheckToDelete(check.id);
+                              setDeleteCheckDialogOpen(true);
                             }}
                             data-testid={`button-delete-metacognition-${check.id}`}
                           >
@@ -1623,6 +1739,41 @@ function MetacognitionTab({ subjects }: { subjects: Subject[] }) {
           )}
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={deleteCheckDialogOpen} onOpenChange={(open) => !deleteCheckMutation.isPending && setDeleteCheckDialogOpen(open)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>메타인지 기록을 삭제하시겠습니까?</AlertDialogTitle>
+            <AlertDialogDescription>
+              이 기록이 삭제됩니다. 이 작업은 되돌릴 수 없습니다.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel 
+              data-testid="button-cancel-delete-metacognition"
+              onClick={() => setCheckToDelete(null)}
+            >
+              취소
+            </AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={() => {
+                if (checkToDelete) {
+                  deleteCheckMutation.mutate(checkToDelete);
+                }
+              }}
+              disabled={deleteCheckMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              data-testid="button-confirm-delete-metacognition"
+            >
+              {deleteCheckMutation.isPending ? (
+                <><Loader2 className="h-4 w-4 mr-2 animate-spin" />삭제 중...</>
+              ) : (
+                "삭제"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
@@ -1914,6 +2065,8 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
   const [top3Tasks, setTop3Tasks] = useState<string[]>(["", "", ""]);
   const [studyDetailDialogOpen, setStudyDetailDialogOpen] = useState(false);
   const [selectedStudyItem, setSelectedStudyItem] = useState<ReviewSchedule | null>(null);
+  const [deleteBlockDialogOpen, setDeleteBlockDialogOpen] = useState(false);
+  const [blockToDelete, setBlockToDelete] = useState<string | null>(null);
 
   const { data: timeBlocks = [], isLoading: blocksLoading } = useQuery<TimeBlock[]>({
     queryKey: ["/api/time-blocks", selectedDate],
@@ -2019,7 +2172,16 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/time-blocks", selectedDate] });
+      setDeleteBlockDialogOpen(false);
+      setBlockToDelete(null);
       toast({ title: "시간 블록이 삭제되었습니다" });
+    },
+    onError: (error: Error) => {
+      toast({ 
+        title: "삭제 실패", 
+        description: error.message || "시간 블록 삭제에 실패했습니다",
+        variant: "destructive" 
+      });
     },
   });
 
@@ -2357,7 +2519,10 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
                             <Button
                               variant="ghost"
                               size="icon"
-                              onClick={() => deleteTimeBlockMutation.mutate(block.id)}
+                              onClick={() => {
+                                setBlockToDelete(block.id);
+                                setDeleteBlockDialogOpen(true);
+                              }}
                               data-testid={`button-delete-block-${block.id}`}
                             >
                               <Trash2 className="h-4 w-4 text-destructive" />
@@ -2721,6 +2886,41 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
           )}
         </DialogContent>
       </Dialog>
+
+      <AlertDialog open={deleteBlockDialogOpen} onOpenChange={(open) => !deleteTimeBlockMutation.isPending && setDeleteBlockDialogOpen(open)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>시간 블록을 삭제하시겠습니까?</AlertDialogTitle>
+            <AlertDialogDescription>
+              이 시간 블록이 삭제됩니다. 이 작업은 되돌릴 수 없습니다.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel 
+              data-testid="button-cancel-delete-block"
+              onClick={() => setBlockToDelete(null)}
+            >
+              취소
+            </AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={() => {
+                if (blockToDelete) {
+                  deleteTimeBlockMutation.mutate(blockToDelete);
+                }
+              }}
+              disabled={deleteTimeBlockMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              data-testid="button-confirm-delete-block"
+            >
+              {deleteTimeBlockMutation.isPending ? (
+                <><Loader2 className="h-4 w-4 mr-2 animate-spin" />삭제 중...</>
+              ) : (
+                "삭제"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
