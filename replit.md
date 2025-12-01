@@ -134,6 +134,14 @@ Preferred communication style: Simple, everyday language.
 - MBTI personalization: Additional todos based on E/I and J/P preferences
 - Counter-based todo generation: 3 distinct personalized todos per subject walking entire template list
 
+### School-Level Timetable Templates
+- Created `server/data/timetableTemplates.ts` with templates for elementary (40min, 6 periods), middle (45min, 7 periods), and high school (50min, 9 periods including 0교시)
+- Templates include proper Korean school time structure with lunch breaks
+- Planner auto-generation now uses school-level specific timetable templates
+- Added `/api/timetable/add-subject` endpoint to add subjects to timetable or replace existing subjects
+- Implemented UI dialog in settings page that asks if user wants to add new subject to timetable after creation
+- Subject replacement feature allows users to swap one subject's timetable slots with another
+
 ## Recent Changes (November 25, 2025)
 - Added metacognition planner with verification questions feature
 - Created questions jsonb field in metacognitionChecks schema for storing verification problems

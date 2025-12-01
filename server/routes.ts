@@ -1683,7 +1683,7 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
   app.post("/api/timetable/add-subject", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";
-      const { subjectId, replaceSubjectId } = req.body;
+      const { subjectId, replaceSubjectId, periodsPerWeek } = req.body;
       
       if (!subjectId) {
         return res.status(400).json({ error: "subjectId is required" });
@@ -1704,72 +1704,157 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
       const template = getTimetableTemplate(schoolLevel);
       const classSlots = template.slots.filter(slot => !slot.isLunch);
       
+      // Validate template has proper weekday coverage
+      if (template.days.length === 0) {
+        return res.status(500).json({ error: "Template has no valid days" });
+      }
+      
       // Get existing timetable entries
-      const existingEntries = await storage.getTimetableByUser(userId);
+      let existingEntries = await storage.getTimetableByUser(userId);
       
-      let addedCount = 0;
+      // Track freed slots from replacement for priority allocation
+      const freedSlots: { day: number; startTime: string; endTime: string }[] = [];
+      let replacedCount = 0;
       
+      // If replacing another subject, delete its entries first and capture their slots
       if (replaceSubjectId) {
-        // Replace another subject's entries with this subject
-        const entriesToReplace = existingEntries.filter((e: { subjectId: string }) => e.subjectId === replaceSubjectId);
-        
-        for (const entry of entriesToReplace) {
-          // Delete the old entry
+        const entriesToDelete = existingEntries.filter((e: { subjectId: string }) => e.subjectId === replaceSubjectId);
+        replacedCount = entriesToDelete.length;
+        for (const entry of entriesToDelete) {
+          // Capture the slot before deleting
+          freedSlots.push({ 
+            day: entry.dayOfWeek, 
+            startTime: entry.startTime, 
+            endTime: entry.endTime 
+          });
           await storage.deleteTimetableEntry(entry.id);
-          
-          // Create new entry with the new subject
+        }
+        // Refresh existing entries after deletion
+        existingEntries = await storage.getTimetableByUser(userId);
+      }
+      
+      // Build set of occupied slots after any deletions
+      const occupiedSlots = new Set(
+        existingEntries.map((e: { dayOfWeek: number; startTime: string }) => `${e.dayOfWeek}-${e.startTime}`)
+      );
+      
+      // Build available slots list - prioritize freed slots when replacing
+      const availableSlots: { day: number; startTime: string; endTime: string }[] = [];
+      
+      // Add freed slots first (from replacement) - these get priority
+      for (const slot of freedSlots) {
+        const slotKey = `${slot.day}-${slot.startTime}`;
+        if (!occupiedSlots.has(slotKey)) {
+          availableSlots.push(slot);
+        }
+      }
+      
+      // Then add other available slots
+      for (const day of template.days) {
+        for (const slot of classSlots) {
+          const slotKey = `${day}-${slot.startTime}`;
+          if (!occupiedSlots.has(slotKey) && !freedSlots.some(f => f.day === day && f.startTime === slot.startTime)) {
+            availableSlots.push({ day, startTime: slot.startTime, endTime: slot.endTime });
+          }
+        }
+      }
+      
+      // Determine how many periods to allocate
+      // Priority: explicit periodsPerWeek > replacedCount (if positive) > default 5
+      let requestedPeriods = 5;
+      if (periodsPerWeek !== undefined && periodsPerWeek > 0) {
+        requestedPeriods = periodsPerWeek;
+      } else if (replaceSubjectId && replacedCount > 0) {
+        requestedPeriods = replacedCount;
+      }
+      
+      // Check capacity
+      if (availableSlots.length < requestedPeriods) {
+        return res.status(409).json({ 
+          error: "시간표에 빈 시간이 부족합니다.",
+          availableSlots: availableSlots.length,
+          requestedPeriods
+        });
+      }
+      
+      // Track which slots have been used
+      const usedSlotKeys = new Set<string>();
+      let addedCount = 0;
+      const dayAddedCount: Record<number, number> = {};
+      template.days.forEach(day => { dayAddedCount[day] = 0; });
+      
+      // First: Use all freed slots (exact replacement)
+      for (const slot of freedSlots) {
+        if (addedCount >= requestedPeriods) break;
+        const slotKey = `${slot.day}-${slot.startTime}`;
+        if (!occupiedSlots.has(slotKey) && !usedSlotKeys.has(slotKey)) {
           await storage.createTimetableEntry({
             userId,
             subjectId: subject.id,
-            dayOfWeek: entry.dayOfWeek,
-            startTime: entry.startTime,
-            endTime: entry.endTime,
-            room: entry.room || "",
+            dayOfWeek: slot.day,
+            startTime: slot.startTime,
+            endTime: slot.endTime,
+            room: `${Math.floor(Math.random() * 3) + 1}층 ${Math.floor(Math.random() * 10) + 1}반`,
           });
           addedCount++;
+          dayAddedCount[slot.day]++;
+          usedSlotKeys.add(slotKey);
         }
-        
-        res.json({ 
-          success: true, 
-          message: `${addedCount}개의 시간표 항목이 교체되었습니다.`,
-          addedCount 
-        });
-      } else {
-        // Find available slots (ones not already occupied)
-        const occupiedSlots = new Set(
-          existingEntries.map((e: { dayOfWeek: number; startTime: string }) => `${e.dayOfWeek}-${e.startTime}`)
-        );
-        
-        // Add subject to available slots (distribute across days)
-        let slotsPerDay = Math.floor(classSlots.length / 5); // Aim for even distribution
-        if (slotsPerDay === 0) slotsPerDay = 1;
-        
-        for (let day = 1; day <= 5; day++) {
-          let addedForDay = 0;
-          for (const slot of classSlots) {
-            const slotKey = `${day}-${slot.startTime}`;
-            if (!occupiedSlots.has(slotKey) && addedForDay < slotsPerDay) {
-              await storage.createTimetableEntry({
-                userId,
-                subjectId: subject.id,
-                dayOfWeek: day,
-                startTime: slot.startTime,
-                endTime: slot.endTime,
-                room: `${Math.floor(Math.random() * 3) + 1}층 ${Math.floor(Math.random() * 10) + 1}반`,
-              });
-              addedCount++;
-              addedForDay++;
-              occupiedSlots.add(slotKey);
-            }
-          }
-        }
-        
-        res.json({ 
-          success: true, 
-          message: `${addedCount}개의 시간표 항목이 추가되었습니다.`,
-          addedCount 
-        });
       }
+      
+      // Second: Distribute remaining evenly across days (round-robin style)
+      if (addedCount < requestedPeriods) {
+        const remainingSlots = availableSlots.filter(slot => {
+          const slotKey = `${slot.day}-${slot.startTime}`;
+          return !usedSlotKeys.has(slotKey);
+        });
+        
+        // Sort by day for even distribution
+        const slotsByDay: Record<number, { day: number; startTime: string; endTime: string }[]> = {};
+        template.days.forEach(day => { slotsByDay[day] = []; });
+        for (const slot of remainingSlots) {
+          slotsByDay[slot.day].push(slot);
+        }
+        
+        // Round-robin allocation across days
+        let dayIndex = 0;
+        while (addedCount < requestedPeriods) {
+          const day = template.days[dayIndex];
+          const daySlots = slotsByDay[day];
+          
+          if (daySlots.length > 0) {
+            const slot = daySlots.shift()!;
+            const slotKey = `${slot.day}-${slot.startTime}`;
+            
+            await storage.createTimetableEntry({
+              userId,
+              subjectId: subject.id,
+              dayOfWeek: slot.day,
+              startTime: slot.startTime,
+              endTime: slot.endTime,
+              room: `${Math.floor(Math.random() * 3) + 1}층 ${Math.floor(Math.random() * 10) + 1}반`,
+            });
+            addedCount++;
+            dayAddedCount[slot.day]++;
+            usedSlotKeys.add(slotKey);
+          }
+          
+          dayIndex = (dayIndex + 1) % template.days.length;
+          
+          // Break if no more slots available
+          if (Object.values(slotsByDay).every(s => s.length === 0)) break;
+        }
+      }
+      
+      const message = replaceSubjectId 
+        ? `기존 과목이 교체되고 ${addedCount}개의 시간표 항목이 추가되었습니다.`
+        : `${addedCount}개의 시간표 항목이 추가되었습니다.`;
+      
+      res.json({ 
+        success: true, 
+        message,
+        addedCount 
+      });
     } catch (error) {
       console.error("Error adding subject to timetable:", error);
       res.status(500).json({ error: "Failed to add subject to timetable" });

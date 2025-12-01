@@ -9,11 +9,13 @@ export interface TimetableTemplate {
   schoolLevel: string;
   classDuration: number;
   slots: TimetableSlot[];
+  days: number[];
 }
 
 export const middleSchoolTemplate: TimetableTemplate = {
   schoolLevel: "middle",
   classDuration: 45,
+  days: [1, 2, 3, 4, 5],
   slots: [
     { period: "1교시", startTime: "09:00", endTime: "09:45" },
     { period: "2교시", startTime: "09:55", endTime: "10:40" },
@@ -29,6 +31,7 @@ export const middleSchoolTemplate: TimetableTemplate = {
 export const highSchoolTemplate: TimetableTemplate = {
   schoolLevel: "high",
   classDuration: 50,
+  days: [1, 2, 3, 4, 5],
   slots: [
     { period: "0교시", startTime: "08:00", endTime: "08:50" },
     { period: "1교시", startTime: "09:00", endTime: "09:50" },
@@ -46,6 +49,7 @@ export const highSchoolTemplate: TimetableTemplate = {
 export const elementarySchoolTemplate: TimetableTemplate = {
   schoolLevel: "elementary",
   classDuration: 40,
+  days: [1, 2, 3, 4, 5],
   slots: [
     { period: "1교시", startTime: "09:00", endTime: "09:40" },
     { period: "2교시", startTime: "09:50", endTime: "10:30" },
