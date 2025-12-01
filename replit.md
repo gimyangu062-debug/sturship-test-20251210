@@ -125,6 +125,15 @@ Preferred communication style: Simple, everyday language.
     - Study method recommendations based on learning strategies
 - **Seed Data**: Comprehensive curriculum concepts from Korean, Math, English, and Korean History with verification questions
 
+## Recent Changes (December 1, 2025)
+- Implemented "플래너 자동 생성" (Planner Auto-generation) feature replacing sample data generation
+- Added subject selection UI with checkboxes for choosing which subjects to include in auto-generated planner
+- Created `/api/generate-planner-data` endpoint with strict validation, duplicate prevention, and personalization
+- Duplicate prevention using helper functions (timetableExists, todoExists, recordExists, calendarTaskExists) to prevent data accumulation on repeated runs
+- Learning-style personalization: Templates vary by 시각형, 청각형, 읽기/쓰기형, 운동형 styles
+- MBTI personalization: Additional todos based on E/I and J/P preferences
+- Counter-based todo generation: 3 distinct personalized todos per subject walking entire template list
+
 ## Recent Changes (November 25, 2025)
 - Added metacognition planner with verification questions feature
 - Created questions jsonb field in metacognitionChecks schema for storing verification problems
