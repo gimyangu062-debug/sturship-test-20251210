@@ -2,11 +2,13 @@ import { useState } from "react";
 import { Card, CardDescription, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { ClipboardList, Lightbulb, Brain, LogIn, LogOut, Sparkles, Database, Calendar, Clock, CheckCircle2, Circle } from "lucide-react";
+import { Checkbox } from "@/components/ui/checkbox";
+import { ClipboardList, Lightbulb, Brain, LogIn, LogOut, Sparkles, Wand2, Calendar, Clock, CheckCircle2, Circle, AlertCircle } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 type UserData = {
   loggedIn: boolean;
@@ -44,6 +46,20 @@ type StudyTodo = {
   isCompleted: number;
 };
 
+type UserTestResult = {
+  id: string;
+  userId: string;
+  animalType1: string | null;
+  animalType2: string | null;
+  learningStyle: string | null;
+  mbtiType: string | null;
+  visualScore: number | null;
+  auditoryScore: number | null;
+  kinestheticScore: number | null;
+  readingScore: number | null;
+  completedAt: string;
+};
+
 const dayNames = ["월", "화", "수", "목", "금", "토", "일"];
 
 const priorityColors: Record<string, string> = {
@@ -62,6 +78,7 @@ export default function Home() {
   const { toast } = useToast();
   const [schoolLevel, setSchoolLevel] = useState("high");
   const [grade, setGrade] = useState(1);
+  const [selectedSubjectIds, setSelectedSubjectIds] = useState<Set<string>>(new Set());
 
   const selectedSchoolOption = schoolLevelOptions.find(opt => opt.value === schoolLevel);
   const availableGrades = selectedSchoolOption?.grades || [1, 2, 3];
@@ -72,6 +89,10 @@ export default function Home() {
 
   const { data: subjects = [] } = useQuery<Subject[]>({
     queryKey: ["/api/subjects"],
+  });
+
+  const { data: testResult } = useQuery<UserTestResult>({
+    queryKey: ["/api/user-test-result"],
   });
 
   const { data: timetable = [] } = useQuery<TimetableEntry[]>({
@@ -102,9 +123,9 @@ export default function Home() {
     },
   });
 
-  const generateSampleDataMutation = useMutation({
-    mutationFn: async ({ schoolLevel, grade }: { schoolLevel: string; grade: number }) => {
-      return await apiRequest("POST", "/api/generate-sample-data", { schoolLevel, grade });
+  const generatePlannerMutation = useMutation({
+    mutationFn: async ({ schoolLevel, grade, subjectIds }: { schoolLevel: string; grade: number; subjectIds: string[] }) => {
+      return await apiRequest("POST", "/api/generate-planner-data", { schoolLevel, grade, subjectIds });
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
@@ -112,43 +133,40 @@ export default function Home() {
       queryClient.invalidateQueries({ queryKey: ["/api/study-todos"] });
       queryClient.invalidateQueries({ queryKey: ["/api/study-records"] });
       queryClient.invalidateQueries({ queryKey: ["/api/calendar-tasks"] });
-      const levelName = schoolLevelOptions.find(opt => opt.value === schoolLevel)?.label || "고등학교";
+      setSelectedSubjectIds(new Set());
       toast({
-        title: "샘플 데이터 생성 완료",
-        description: `${levelName} ${grade}학년 학생의 플래너와 캘린더 데이터가 생성되었습니다.`,
+        title: "플래너 자동 생성 완료",
+        description: `선택한 ${selectedSubjectIds.size}개 과목의 플래너 데이터가 생성되었습니다.`,
       });
     },
     onError: (error: any) => {
       toast({
-        title: "샘플 데이터 생성 실패",
-        description: error.message || "로그인이 필요합니다.",
+        title: "플래너 생성 실패",
+        description: error.message || "오류가 발생했습니다.",
         variant: "destructive",
       });
     },
   });
 
-  const generateSampleTestResultMutation = useMutation({
-    mutationFn: async () => {
-      return await apiRequest("POST", "/api/sample-test-result", {});
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/user-test-result"] });
-      toast({
-        title: "샘플 테스트 결과 생성 완료",
-        description: "테스트 결과 페이지로 이동합니다.",
-      });
-      setTimeout(() => {
-        window.location.href = "/test-result";
-      }, 500);
-    },
-    onError: (error: any) => {
-      toast({
-        title: "샘플 테스트 결과 생성 실패",
-        description: error.message || "로그인이 필요합니다.",
-        variant: "destructive",
-      });
-    },
-  });
+  const toggleSubjectSelection = (subjectId: string) => {
+    const newSelection = new Set(selectedSubjectIds);
+    if (newSelection.has(subjectId)) {
+      newSelection.delete(subjectId);
+    } else {
+      newSelection.add(subjectId);
+    }
+    setSelectedSubjectIds(newSelection);
+  };
+
+  const selectAllSubjects = () => {
+    if (selectedSubjectIds.size === subjects.length) {
+      setSelectedSubjectIds(new Set());
+    } else {
+      setSelectedSubjectIds(new Set(subjects.map(s => s.id)));
+    }
+  };
+
+  const hasTestResult = testResult && (testResult.animalType1 || testResult.animalType2 || testResult.learningStyle || testResult.mbtiType);
 
   const today = new Date().getDay();
   const todayIndex = today === 0 ? 7 : today;
@@ -308,12 +326,12 @@ export default function Home() {
             <div className="space-y-2 flex-1">
               <div className="flex items-center gap-3">
                 <div className="p-3 rounded-lg bg-green-500/10">
-                  <Database className="h-6 w-6 text-green-600 dark:text-green-400" />
+                  <Wand2 className="h-6 w-6 text-green-600 dark:text-green-400" />
                 </div>
                 <div>
-                  <CardTitle>샘플 데이터 생성</CardTitle>
+                  <CardTitle>플래너 자동 생성</CardTitle>
                   <CardDescription className="mt-1">
-                    학교급과 학년에 맞는 플래너와 캘린더 데이터를 자동으로 생성합니다
+                    통합 성향 테스트 결과를 기반으로 맞춤형 플래너를 생성합니다
                   </CardDescription>
                 </div>
               </div>
@@ -321,68 +339,120 @@ export default function Home() {
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex items-center gap-3 flex-wrap">
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-medium whitespace-nowrap">학교급:</span>
-              <Select 
-                value={schoolLevel} 
-                onValueChange={(value) => {
-                  setSchoolLevel(value);
-                  const newGrades = schoolLevelOptions.find(opt => opt.value === value)?.grades || [1];
-                  if (!newGrades.includes(grade)) {
-                    setGrade(newGrades[0]);
-                  }
-                }}
-              >
-                <SelectTrigger className="w-[120px]" data-testid="select-school-level">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {schoolLevelOptions.map(opt => (
-                    <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="text-sm font-medium whitespace-nowrap">학년:</span>
-              <Select 
-                value={grade.toString()} 
-                onValueChange={(value) => setGrade(parseInt(value))}
-              >
-                <SelectTrigger className="w-[80px]" data-testid="select-grade">
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  {availableGrades.map(g => (
-                    <SelectItem key={g} value={g.toString()}>{g}학년</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="flex gap-2 flex-wrap">
-              <Button 
-                variant="outline" 
-                onClick={() => generateSampleTestResultMutation.mutate()}
-                disabled={generateSampleTestResultMutation.isPending}
-                data-testid="button-generate-sample-test-result"
-              >
-                {generateSampleTestResultMutation.isPending ? "생성 중..." : "테스트 결과 보기"}
-              </Button>
-              <Button 
-                variant="default" 
-                onClick={() => generateSampleDataMutation.mutate({ schoolLevel, grade })}
-                disabled={generateSampleDataMutation.isPending}
-                data-testid="button-generate-sample-data"
-              >
-                {generateSampleDataMutation.isPending ? "생성 중..." : "플래너 데이터 생성"}
-              </Button>
-            </div>
-          </div>
-          <div className="text-sm text-muted-foreground space-y-1">
-            <p><strong>테스트 결과:</strong> 샘플 테스트 결과를 생성하고 결과 페이지로 이동합니다</p>
-            <p><strong>플래너 데이터:</strong> 과목 8~10개 · 시간표 25개 · 할 일 10개 · 학습 기록 5개 · 캘린더 일정 10개</p>
-          </div>
+          {!hasTestResult ? (
+            <Alert>
+              <AlertCircle className="h-4 w-4" />
+              <AlertDescription>
+                플래너 자동 생성을 위해서는 먼저 <Link href="/integrated-test" className="font-medium underline">통합 성향 테스트</Link>를 완료해야 합니다.
+              </AlertDescription>
+            </Alert>
+          ) : (
+            <>
+              <div className="flex items-center gap-3 flex-wrap">
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium whitespace-nowrap">학교급:</span>
+                  <Select 
+                    value={schoolLevel} 
+                    onValueChange={(value) => {
+                      setSchoolLevel(value);
+                      const newGrades = schoolLevelOptions.find(opt => opt.value === value)?.grades || [1];
+                      if (!newGrades.includes(grade)) {
+                        setGrade(newGrades[0]);
+                      }
+                    }}
+                  >
+                    <SelectTrigger className="w-[120px]" data-testid="select-school-level">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {schoolLevelOptions.map(opt => (
+                        <SelectItem key={opt.value} value={opt.value}>{opt.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-medium whitespace-nowrap">학년:</span>
+                  <Select 
+                    value={grade.toString()} 
+                    onValueChange={(value) => setGrade(parseInt(value))}
+                  >
+                    <SelectTrigger className="w-[80px]" data-testid="select-grade">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableGrades.map(g => (
+                        <SelectItem key={g} value={g.toString()}>{g}학년</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              </div>
+
+              {subjects.length > 0 ? (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm font-medium">플래너를 생성할 과목 선택:</span>
+                    <Button variant="ghost" size="sm" onClick={selectAllSubjects} data-testid="button-select-all-subjects-home">
+                      {selectedSubjectIds.size === subjects.length ? "전체 해제" : "전체 선택"}
+                    </Button>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+                    {subjects.map(subject => (
+                      <div 
+                        key={subject.id}
+                        className={`flex items-center gap-2 p-2 rounded-lg border cursor-pointer transition-colors ${
+                          selectedSubjectIds.has(subject.id) 
+                            ? 'border-primary bg-primary/10' 
+                            : 'border-border hover:bg-muted/50'
+                        }`}
+                        onClick={() => toggleSubjectSelection(subject.id)}
+                        data-testid={`checkbox-subject-${subject.id}`}
+                      >
+                        <Checkbox 
+                          checked={selectedSubjectIds.has(subject.id)}
+                          onCheckedChange={() => toggleSubjectSelection(subject.id)}
+                        />
+                        <div 
+                          className="h-3 w-3 rounded-full flex-shrink-0" 
+                          style={{ backgroundColor: subject.color }}
+                        />
+                        <span className="text-sm truncate">{subject.name}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ) : (
+                <Alert>
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>
+                    등록된 과목이 없습니다. <Link href="/settings" className="font-medium underline">설정</Link>에서 먼저 과목을 추가해주세요.
+                  </AlertDescription>
+                </Alert>
+              )}
+
+              <div className="flex gap-2 pt-2">
+                <Button 
+                  variant="default" 
+                  onClick={() => generatePlannerMutation.mutate({ 
+                    schoolLevel, 
+                    grade, 
+                    subjectIds: Array.from(selectedSubjectIds) 
+                  })}
+                  disabled={generatePlannerMutation.isPending || selectedSubjectIds.size === 0}
+                  data-testid="button-generate-planner"
+                >
+                  <Wand2 className="h-4 w-4 mr-2" />
+                  {generatePlannerMutation.isPending ? "생성 중..." : `플래너 생성 (${selectedSubjectIds.size}개 과목)`}
+                </Button>
+              </div>
+
+              <div className="text-sm text-muted-foreground space-y-1 pt-2">
+                <p><strong>테스트 결과 기반:</strong> {testResult?.learningStyle && `학습 스타일 - ${testResult.learningStyle}`}{testResult?.mbtiType && ` · MBTI - ${testResult.mbtiType}`}</p>
+                <p><strong>생성 항목:</strong> 시간표 · 할 일 · 학습 기록 · 캘린더 일정</p>
+              </div>
+            </>
+          )}
         </CardContent>
       </Card>
 
