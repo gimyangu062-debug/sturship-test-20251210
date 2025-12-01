@@ -50,7 +50,10 @@ import {
   BookMarked,
   Flame,
   X,
-  Loader2
+  Loader2,
+  Download,
+  FileSpreadsheet,
+  CalendarPlus
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -135,6 +138,10 @@ export default function Planner() {
   const [confirmAddRecordDialogOpen, setConfirmAddRecordDialogOpen] = useState(false);
   const [pendingTodoData, setPendingTodoData] = useState<TodoFormData | null>(null);
   const [pendingRecordData, setPendingRecordData] = useState<RecordFormData | null>(null);
+  const [exportDialogOpen, setExportDialogOpen] = useState(false);
+  const [exportFormat, setExportFormat] = useState<"pdf" | "csv" | "ics">("pdf");
+  const [exportDataTypes, setExportDataTypes] = useState<string[]>(["timetable", "todos", "records", "calendar"]);
+  const [isExporting, setIsExporting] = useState(false);
 
   const todoForm = useForm<TodoFormData>({
     resolver: zodResolver(todoFormSchema),
@@ -381,11 +388,195 @@ export default function Planner() {
     });
   };
 
+  const handleExport = async () => {
+    if (exportDataTypes.length === 0) {
+      toast({ title: "내보낼 데이터를 선택해주세요", variant: "destructive" });
+      return;
+    }
+
+    setIsExporting(true);
+    try {
+      let url = "";
+      let filename = "";
+      const now = new Date().toISOString().split("T")[0];
+
+      if (exportFormat === "pdf") {
+        url = `/api/export/pdf?includeTypes=${exportDataTypes.join(",")}`;
+        filename = `planner_${now}.pdf`;
+      } else if (exportFormat === "csv") {
+        url = `/api/export/csv?dataType=${exportDataTypes.length === 4 ? "all" : exportDataTypes.join(",")}`;
+        filename = `planner_${now}.csv`;
+      } else if (exportFormat === "ics") {
+        url = `/api/export/ics?dataType=${exportDataTypes.length === 4 ? "all" : exportDataTypes.join(",")}`;
+        filename = `planner_${now}.ics`;
+      }
+
+      const response = await fetch(url);
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || "내보내기 실패");
+      }
+
+      const blob = await response.blob();
+      const downloadUrl = window.URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = downloadUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.URL.revokeObjectURL(downloadUrl);
+
+      setExportDialogOpen(false);
+      toast({ title: "내보내기가 완료되었습니다" });
+    } catch (error) {
+      toast({ 
+        title: "내보내기 실패", 
+        description: error instanceof Error ? error.message : "알 수 없는 오류",
+        variant: "destructive" 
+      });
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  const toggleExportDataType = (type: string) => {
+    if (exportDataTypes.includes(type)) {
+      setExportDataTypes(exportDataTypes.filter(t => t !== type));
+    } else {
+      setExportDataTypes([...exportDataTypes, type]);
+    }
+  };
+
   return (
     <div className="p-8 max-w-7xl mx-auto space-y-8">
-      <div className="space-y-2">
-        <h1 className="text-3xl font-bold" data-testid="text-title">플래너</h1>
-        <p className="text-muted-foreground text-base">학습 계획을 세우고 관리하세요</p>
+      <div className="flex items-center justify-between flex-wrap gap-2">
+        <div className="space-y-2">
+          <h1 className="text-3xl font-bold" data-testid="text-title">플래너</h1>
+          <p className="text-muted-foreground text-base">학습 계획을 세우고 관리하세요</p>
+        </div>
+        <Dialog open={exportDialogOpen} onOpenChange={setExportDialogOpen}>
+          <DialogTrigger asChild>
+            <Button variant="outline" data-testid="button-export">
+              <Download className="h-4 w-4 mr-2" />
+              내보내기
+            </Button>
+          </DialogTrigger>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>플래너 내보내기</DialogTitle>
+              <DialogDescription>플래너 데이터를 파일로 내보냅니다</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4 py-4">
+              <div className="space-y-2">
+                <Label>파일 형식</Label>
+                <div className="grid grid-cols-3 gap-2">
+                  <Button
+                    variant={exportFormat === "pdf" ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setExportFormat("pdf")}
+                    data-testid="button-format-pdf"
+                  >
+                    <FileText className="h-4 w-4 mr-2" />
+                    PDF
+                  </Button>
+                  <Button
+                    variant={exportFormat === "csv" ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setExportFormat("csv")}
+                    data-testid="button-format-csv"
+                  >
+                    <FileSpreadsheet className="h-4 w-4 mr-2" />
+                    CSV
+                  </Button>
+                  <Button
+                    variant={exportFormat === "ics" ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setExportFormat("ics")}
+                    data-testid="button-format-ics"
+                  >
+                    <CalendarPlus className="h-4 w-4 mr-2" />
+                    ICS
+                  </Button>
+                </div>
+              </div>
+              <div className="space-y-2">
+                <Label>내보낼 데이터</Label>
+                <div className="grid grid-cols-2 gap-2">
+                  <div 
+                    className={`flex items-center gap-2 p-3 border rounded-md cursor-pointer ${exportDataTypes.includes("timetable") ? "border-primary bg-primary/5" : ""}`}
+                    onClick={() => toggleExportDataType("timetable")}
+                    data-testid="checkbox-export-timetable"
+                  >
+                    <Checkbox checked={exportDataTypes.includes("timetable")} />
+                    <span className="text-sm">시간표</span>
+                  </div>
+                  <div 
+                    className={`flex items-center gap-2 p-3 border rounded-md cursor-pointer ${exportDataTypes.includes("todos") ? "border-primary bg-primary/5" : ""}`}
+                    onClick={() => toggleExportDataType("todos")}
+                    data-testid="checkbox-export-todos"
+                  >
+                    <Checkbox checked={exportDataTypes.includes("todos")} />
+                    <span className="text-sm">할 일</span>
+                  </div>
+                  <div 
+                    className={`flex items-center gap-2 p-3 border rounded-md cursor-pointer ${exportDataTypes.includes("records") ? "border-primary bg-primary/5" : ""}`}
+                    onClick={() => toggleExportDataType("records")}
+                    data-testid="checkbox-export-records"
+                  >
+                    <Checkbox checked={exportDataTypes.includes("records")} />
+                    <span className="text-sm">학습 기록</span>
+                  </div>
+                  <div 
+                    className={`flex items-center gap-2 p-3 border rounded-md cursor-pointer ${exportDataTypes.includes("calendar") ? "border-primary bg-primary/5" : ""}`}
+                    onClick={() => toggleExportDataType("calendar")}
+                    data-testid="checkbox-export-calendar"
+                  >
+                    <Checkbox checked={exportDataTypes.includes("calendar")} />
+                    <span className="text-sm">캘린더 일정</span>
+                  </div>
+                </div>
+              </div>
+              {exportFormat === "ics" && (
+                <p className="text-sm text-muted-foreground">
+                  ICS 파일은 Google Calendar, Apple Calendar 등에서 가져올 수 있습니다.
+                </p>
+              )}
+              {exportFormat === "pdf" && (
+                <p className="text-sm text-muted-foreground">
+                  PDF 파일로 플래너 요약을 출력할 수 있습니다.
+                </p>
+              )}
+              {exportFormat === "csv" && (
+                <p className="text-sm text-muted-foreground">
+                  CSV 파일은 Excel이나 Google Sheets에서 열 수 있습니다.
+                </p>
+              )}
+            </div>
+            <div className="flex justify-end gap-2">
+              <Button variant="outline" onClick={() => setExportDialogOpen(false)} data-testid="button-cancel-export">
+                취소
+              </Button>
+              <Button 
+                onClick={handleExport} 
+                disabled={isExporting || exportDataTypes.length === 0}
+                data-testid="button-confirm-export"
+              >
+                {isExporting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 mr-2 animate-spin" />
+                    내보내는 중...
+                  </>
+                ) : (
+                  <>
+                    <Download className="h-4 w-4 mr-2" />
+                    내보내기
+                  </>
+                )}
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
       </div>
 
       <Tabs defaultValue="subjects" className="space-y-6">

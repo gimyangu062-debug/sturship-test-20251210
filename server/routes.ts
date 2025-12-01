@@ -23,6 +23,7 @@ import { randomBytes } from "crypto";
 import OpenAI from "openai";
 import multer from "multer";
 import { parse as parseHWP } from "hwp.js";
+import PDFDocument from "pdfkit";
 
 // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
 const openai = new OpenAI({
@@ -3115,6 +3116,419 @@ ${studySummary}
     } catch (error) {
       console.error("Metacognition generation error:", error);
       res.status(500).json({ error: "메타인지 자동 생성에 실패했습니다" });
+    }
+  });
+
+  // Export Planner Data - PDF
+  app.get("/api/export/pdf", async (req, res) => {
+    try {
+      const userId = req.session.userId;
+      if (!userId) {
+        return res.status(401).json({ error: "로그인이 필요합니다." });
+      }
+
+      const { includeTypes = "all" } = req.query;
+      const typesToInclude = includeTypes === "all" 
+        ? ["timetable", "todos", "records", "calendar"]
+        : (includeTypes as string).split(",");
+
+      // Fetch all planner data
+      const subjects = await storage.getSubjectsByUser(userId);
+      const subjectMap = new Map(subjects.map(s => [s.id, s]));
+      
+      const timetable = await storage.getTimetableByUser(userId);
+      const todos = await storage.getTodosByUser(userId);
+      const records = await storage.getRecordsByUser(userId);
+      
+      // Get calendar tasks for current and next month
+      const now = new Date();
+      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const nextMonth = now.getMonth() === 11 
+        ? `${now.getFullYear() + 1}-01` 
+        : `${now.getFullYear()}-${String(now.getMonth() + 2).padStart(2, '0')}`;
+      const calendarTasks = [
+        ...(await storage.getCalendarTasksByMonth(currentMonth)),
+        ...(await storage.getCalendarTasksByMonth(nextMonth))
+      ].filter(t => t.userId === userId);
+
+      // Get user settings
+      const settings = await storage.getUserSettings(userId);
+      const schoolLevelNames: Record<string, string> = {
+        elementary: "초등학교",
+        middle: "중학교",
+        high: "고등학교",
+      };
+
+      // Create PDF document
+      const doc = new PDFDocument({ 
+        size: 'A4',
+        margin: 50,
+        bufferPages: true
+      });
+
+      // Set response headers
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader('Content-Disposition', `attachment; filename="planner_${now.toISOString().split('T')[0]}.pdf"`);
+      
+      // Pipe to response
+      doc.pipe(res);
+
+      // Title
+      doc.fontSize(24).font('Helvetica-Bold')
+        .text('Study Planner', { align: 'center' });
+      doc.fontSize(12).font('Helvetica')
+        .text(`${schoolLevelNames[settings?.schoolLevel || 'high']} ${settings?.grade || 1}학년`, { align: 'center' });
+      doc.text(`Generated: ${now.toLocaleDateString('ko-KR')}`, { align: 'center' });
+      doc.moveDown(2);
+
+      // Timetable Section
+      if (typesToInclude.includes("timetable") && timetable.length > 0) {
+        doc.fontSize(18).font('Helvetica-Bold').text('Timetable (시간표)', { underline: true });
+        doc.moveDown();
+
+        // Group by day
+        const timetableByDay: Record<number, typeof timetable> = {};
+        for (let day = 1; day <= 5; day++) {
+          timetableByDay[day] = timetable.filter(t => t.dayOfWeek === day).sort((a, b) => a.startTime.localeCompare(b.startTime));
+        }
+
+        const dayNamesKRPDF = ['', 'Monday (월)', 'Tuesday (화)', 'Wednesday (수)', 'Thursday (목)', 'Friday (금)'];
+        
+        for (let day = 1; day <= 5; day++) {
+          const dayEntries = timetableByDay[day];
+          if (dayEntries.length > 0) {
+            doc.fontSize(14).font('Helvetica-Bold').text(dayNamesKRPDF[day]);
+            doc.fontSize(10).font('Helvetica');
+            for (const entry of dayEntries) {
+              const subjectName = subjectMap.get(entry.subjectId)?.name || 'Unknown';
+              doc.text(`  ${entry.startTime} - ${entry.endTime}: ${subjectName} (${entry.room || 'N/A'})`);
+            }
+            doc.moveDown(0.5);
+          }
+        }
+        doc.moveDown();
+      }
+
+      // Todos Section
+      if (typesToInclude.includes("todos") && todos.length > 0) {
+        doc.fontSize(18).font('Helvetica-Bold').text('Study Todos (할 일)', { underline: true });
+        doc.moveDown();
+        doc.fontSize(10).font('Helvetica');
+
+        const sortedTodos = [...todos].sort((a, b) => {
+          if (a.isCompleted !== b.isCompleted) return (a.isCompleted || 0) - (b.isCompleted || 0);
+          return (a.dueDate || '').localeCompare(b.dueDate || '');
+        });
+
+        for (const todo of sortedTodos) {
+          const subjectName = todo.subjectId ? subjectMap.get(todo.subjectId)?.name : '';
+          const status = todo.isCompleted ? '[Done]' : '[ ]';
+          const priority = todo.priority ? `(${todo.priority})` : '';
+          const dueDate = todo.dueDate ? ` - Due: ${todo.dueDate}` : '';
+          doc.text(`${status} ${todo.title} ${priority}${dueDate}${subjectName ? ` [${subjectName}]` : ''}`);
+          if (todo.description) {
+            doc.text(`     ${todo.description}`, { indent: 20 });
+          }
+        }
+        doc.moveDown();
+      }
+
+      // Study Records Section
+      if (typesToInclude.includes("records") && records.length > 0) {
+        doc.fontSize(18).font('Helvetica-Bold').text('Study Records (학습 기록)', { underline: true });
+        doc.moveDown();
+        doc.fontSize(10).font('Helvetica');
+
+        const sortedRecords = [...records].sort((a, b) => b.studyDate.localeCompare(a.studyDate));
+
+        for (const record of sortedRecords.slice(0, 20)) { // Limit to 20 records
+          const subjectName = subjectMap.get(record.subjectId)?.name || 'Unknown';
+          const rating = record.rating ? ` (Rating: ${record.rating}/5)` : '';
+          doc.text(`${record.studyDate}: ${subjectName} - ${record.duration} min${rating}`);
+          if (record.notes) {
+            doc.text(`  Notes: ${record.notes}`, { indent: 20 });
+          }
+        }
+        doc.moveDown();
+      }
+
+      // Calendar Section
+      if (typesToInclude.includes("calendar") && calendarTasks.length > 0) {
+        doc.fontSize(18).font('Helvetica-Bold').text('Calendar Tasks (일정)', { underline: true });
+        doc.moveDown();
+        doc.fontSize(10).font('Helvetica');
+
+        const sortedTasks = [...calendarTasks].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+
+        for (const task of sortedTasks) {
+          const category = task.category ? `[${task.category}]` : '';
+          const time = task.startTime ? ` ${task.startTime}` : '';
+          doc.text(`${task.dueDate}${time}: ${task.title} ${category}`);
+          if (task.description) {
+            doc.text(`  ${task.description}`, { indent: 20 });
+          }
+        }
+      }
+
+      // Finalize PDF
+      doc.end();
+
+    } catch (error) {
+      console.error("PDF export error:", error);
+      res.status(500).json({ error: "PDF 내보내기에 실패했습니다." });
+    }
+  });
+
+  // Export Planner Data - CSV
+  app.get("/api/export/csv", async (req, res) => {
+    try {
+      const userId = req.session.userId;
+      if (!userId) {
+        return res.status(401).json({ error: "로그인이 필요합니다." });
+      }
+
+      const { dataType = "all" } = req.query;
+
+      // Fetch all planner data
+      const subjects = await storage.getSubjectsByUser(userId);
+      const subjectMap = new Map(subjects.map(s => [s.id, s]));
+      
+      const timetable = await storage.getTimetableByUser(userId);
+      const todos = await storage.getTodosByUser(userId);
+      const records = await storage.getRecordsByUser(userId);
+      
+      const now = new Date();
+      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const nextMonth = now.getMonth() === 11 
+        ? `${now.getFullYear() + 1}-01` 
+        : `${now.getFullYear()}-${String(now.getMonth() + 2).padStart(2, '0')}`;
+      const calendarTasks = [
+        ...(await storage.getCalendarTasksByMonth(currentMonth)),
+        ...(await storage.getCalendarTasksByMonth(nextMonth))
+      ].filter(t => t.userId === userId);
+
+      // Helper to escape CSV fields
+      const escapeCSV = (str: string | null | undefined) => {
+        if (!str) return '';
+        const escaped = str.replace(/"/g, '""');
+        return escaped.includes(',') || escaped.includes('\n') || escaped.includes('"') 
+          ? `"${escaped}"` 
+          : escaped;
+      };
+
+      let csvContent = '';
+      const dayNamesKR = ['', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'];
+
+      // Timetable CSV
+      if (dataType === "all" || dataType === "timetable") {
+        csvContent += '=== 시간표 (Timetable) ===\n';
+        csvContent += '요일,시작시간,종료시간,과목,교실\n';
+        for (const entry of timetable.sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime))) {
+          const subjectName = subjectMap.get(entry.subjectId)?.name || 'Unknown';
+          csvContent += `${dayNamesKR[entry.dayOfWeek]},${entry.startTime},${entry.endTime},${escapeCSV(subjectName)},${escapeCSV(entry.room)}\n`;
+        }
+        csvContent += '\n';
+      }
+
+      // Todos CSV
+      if (dataType === "all" || dataType === "todos") {
+        csvContent += '=== 할 일 (Todos) ===\n';
+        csvContent += '제목,설명,과목,마감일,우선순위,완료여부\n';
+        for (const todo of todos) {
+          const subjectName = todo.subjectId ? subjectMap.get(todo.subjectId)?.name : '';
+          csvContent += `${escapeCSV(todo.title)},${escapeCSV(todo.description)},${escapeCSV(subjectName)},${todo.dueDate || ''},${todo.priority || ''},${todo.isCompleted ? '완료' : '미완료'}\n`;
+        }
+        csvContent += '\n';
+      }
+
+      // Records CSV
+      if (dataType === "all" || dataType === "records") {
+        csvContent += '=== 학습 기록 (Study Records) ===\n';
+        csvContent += '날짜,과목,시작시간,종료시간,공부시간(분),메모,평점\n';
+        for (const record of records) {
+          const subjectName = subjectMap.get(record.subjectId)?.name || 'Unknown';
+          csvContent += `${record.studyDate},${escapeCSV(subjectName)},${record.startTime},${record.endTime},${record.duration},${escapeCSV(record.notes)},${record.rating || ''}\n`;
+        }
+        csvContent += '\n';
+      }
+
+      // Calendar CSV
+      if (dataType === "all" || dataType === "calendar") {
+        csvContent += '=== 일정 (Calendar) ===\n';
+        csvContent += '날짜,시작시간,종료시간,제목,설명,카테고리\n';
+        for (const task of calendarTasks) {
+          csvContent += `${task.dueDate},${task.startTime || ''},${task.endTime || ''},${escapeCSV(task.title)},${escapeCSV(task.description)},${escapeCSV(task.category)}\n`;
+        }
+      }
+
+      // Set response headers
+      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="planner_${now.toISOString().split('T')[0]}.csv"`);
+      
+      // Add BOM for proper Excel UTF-8 handling
+      res.send('\ufeff' + csvContent);
+
+    } catch (error) {
+      console.error("CSV export error:", error);
+      res.status(500).json({ error: "CSV 내보내기에 실패했습니다." });
+    }
+  });
+
+  // Export Planner Data - ICS (iCalendar format for Google Calendar)
+  app.get("/api/export/ics", async (req, res) => {
+    try {
+      const userId = req.session.userId;
+      if (!userId) {
+        return res.status(401).json({ error: "로그인이 필요합니다." });
+      }
+
+      const { dataType = "all" } = req.query;
+
+      // Fetch planner data
+      const subjects = await storage.getSubjectsByUser(userId);
+      const subjectMap = new Map(subjects.map(s => [s.id, s]));
+      
+      const todos = await storage.getTodosByUser(userId);
+      const timetable = await storage.getTimetableByUser(userId);
+      
+      const now = new Date();
+      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      const nextMonth = now.getMonth() === 11 
+        ? `${now.getFullYear() + 1}-01` 
+        : `${now.getFullYear()}-${String(now.getMonth() + 2).padStart(2, '0')}`;
+      const calendarTasks = [
+        ...(await storage.getCalendarTasksByMonth(currentMonth)),
+        ...(await storage.getCalendarTasksByMonth(nextMonth))
+      ].filter(t => t.userId === userId);
+
+      // Helper to format date for ICS
+      const formatICSDate = (dateStr: string) => {
+        return dateStr.replace(/-/g, '');
+      };
+
+      const formatICSDateTime = (dateStr: string, timeStr: string) => {
+        return `${dateStr.replace(/-/g, '')}T${timeStr.replace(/:/g, '')}00`;
+      };
+
+      const escapeICS = (str: string | null | undefined) => {
+        if (!str) return '';
+        return str.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+      };
+
+      const generateUID = () => `${Date.now()}-${Math.random().toString(36).substr(2, 9)}@studyplanner`;
+
+      // Build ICS content
+      let icsContent = 'BEGIN:VCALENDAR\r\n';
+      icsContent += 'VERSION:2.0\r\n';
+      icsContent += 'PRODID:-//Study Planner//EN\r\n';
+      icsContent += 'CALSCALE:GREGORIAN\r\n';
+      icsContent += 'METHOD:PUBLISH\r\n';
+      icsContent += 'X-WR-CALNAME:Study Planner\r\n';
+      icsContent += 'X-WR-TIMEZONE:Asia/Seoul\r\n';
+
+      // Add timezone definition
+      icsContent += 'BEGIN:VTIMEZONE\r\n';
+      icsContent += 'TZID:Asia/Seoul\r\n';
+      icsContent += 'X-LIC-LOCATION:Asia/Seoul\r\n';
+      icsContent += 'BEGIN:STANDARD\r\n';
+      icsContent += 'TZOFFSETFROM:+0900\r\n';
+      icsContent += 'TZOFFSETTO:+0900\r\n';
+      icsContent += 'TZNAME:KST\r\n';
+      icsContent += 'DTSTART:19700101T000000\r\n';
+      icsContent += 'END:STANDARD\r\n';
+      icsContent += 'END:VTIMEZONE\r\n';
+
+      // Add calendar tasks as events
+      if (dataType === "all" || dataType === "calendar") {
+        for (const task of calendarTasks) {
+          icsContent += 'BEGIN:VEVENT\r\n';
+          icsContent += `UID:${generateUID()}\r\n`;
+          icsContent += `DTSTAMP:${now.toISOString().replace(/[-:]/g, '').split('.')[0]}Z\r\n`;
+          
+          if (task.isAllDay || !task.startTime) {
+            icsContent += `DTSTART;VALUE=DATE:${formatICSDate(task.dueDate)}\r\n`;
+            icsContent += `DTEND;VALUE=DATE:${formatICSDate(task.dueDate)}\r\n`;
+          } else {
+            icsContent += `DTSTART;TZID=Asia/Seoul:${formatICSDateTime(task.dueDate, task.startTime)}\r\n`;
+            if (task.endTime) {
+              icsContent += `DTEND;TZID=Asia/Seoul:${formatICSDateTime(task.dueDate, task.endTime)}\r\n`;
+            }
+          }
+          
+          icsContent += `SUMMARY:${escapeICS(task.title)}\r\n`;
+          if (task.description) {
+            icsContent += `DESCRIPTION:${escapeICS(task.description)}\r\n`;
+          }
+          if (task.category) {
+            icsContent += `CATEGORIES:${escapeICS(task.category)}\r\n`;
+          }
+          icsContent += 'END:VEVENT\r\n';
+        }
+      }
+
+      // Add todos with due dates as events
+      if (dataType === "all" || dataType === "todos") {
+        for (const todo of todos.filter(t => t.dueDate && !t.isCompleted)) {
+          const subjectName = todo.subjectId ? subjectMap.get(todo.subjectId)?.name : '';
+          
+          icsContent += 'BEGIN:VEVENT\r\n';
+          icsContent += `UID:${generateUID()}\r\n`;
+          icsContent += `DTSTAMP:${now.toISOString().replace(/[-:]/g, '').split('.')[0]}Z\r\n`;
+          icsContent += `DTSTART;VALUE=DATE:${formatICSDate(todo.dueDate!)}\r\n`;
+          icsContent += `DTEND;VALUE=DATE:${formatICSDate(todo.dueDate!)}\r\n`;
+          icsContent += `SUMMARY:${escapeICS(todo.title)}${subjectName ? ` [${subjectName}]` : ''}\r\n`;
+          if (todo.description) {
+            icsContent += `DESCRIPTION:${escapeICS(todo.description)}\r\n`;
+          }
+          if (todo.priority) {
+            const priorityNum = todo.priority === 'high' ? 1 : todo.priority === 'medium' ? 5 : 9;
+            icsContent += `PRIORITY:${priorityNum}\r\n`;
+          }
+          icsContent += 'CATEGORIES:Study Todo\r\n';
+          icsContent += 'END:VEVENT\r\n';
+        }
+      }
+
+      // Add weekly timetable as recurring events (for next 4 weeks)
+      if (dataType === "all" || dataType === "timetable") {
+        const startOfWeek = new Date(now);
+        const day = startOfWeek.getDay();
+        startOfWeek.setDate(startOfWeek.getDate() - day + (day === 0 ? -6 : 1)); // Monday
+
+        for (const entry of timetable) {
+          const subjectName = subjectMap.get(entry.subjectId)?.name || 'Unknown';
+          
+          // Calculate the first occurrence date
+          const eventDate = new Date(startOfWeek);
+          eventDate.setDate(eventDate.getDate() + (entry.dayOfWeek - 1)); // dayOfWeek is 1-indexed (1=Monday)
+          const dateStr = eventDate.toISOString().split('T')[0];
+
+          icsContent += 'BEGIN:VEVENT\r\n';
+          icsContent += `UID:${generateUID()}\r\n`;
+          icsContent += `DTSTAMP:${now.toISOString().replace(/[-:]/g, '').split('.')[0]}Z\r\n`;
+          icsContent += `DTSTART;TZID=Asia/Seoul:${formatICSDateTime(dateStr, entry.startTime)}\r\n`;
+          icsContent += `DTEND;TZID=Asia/Seoul:${formatICSDateTime(dateStr, entry.endTime)}\r\n`;
+          icsContent += `SUMMARY:${escapeICS(subjectName)}\r\n`;
+          if (entry.room) {
+            icsContent += `LOCATION:${escapeICS(entry.room)}\r\n`;
+          }
+          icsContent += 'RRULE:FREQ=WEEKLY;COUNT=16\r\n'; // Repeat for 16 weeks (1 semester)
+          icsContent += 'CATEGORIES:Timetable\r\n';
+          icsContent += 'END:VEVENT\r\n';
+        }
+      }
+
+      icsContent += 'END:VCALENDAR\r\n';
+
+      // Set response headers
+      res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
+      res.setHeader('Content-Disposition', `attachment; filename="planner_${now.toISOString().split('T')[0]}.ics"`);
+      
+      res.send(icsContent);
+
+    } catch (error) {
+      console.error("ICS export error:", error);
+      res.status(500).json({ error: "ICS 내보내기에 실패했습니다." });
     }
   });
 
