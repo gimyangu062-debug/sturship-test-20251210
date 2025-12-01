@@ -1283,27 +1283,38 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
   // Generate planner data based on selected subjects and test results
   app.post("/api/generate-planner-data", async (req, res) => {
     try {
-      const userId = req.session.userId;
-      if (!userId) {
-        return res.status(401).json({ error: "로그인이 필요합니다." });
+      const userId = req.session.userId || "guest-user";
+      let { schoolLevel = "high", grade = 1, subjectIds = [], subjects = [] } = req.body;
+      
+      // If subjects array is provided but not subjectIds, use subjects directly
+      if (subjects.length > 0 && (!subjectIds || subjectIds.length === 0)) {
+        subjectIds = subjects;
       }
-
-      const { schoolLevel = "high", grade = 1, subjectIds = [] } = req.body;
       
       if (!Array.isArray(subjectIds) || subjectIds.length === 0) {
         return res.status(400).json({ error: "최소 1개 이상의 과목을 선택해주세요." });
       }
 
-      // Verify ALL subjects belong to the user (strict validation)
-      const userSubjects = await storage.getSubjectsByUser(userId);
-      const userSubjectIds = new Set(userSubjects.map(s => s.id));
-      const invalidSubjectIds = subjectIds.filter((id: string) => !userSubjectIds.has(id));
+      // Get or create subjects
+      let userSubjects = await storage.getSubjectsByUser(userId);
+      const selectedSubjects: any[] = [];
       
-      if (invalidSubjectIds.length > 0) {
-        return res.status(400).json({ error: "선택한 과목 중 일부가 유효하지 않습니다." });
+      for (const subjectInput of subjectIds) {
+        // Check if it's an ID or a name
+        const existingSubject = userSubjects.find(s => s.id === subjectInput || s.name === subjectInput);
+        
+        if (existingSubject) {
+          selectedSubjects.push(existingSubject);
+        } else if (typeof subjectInput === 'string' && !subjectInput.includes('-')) {
+          // Likely a subject name, create it
+          const newSubject = await storage.createSubject({
+            userId,
+            name: subjectInput,
+            color: `hsl(${Math.random() * 360}, 70%, 60%)`,
+          });
+          selectedSubjects.push(newSubject);
+        }
       }
-
-      const selectedSubjects = userSubjects.filter(s => subjectIds.includes(s.id));
       
       if (selectedSubjects.length === 0) {
         return res.status(400).json({ error: "선택한 과목을 찾을 수 없습니다." });
