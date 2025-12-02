@@ -105,19 +105,11 @@ export default function Settings() {
 
   const [schoolLevel, setSchoolLevel] = useState("high");
   const [grade, setGrade] = useState(1);
-  const [semester, setSemester] = useState("2025-1");
-  const [academicYear, setAcademicYear] = useState("2025");
-  const [semesterStart, setSemesterStart] = useState("");
-  const [semesterEnd, setSemesterEnd] = useState("");
 
   useEffect(() => {
     if (settings) {
       setSchoolLevel(settings.schoolLevel || "high");
       setGrade(settings.grade || 1);
-      setSemester(settings.semester || "2025-1");
-      setAcademicYear(settings.academicYear || "2025");
-      setSemesterStart(settings.semesterStart || "");
-      setSemesterEnd(settings.semesterEnd || "");
     }
   }, [settings]);
 
@@ -306,7 +298,6 @@ export default function Settings() {
   const generateAllWeeklyMutation = useMutation({
     mutationFn: async () => {
       return await apiRequest("POST", `/api/weekly-contents/generate-all`, {
-        semester,
         weekCount: generateWeekCount,
       });
     },
@@ -351,10 +342,6 @@ export default function Settings() {
     updateSettingsMutation.mutate({
       schoolLevel,
       grade,
-      semester,
-      academicYear,
-      semesterStart: semesterStart || null,
-      semesterEnd: semesterEnd || null,
     });
   };
 
@@ -489,55 +476,6 @@ export default function Settings() {
                   </Select>
                 </div>
 
-                <div className="space-y-2">
-                  <Label htmlFor="academicYear">학년도</Label>
-                  <Select value={academicYear} onValueChange={setAcademicYear}>
-                    <SelectTrigger id="academicYear" data-testid="select-academic-year">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="2024">2024년</SelectItem>
-                      <SelectItem value="2025">2025년</SelectItem>
-                      <SelectItem value="2026">2026년</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-
-                <div className="space-y-2">
-                  <Label htmlFor="semester">학기</Label>
-                  <Select value={semester} onValueChange={setSemester}>
-                    <SelectTrigger id="semester" data-testid="select-semester">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={`${academicYear}-1`}>{academicYear}년 1학기</SelectItem>
-                      <SelectItem value={`${academicYear}-2`}>{academicYear}년 2학기</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="space-y-2">
-                  <Label htmlFor="semesterStart">학기 시작일</Label>
-                  <Input 
-                    id="semesterStart"
-                    type="date" 
-                    value={semesterStart} 
-                    onChange={(e) => setSemesterStart(e.target.value)}
-                    data-testid="input-semester-start"
-                  />
-                </div>
-                <div className="space-y-2">
-                  <Label htmlFor="semesterEnd">학기 종료일</Label>
-                  <Input 
-                    id="semesterEnd"
-                    type="date" 
-                    value={semesterEnd} 
-                    onChange={(e) => setSemesterEnd(e.target.value)}
-                    data-testid="input-semester-end"
-                  />
-                </div>
               </div>
 
               <Button 
@@ -798,10 +736,6 @@ export default function Settings() {
                       </DialogHeader>
                       <div className="space-y-4 py-4">
                         <div className="space-y-2">
-                          <Label>대상 학기</Label>
-                          <Input value={semester} disabled className="bg-muted" />
-                        </div>
-                        <div className="space-y-2">
                           <Label>주차 수</Label>
                           <Select value={String(generateWeekCount)} onValueChange={(v) => setGenerateWeekCount(Number(v))}>
                             <SelectTrigger data-testid="select-week-count">
@@ -817,7 +751,7 @@ export default function Settings() {
                         <div className="p-3 border rounded-lg bg-muted/50 text-sm">
                           <p className="font-medium mb-1">{subjects.length}개 과목에 대해</p>
                           <p className="text-muted-foreground">
-                            {semester} 학기 1~{generateWeekCount}주차 계획이 생성됩니다. 
+                            1~{generateWeekCount}주차 계획이 생성됩니다. 
                             이미 존재하는 주차는 건너뜁니다.
                           </p>
                         </div>
