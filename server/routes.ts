@@ -3917,8 +3917,21 @@ ${studySummary}
         }
       }
 
-      // 7. 캘린더 일정 생성
-      const calendarEvents = [
+      // 7. 캘린더 일정 생성 - 현재 학기에 맞게 동적 생성
+      const nowMonth = now.getMonth() + 1; // 1-12
+      const isSemester2 = nowMonth >= 9 || nowMonth <= 2; // 9월~2월은 2학기
+      
+      const calendarEvents = isSemester2 ? [
+        { title: "2학기 기말고사", category: "시험", daysFromNow: 7, color: "#ef4444", isAllDay: 1 },
+        { title: "겨울방학 시작", category: "행사", daysFromNow: 22, color: "#3b82f6", isAllDay: 1 },
+        { title: "영어 듣기평가", category: "시험", daysFromNow: 5, color: "#3b82f6", isAllDay: 1 },
+        { title: "진로 상담 주간", category: "행사", daysFromNow: 10, color: "#22c55e", isAllDay: 1 },
+        { title: "독서 감상문 제출 마감", category: "마감", daysFromNow: 8, color: "#8b5cf6", isAllDay: 1 },
+        { title: "수학 스터디 그룹", category: "스터디", daysFromNow: 3, color: "#6366f1", isAllDay: 0, startTime: "16:00", endTime: "18:00" },
+        { title: "영어 회화 수업", category: "수업", daysFromNow: 5, color: "#f97316", isAllDay: 0, startTime: "14:00", endTime: "15:30" },
+        { title: "방학 계획 세우기", category: "플래너", daysFromNow: 15, color: "#14b8a6", isAllDay: 1 },
+        { title: "학기말 성적 확인", category: "행사", daysFromNow: 18, color: "#ec4899", isAllDay: 1 },
+      ] : [
         { title: "1학기 중간고사", category: "시험", daysFromNow: 14, color: "#ef4444", isAllDay: 1 },
         { title: "영어 듣기평가", category: "시험", daysFromNow: 7, color: "#3b82f6", isAllDay: 1 },
         { title: "과학 탐구대회", category: "대회", daysFromNow: 21, color: "#22c55e", isAllDay: 1 },

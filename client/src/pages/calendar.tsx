@@ -10,7 +10,7 @@ import { Badge } from "@/components/ui/badge";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { insertCalendarTaskSchema, type CalendarTask } from "@shared/schema";
+import { insertCalendarTaskSchema, type CalendarTask, type DailyPlan, type StudyTodo } from "@shared/schema";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Plus, ChevronLeft, ChevronRight, RefreshCw, Link as LinkIcon, Unlink, AlertCircle } from "lucide-react";
@@ -89,21 +89,52 @@ export default function CalendarPage() {
     },
   });
 
-  // 날짜별로 태스크 그룹화
+  // 일간 계획 가져오기
+  const { data: dailyPlans = [] } = useQuery<DailyPlan[]>({
+    queryKey: ["/api/daily-plans"],
+  });
+
+  // 할 일 목록 가져오기
+  const { data: studyTodos = [] } = useQuery<StudyTodo[]>({
+    queryKey: ["/api/study-todos"],
+  });
+
+  // 날짜별로 태스크와 플래너 데이터 통합
   const tasksByDate = useMemo(() => {
-    const grouped: Record<string, CalendarTask[]> = {};
+    const grouped: Record<string, { tasks: CalendarTask[]; plans: DailyPlan[]; todos: StudyTodo[] }> = {};
+    
+    // 캘린더 태스크 그룹화
     monthTasks.forEach((task) => {
       if (!grouped[task.dueDate]) {
-        grouped[task.dueDate] = [];
+        grouped[task.dueDate] = { tasks: [], plans: [], todos: [] };
       }
-      grouped[task.dueDate].push(task);
+      grouped[task.dueDate].tasks.push(task);
     });
+    
+    // 일간 계획 그룹화
+    dailyPlans.forEach((plan) => {
+      if (!grouped[plan.planDate]) {
+        grouped[plan.planDate] = { tasks: [], plans: [], todos: [] };
+      }
+      grouped[plan.planDate].plans.push(plan);
+    });
+    
+    // 할 일 목록 그룹화 (마감일 기준)
+    studyTodos.forEach((todo) => {
+      if (todo.dueDate) {
+        if (!grouped[todo.dueDate]) {
+          grouped[todo.dueDate] = { tasks: [], plans: [], todos: [] };
+        }
+        grouped[todo.dueDate].todos.push(todo);
+      }
+    });
+    
     return grouped;
-  }, [monthTasks]);
+  }, [monthTasks, dailyPlans, studyTodos]);
 
-  const selectedDateTasks = selectedDate
-    ? tasksByDate[format(selectedDate, "yyyy-MM-dd")] || []
-    : [];
+  const selectedDateData = selectedDate
+    ? tasksByDate[format(selectedDate, "yyyy-MM-dd")] || { tasks: [], plans: [], todos: [] }
+    : { tasks: [], plans: [], todos: [] };
 
   const form = useForm<InsertCalendarTask>({
     resolver: zodResolver(insertCalendarTaskSchema),
@@ -446,16 +477,27 @@ export default function CalendarPage() {
               <div className="grid grid-cols-7 gap-1">
                 {calendarDays.map((day) => {
                   const dateStr = format(day, "yyyy-MM-dd");
-                  const dayTasks = tasksByDate[dateStr] || [];
+                  const dayData = tasksByDate[dateStr] || { tasks: [], plans: [], todos: [] };
+                  const totalItems = dayData.tasks.length + dayData.plans.length + dayData.todos.length;
                   const isCurrentMonth = isSameMonth(day, currentMonth);
                   const isSelected = selectedDate && isSameDay(day, selectedDate);
+
+                  // 표시할 아이템 목록 생성
+                  const displayItems: { id: string; title: string; type: string }[] = [];
+                  dayData.tasks.forEach(t => displayItems.push({ id: t.id, title: t.title, type: "task" }));
+                  dayData.plans.forEach(p => {
+                    const tasks = p.top3Tasks as { task: string }[] | null;
+                    const firstTask = tasks && tasks.length > 0 ? tasks[0].task : "일간 계획";
+                    displayItems.push({ id: p.id, title: firstTask, type: "plan" });
+                  });
+                  dayData.todos.forEach(td => displayItems.push({ id: td.id, title: td.title, type: "todo" }));
 
                   return (
                     <button
                       key={dateStr}
                       onClick={() => {
                         setSelectedDate(day);
-                        if (dayTasks.length > 0) {
+                        if (totalItems > 0) {
                           setIsDetailDialogOpen(true);
                         }
                         form.setValue("dueDate", format(day, "yyyy-MM-dd"));
@@ -471,18 +513,22 @@ export default function CalendarPage() {
                         {format(day, "d")}
                       </span>
                       <div className="w-full space-y-0.5 overflow-hidden">
-                        {dayTasks.slice(0, 2).map((task) => (
+                        {displayItems.slice(0, 2).map((item) => (
                           <div
-                            key={task.id}
-                            className="text-xs truncate px-1 py-0.5 bg-primary/10 text-primary rounded"
-                            title={task.title}
+                            key={item.id}
+                            className={`text-xs truncate px-1 py-0.5 rounded ${
+                              item.type === "task" ? "bg-primary/10 text-primary" :
+                              item.type === "plan" ? "bg-green-500/10 text-green-700 dark:text-green-400" :
+                              "bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                            }`}
+                            title={item.title}
                           >
-                            {task.title}
+                            {item.title}
                           </div>
                         ))}
-                        {dayTasks.length > 2 && (
+                        {displayItems.length > 2 && (
                           <div className="text-xs text-muted-foreground px-1">
-                            +{dayTasks.length - 2}개
+                            +{displayItems.length - 2}개
                           </div>
                         )}
                       </div>
@@ -503,25 +549,87 @@ export default function CalendarPage() {
               {selectedDate && format(selectedDate, "yyyy년 M월 d일", { locale: ko })} 일정
             </DialogTitle>
           </DialogHeader>
-          <div className="space-y-3">
-            {selectedDateTasks.length === 0 ? (
+          <div className="space-y-3 max-h-96 overflow-y-auto">
+            {selectedDateData.tasks.length === 0 && selectedDateData.plans.length === 0 && selectedDateData.todos.length === 0 ? (
               <p className="text-muted-foreground text-center py-8">
                 이 날짜에는 일정이 없습니다.
               </p>
             ) : (
-              selectedDateTasks.map((task) => (
-                <Card key={task.id} data-testid={`task-detail-${task.id}`}>
-                  <CardContent className="pt-4">
-                    <h3 className="font-semibold text-base mb-2">{task.title}</h3>
-                    {task.description && (
-                      <p className="text-sm text-muted-foreground">{task.description}</p>
-                    )}
-                    <div className="mt-2">
-                      <Badge variant="secondary">{task.dueDate}</Badge>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))
+              <>
+                {/* 캘린더 일정 */}
+                {selectedDateData.tasks.length > 0 && (
+                  <div>
+                    <h4 className="text-sm font-medium text-muted-foreground mb-2">캘린더 일정</h4>
+                    {selectedDateData.tasks.map((task) => (
+                      <Card key={task.id} className="mb-2" data-testid={`task-detail-${task.id}`}>
+                        <CardContent className="pt-4">
+                          <h3 className="font-semibold text-base mb-1">{task.title}</h3>
+                          {task.description && (
+                            <p className="text-sm text-muted-foreground">{task.description}</p>
+                          )}
+                          {task.category && (
+                            <Badge variant="secondary" className="mt-2">{task.category}</Badge>
+                          )}
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+                
+                {/* 일간 계획 */}
+                {selectedDateData.plans.length > 0 && (
+                  <div>
+                    <h4 className="text-sm font-medium text-muted-foreground mb-2">일간 계획</h4>
+                    {selectedDateData.plans.map((plan) => {
+                      const tasks = plan.top3Tasks as { task: string; completed?: boolean }[] | null;
+                      return (
+                        <Card key={plan.id} className="mb-2 border-green-500/30" data-testid={`plan-detail-${plan.id}`}>
+                          <CardContent className="pt-4">
+                            <h3 className="font-semibold text-base mb-2">오늘의 목표</h3>
+                            {tasks && tasks.length > 0 ? (
+                              <ul className="space-y-1">
+                                {tasks.map((t, idx) => (
+                                  <li key={idx} className="text-sm flex items-center gap-2">
+                                    <span className={t.completed ? "line-through text-muted-foreground" : ""}>
+                                      {t.task}
+                                    </span>
+                                    {t.completed && <Badge variant="secondary" className="text-xs">완료</Badge>}
+                                  </li>
+                                ))}
+                              </ul>
+                            ) : (
+                              <p className="text-sm text-muted-foreground">목표가 설정되지 않았습니다.</p>
+                            )}
+                            <Badge variant="outline" className="mt-3 text-green-600 border-green-500/50">일간 계획</Badge>
+                          </CardContent>
+                        </Card>
+                      );
+                    })}
+                  </div>
+                )}
+                
+                {/* 할 일 목록 */}
+                {selectedDateData.todos.length > 0 && (
+                  <div>
+                    <h4 className="text-sm font-medium text-muted-foreground mb-2">할 일</h4>
+                    {selectedDateData.todos.map((todo) => (
+                      <Card key={todo.id} className="mb-2 border-amber-500/30" data-testid={`todo-detail-${todo.id}`}>
+                        <CardContent className="pt-4">
+                          <h3 className="font-semibold text-base mb-1">{todo.title}</h3>
+                          <div className="flex gap-2 mt-2">
+                            <Badge variant="outline" className="text-amber-600 border-amber-500/50">
+                              {todo.isCompleted ? "완료" : "진행중"}
+                            </Badge>
+                            {todo.priority && (
+                              <Badge variant="secondary">{todo.priority}</Badge>
+                            )}
+                          </div>
+                        </CardContent>
+                      </Card>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </div>
         </DialogContent>
