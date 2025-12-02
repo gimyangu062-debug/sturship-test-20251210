@@ -25,7 +25,7 @@ export default function GuidePage() {
     <div className="container mx-auto p-6 max-w-4xl">
       <div className="mb-8">
         <h1 className="text-3xl font-bold mb-2" data-testid="text-guide-title">
-          스터디쉽 사용 가이드
+          스더쉽 사용 가이드
         </h1>
         <p className="text-muted-foreground">
           앱의 모든 기능을 효과적으로 활용하는 방법을 알아보세요
@@ -40,7 +40,7 @@ export default function GuidePage() {
               <CardTitle>앱 소개</CardTitle>
             </div>
             <CardDescription>
-              스터디쉽은 학습 관리와 자기 개발을 위한 종합 플랫폼입니다
+              스더쉽은 학습 관리와 자기 개발을 위한 종합 플랫폼입니다
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">

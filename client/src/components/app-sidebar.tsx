@@ -52,7 +52,7 @@ export function AppSidebar() {
       <SidebarContent>
         <SidebarGroup>
           <SidebarGroupLabel className="text-lg font-semibold px-2 py-4">
-            스터디쉽
+            스더쉽
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu>
