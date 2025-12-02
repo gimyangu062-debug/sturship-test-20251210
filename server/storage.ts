@@ -45,6 +45,8 @@ import {
   type InsertReflection,
   type ReviewSchedule,
   type InsertReviewSchedule,
+  type MonthlyPlan,
+  type InsertMonthlyPlan,
   type StrategyProgress,
   type InsertStrategyProgress,
   type MetacognitionCheck,
@@ -73,6 +75,7 @@ import {
   timeBlocks,
   reflections,
   reviewSchedules,
+  monthlyPlans,
   strategyProgress,
   metacognitionChecks,
 } from "@shared/schema";
@@ -275,6 +278,14 @@ export interface IStorage {
   createBulkReviewSchedules(schedules: InsertReviewSchedule[]): Promise<ReviewSchedule[]>;
   updateReviewSchedule(id: string, data: Partial<ReviewSchedule>): Promise<ReviewSchedule | undefined>;
   deleteReviewSchedule(id: string): Promise<boolean>;
+
+  // Monthly Plans
+  getMonthlyPlansByUser(userId: string): Promise<MonthlyPlan[]>;
+  getMonthlyPlanByUserAndMonth(userId: string, yearMonth: string): Promise<MonthlyPlan | undefined>;
+  createMonthlyPlan(plan: InsertMonthlyPlan): Promise<MonthlyPlan>;
+  updateMonthlyPlan(id: string, data: Partial<MonthlyPlan>): Promise<MonthlyPlan | undefined>;
+  deleteMonthlyPlan(id: string): Promise<boolean>;
+  deleteMonthlyPlansByUser(userId: string): Promise<boolean>;
 
   // Strategy Progress
   getStrategyProgressByUser(userId: string): Promise<StrategyProgress | undefined>;
@@ -1020,6 +1031,26 @@ export class MemStorage implements IStorage {
     return undefined;
   }
   async deleteReviewSchedule(_id: string): Promise<boolean> {
+    return false;
+  }
+
+  // Monthly Plans (stub implementation)
+  async getMonthlyPlansByUser(_userId: string): Promise<MonthlyPlan[]> {
+    return [];
+  }
+  async getMonthlyPlanByUserAndMonth(_userId: string, _yearMonth: string): Promise<MonthlyPlan | undefined> {
+    return undefined;
+  }
+  async createMonthlyPlan(_plan: InsertMonthlyPlan): Promise<MonthlyPlan> {
+    throw new Error("Not implemented in MemStorage");
+  }
+  async updateMonthlyPlan(_id: string, _data: Partial<MonthlyPlan>): Promise<MonthlyPlan | undefined> {
+    return undefined;
+  }
+  async deleteMonthlyPlan(_id: string): Promise<boolean> {
+    return false;
+  }
+  async deleteMonthlyPlansByUser(_userId: string): Promise<boolean> {
     return false;
   }
 
@@ -2016,6 +2047,41 @@ export class DbStorage implements IStorage {
 
   async deleteReviewSchedule(id: string): Promise<boolean> {
     await db.delete(reviewSchedules).where(eq(reviewSchedules.id, id));
+    return true;
+  }
+
+  // Monthly Plans
+  async getMonthlyPlansByUser(userId: string): Promise<MonthlyPlan[]> {
+    return await db.select().from(monthlyPlans).where(eq(monthlyPlans.userId, userId));
+  }
+
+  async getMonthlyPlanByUserAndMonth(userId: string, yearMonth: string): Promise<MonthlyPlan | undefined> {
+    const result = await db.select().from(monthlyPlans)
+      .where(and(eq(monthlyPlans.userId, userId), eq(monthlyPlans.yearMonth, yearMonth)));
+    return result[0];
+  }
+
+  async createMonthlyPlan(insertPlan: InsertMonthlyPlan): Promise<MonthlyPlan> {
+    const plan = {
+      ...insertPlan,
+      createdAt: new Date().toISOString(),
+    };
+    const result = await db.insert(monthlyPlans).values(plan).returning();
+    return result[0];
+  }
+
+  async updateMonthlyPlan(id: string, data: Partial<MonthlyPlan>): Promise<MonthlyPlan | undefined> {
+    const result = await db.update(monthlyPlans).set(data).where(eq(monthlyPlans.id, id)).returning();
+    return result[0];
+  }
+
+  async deleteMonthlyPlan(id: string): Promise<boolean> {
+    await db.delete(monthlyPlans).where(eq(monthlyPlans.id, id));
+    return true;
+  }
+
+  async deleteMonthlyPlansByUser(userId: string): Promise<boolean> {
+    await db.delete(monthlyPlans).where(eq(monthlyPlans.userId, userId));
     return true;
   }
 

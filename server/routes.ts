@@ -14,6 +14,7 @@ import {
   insertTimeBlockSchema,
   insertReflectionSchema,
   insertReviewScheduleSchema,
+  insertMonthlyPlanSchema,
   insertUserSettingsSchema,
   insertAcademicEventSchema,
 } from "@shared/schema";
@@ -2332,6 +2333,61 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
     }
   });
 
+  // Monthly Plans API
+  app.get("/api/monthly-plans", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const plans = await storage.getMonthlyPlansByUser(userId);
+      res.json(plans);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch monthly plans" });
+    }
+  });
+
+  app.get("/api/monthly-plans/:yearMonth", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const plan = await storage.getMonthlyPlanByUserAndMonth(userId, req.params.yearMonth);
+      res.json(plan || null);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch monthly plan" });
+    }
+  });
+
+  app.post("/api/monthly-plans", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const validated = insertMonthlyPlanSchema.parse({
+        ...req.body,
+        userId: userId,
+      });
+      const plan = await storage.createMonthlyPlan(validated);
+      res.json(plan);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid request data" });
+    }
+  });
+
+  app.patch("/api/monthly-plans/:id", async (req, res) => {
+    try {
+      const updateSchema = insertMonthlyPlanSchema.partial();
+      const validated = updateSchema.parse(req.body);
+      const plan = await storage.updateMonthlyPlan(req.params.id, validated);
+      res.json(plan);
+    } catch (error) {
+      res.status(400).json({ error: "Invalid update data" });
+    }
+  });
+
+  app.delete("/api/monthly-plans/:id", async (req, res) => {
+    try {
+      await storage.deleteMonthlyPlan(req.params.id);
+      res.json({ success: true });
+    } catch (error) {
+      res.status(400).json({ error: "Failed to delete monthly plan" });
+    }
+  });
+
   // Time Blocks API
   app.get("/api/time-blocks/:date", async (req, res) => {
     try {
@@ -3703,6 +3759,8 @@ ${studySummary}
         await storage.deleteReviewSchedule(schedule.id);
       }
 
+      await storage.deleteMonthlyPlansByUser(userId);
+
       // 3. 과목 생성 (고1 공통과목)
       const subjectData = [
         { name: "국어", color: "#ef4444", icon: "book" },
@@ -4181,6 +4239,63 @@ ${studySummary}
         }
       }
 
+      // 16. 월간 계획 (Monthly Plans) 생성 - 현재 월과 다음 월
+      const planYearMonth = now.toISOString().slice(0, 7); // "2025-12" 형식
+      const planNextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString().slice(0, 7);
+
+      const monthlyPlanData = [
+        {
+          yearMonth: planYearMonth,
+          goals: [
+            { goal: "중간고사 대비 학습 완료", completed: false },
+            { goal: "영어 단어 500개 암기", completed: false },
+            { goal: "수학 문제집 1권 완료", completed: false },
+          ],
+          focusAreas: ["수학 이차함수", "영어 문법", "국어 비문학"],
+          examSchedule: [
+            { date: `${planYearMonth}-20`, subject: "중간고사", type: "exam" },
+          ],
+          weeklyFocus: [
+            { week: 1, focus: "기초 개념 복습", subjects: ["수학", "영어"] },
+            { week: 2, focus: "문제 풀이 연습", subjects: ["국어", "통합과학"] },
+            { week: 3, focus: "시험 대비 정리", subjects: ["한국사", "통합사회"] },
+            { week: 4, focus: "최종 점검", subjects: ["전 과목"] },
+          ],
+          notes: "이번 달은 중간고사 준비에 집중하자!",
+        },
+        {
+          yearMonth: planNextMonth,
+          goals: [
+            { goal: "기말고사 대비 시작", completed: false },
+            { goal: "과학 실험 보고서 완성", completed: false },
+            { goal: "독서 2권 완료", completed: false },
+          ],
+          focusAreas: ["통합과학 심화", "수학 응용", "영어 독해"],
+          examSchedule: [],
+          weeklyFocus: [
+            { week: 1, focus: "지난 달 복습", subjects: ["수학", "영어"] },
+            { week: 2, focus: "새 단원 학습", subjects: ["통합과학", "통합사회"] },
+            { week: 3, focus: "심화 학습", subjects: ["국어", "한국사"] },
+            { week: 4, focus: "월말 정리", subjects: ["전 과목"] },
+          ],
+          notes: "기말고사 준비를 미리 시작하자!",
+        },
+      ];
+
+      let monthlyPlanCount = 0;
+      for (const plan of monthlyPlanData) {
+        await storage.createMonthlyPlan({
+          userId,
+          yearMonth: plan.yearMonth,
+          goals: plan.goals,
+          focusAreas: plan.focusAreas,
+          examSchedule: plan.examSchedule,
+          weeklyFocus: plan.weeklyFocus,
+          notes: plan.notes,
+        });
+        monthlyPlanCount++;
+      }
+
       res.json({
         success: true,
         message: "고등학교 1학년 학생 기준 가상 데이터가 생성되었습니다.",
@@ -4197,6 +4312,7 @@ ${studySummary}
           weeklyContents: weeklyContentCount,
           reflections: reflectionCount,
           reviewSchedules: reviewScheduleCount,
+          monthlyPlans: monthlyPlanCount,
         },
       });
 

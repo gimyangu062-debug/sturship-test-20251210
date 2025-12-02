@@ -320,6 +320,19 @@ export const reviewSchedules = pgTable("review_schedules", {
   createdAt: text("created_at").notNull(),
 });
 
+// 월간 계획 테이블
+export const monthlyPlans = pgTable("monthly_plans", {
+  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
+  userId: varchar("user_id").notNull(),
+  yearMonth: text("year_month").notNull(), // "2025-03" 형식
+  goals: jsonb("goals"), // 월간 목표 배열
+  focusAreas: jsonb("focus_areas"), // 집중 영역
+  examSchedule: jsonb("exam_schedule"), // 시험 일정
+  weeklyFocus: jsonb("weekly_focus"), // 주차별 중점 사항
+  notes: text("notes"), // 메모
+  createdAt: text("created_at").notNull(),
+});
+
 // 메타인지 체크 테이블
 // 메타인지 확인 문제 타입
 export type MetacognitionQuestion = {
@@ -496,6 +509,11 @@ export const insertReviewScheduleSchema = createInsertSchema(reviewSchedules).om
   completedAt: true,
 });
 
+export const insertMonthlyPlanSchema = createInsertSchema(monthlyPlans).omit({
+  id: true,
+  createdAt: true,
+});
+
 export const insertStrategyProgressSchema = createInsertSchema(strategyProgress).omit({
   id: true,
   createdAt: true,
@@ -552,6 +570,8 @@ export type Reflection = typeof reflections.$inferSelect;
 export type InsertReflection = z.infer<typeof insertReflectionSchema>;
 export type ReviewSchedule = typeof reviewSchedules.$inferSelect;
 export type InsertReviewSchedule = z.infer<typeof insertReviewScheduleSchema>;
+export type MonthlyPlan = typeof monthlyPlans.$inferSelect;
+export type InsertMonthlyPlan = z.infer<typeof insertMonthlyPlanSchema>;
 export type StrategyProgress = typeof strategyProgress.$inferSelect;
 export type InsertStrategyProgress = z.infer<typeof insertStrategyProgressSchema>;
 export type MetacognitionCheck = typeof metacognitionChecks.$inferSelect;
