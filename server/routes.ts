@@ -1362,25 +1362,43 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
       const timetableTemplate = getTimetableTemplate(schoolLevel);
       const classSlots = timetableTemplate.slots.filter(slot => !slot.isLunch);
       
+      // Create a mapping of time slot to subject that repeats across all days
+      const subjectRotation: { [key: string]: any } = {};
+      let slotIndex = 0;
+      
+      for (const slot of classSlots) {
+        const subject = selectedSubjects[slotIndex % selectedSubjects.length];
+        subjectRotation[slot.startTime] = {
+          subject,
+          startTime: slot.startTime,
+          endTime: slot.endTime,
+        };
+        slotIndex++;
+      }
+      
+      // Now assign the same subjects to the same time slots for each day
       let timetableCount = 0;
       for (let day = 1; day <= 5; day++) {
-        const shuffledSubjects = [...selectedSubjects].sort(() => Math.random() - 0.5);
-        for (let i = 0; i < classSlots.length; i++) {
-          const slot = classSlots[i];
-          const subject = shuffledSubjects[i % shuffledSubjects.length];
+        for (const slot of classSlots) {
+          const entry = subjectRotation[slot.startTime];
+          if (!entry) continue;
           
           // Skip if timetable entry already exists for this day and time
-          if (timetableExists(subject.id, day, slot.startTime)) {
+          if (existingTimetable.some(t => 
+            t.subjectId === entry.subject.id && 
+            t.dayOfWeek === day && 
+            t.startTime === slot.startTime
+          )) {
             continue;
           }
           
           await storage.createTimetableEntry({
             userId,
-            subjectId: subject.id,
+            subjectId: entry.subject.id,
             dayOfWeek: day,
             startTime: slot.startTime,
             endTime: slot.endTime,
-            room: `${Math.floor(Math.random() * 3) + 1}층 ${Math.floor(Math.random() * 10) + 1}반`,
+            room: `${Math.floor(Math.random() * 2) + 1}층 ${Math.floor(Math.random() * 5) + 1}반`,
           });
           timetableCount++;
         }
