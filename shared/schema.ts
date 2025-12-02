@@ -186,6 +186,7 @@ export const timetable = pgTable("timetable", {
   userId: varchar("user_id").notNull(),
   subjectId: varchar("subject_id").notNull(),
   dayOfWeek: integer("day_of_week").notNull(),
+  period: integer("period").default(1),
   startTime: text("start_time").notNull(),
   endTime: text("end_time").notNull(),
   room: text("room"),

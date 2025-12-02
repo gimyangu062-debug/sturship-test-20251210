@@ -3,12 +3,13 @@ import { Card, CardDescription, CardHeader, CardTitle, CardContent } from "@/com
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ClipboardList, Lightbulb, Brain, LogIn, LogOut, Sparkles, Wand2, Calendar, Clock, CheckCircle2, Circle, AlertCircle } from "lucide-react";
+import { ClipboardList, Lightbulb, Brain, LogIn, LogOut, Sparkles, Wand2, Calendar, Clock, CheckCircle2, Circle, AlertCircle, RefreshCw, Loader2 } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
 import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 
 type UserData = {
   loggedIn: boolean;
@@ -79,6 +80,7 @@ export default function Home() {
   const [schoolLevel, setSchoolLevel] = useState("high");
   const [grade, setGrade] = useState(1);
   const [selectedSubjectIds, setSelectedSubjectIds] = useState<Set<string>>(new Set());
+  const [resetPlannerDialogOpen, setResetPlannerDialogOpen] = useState(false);
 
   const selectedSchoolOption = schoolLevelOptions.find(opt => opt.value === schoolLevel);
   const availableGrades = selectedSchoolOption?.grades || [1, 2, 3];
@@ -142,6 +144,31 @@ export default function Home() {
     onError: (error: any) => {
       toast({
         title: "플래너 생성 실패",
+        description: error.message || "오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const resetPlannerMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/reset-planner", {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/timetable"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/study-todos"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/study-records"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/calendar-tasks"] });
+      setResetPlannerDialogOpen(false);
+      toast({
+        title: "플래너 초기화 완료",
+        description: "모든 플래너 데이터가 삭제되었습니다.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "플래너 초기화 실패",
         description: error.message || "오류가 발생했습니다.",
         variant: "destructive",
       });
@@ -431,7 +458,7 @@ export default function Home() {
                 </Alert>
               )}
 
-              <div className="flex gap-2 pt-2">
+              <div className="flex gap-2 pt-2 flex-wrap">
                 <Button 
                   variant="default" 
                   onClick={() => generatePlannerMutation.mutate({ 
@@ -445,16 +472,51 @@ export default function Home() {
                   <Wand2 className="h-4 w-4 mr-2" />
                   {generatePlannerMutation.isPending ? "생성 중..." : `플래너 생성 (${selectedSubjectIds.size}개 과목)`}
                 </Button>
+                <Button 
+                  variant="outline" 
+                  onClick={() => setResetPlannerDialogOpen(true)}
+                  disabled={resetPlannerMutation.isPending}
+                  data-testid="button-reset-planner"
+                >
+                  <RefreshCw className="h-4 w-4 mr-2" />
+                  플래너 초기화
+                </Button>
               </div>
 
               <div className="text-sm text-muted-foreground space-y-1 pt-2">
                 <p><strong>테스트 결과 기반:</strong> {testResult?.learningStyle && `학습 스타일 - ${testResult.learningStyle}`}{testResult?.mbtiType && ` · MBTI - ${testResult.mbtiType}`}</p>
-                <p><strong>생성 항목:</strong> 시간표 · 할 일 · 학습 기록 · 캘린더 일정</p>
+                <p><strong>생성 항목:</strong> 할 일 · 학습 기록 · 캘린더 일정 (시간표는 직접 편집)</p>
               </div>
             </>
           )}
         </CardContent>
       </Card>
+
+      <AlertDialog open={resetPlannerDialogOpen} onOpenChange={(open) => !resetPlannerMutation.isPending && setResetPlannerDialogOpen(open)}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>플래너를 초기화하시겠습니까?</AlertDialogTitle>
+            <AlertDialogDescription>
+              모든 과목, 시간표, 할 일, 학습 기록, 캘린더 일정이 삭제됩니다. 이 작업은 되돌릴 수 없습니다.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel data-testid="button-cancel-reset-planner">취소</AlertDialogCancel>
+            <AlertDialogAction 
+              onClick={() => resetPlannerMutation.mutate()}
+              disabled={resetPlannerMutation.isPending}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              data-testid="button-confirm-reset-planner"
+            >
+              {resetPlannerMutation.isPending ? (
+                <><Loader2 className="h-4 w-4 mr-2 animate-spin" />초기화 중...</>
+              ) : (
+                "초기화"
+              )}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <div className="space-y-6">
         <div className="space-y-3">
