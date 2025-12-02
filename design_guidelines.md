@@ -1,4 +1,4 @@
-# Classmate Match 앱 디자인 가이드라인
+# 스터디쉽 앱 디자인 가이드라인
 
 ## 디자인 접근법
 **Design System: Material Design 기반**

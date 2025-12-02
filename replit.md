@@ -1,7 +1,7 @@
-# Classmate Match - 학급 관리 시스템
+# 스터디쉽 (Studyship) - 학습 관리 시스템
 
 ## Overview
-Classmate Match is a Korean classroom management web application designed for teachers to manage students, conduct personality and learning style assessments, and create balanced study groups. Its core purpose is to help teachers organize their classrooms by understanding student personalities and learning preferences, then using this data to form effective study groups. The project aims to provide a professional, user-friendly tool for optimizing classroom dynamics.
+스터디쉽(Steady+Study+Ship)은 학생들의 학습 관리와 자기 개발을 돕는 종합 플랫폼입니다. 성격 유형 분석, 학습 스타일 파악, 플래너 관리, 메타인지 훈련 등의 기능을 통해 학생들이 효과적인 학습 전략을 세우고 실천할 수 있도록 지원합니다.
 
 Key capabilities include:
 - Student management with unique test links and bulk import/export.
