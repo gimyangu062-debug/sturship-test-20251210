@@ -3628,6 +3628,395 @@ ${studySummary}
     }
   });
 
+  // Generate demo data for booth presentation (고1 학생 기준)
+  app.post("/api/generate-demo-data", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const now = new Date();
+      const today = now.toISOString().split("T")[0];
+      const currentYear = now.getFullYear();
+      const currentMonth = now.getMonth();
+
+      // 1. 설정 업데이트 (고1, 서울, 학교 정보)
+      await storage.upsertUserSettings({
+        userId,
+        schoolLevel: "high",
+        grade: 1,
+        schoolRegion: "B10",
+        schoolName: "서울고등학교",
+        updatedAt: new Date().toISOString(),
+      });
+
+      // 2. 기존 데이터 삭제
+      const existingSubjects = await storage.getSubjectsByUser(userId);
+      for (const subject of existingSubjects) {
+        await storage.deleteSubject(subject.id);
+      }
+      
+      const existingTodos = await storage.getTodosByUser(userId);
+      for (const todo of existingTodos) {
+        await storage.deleteTodo(todo.id);
+      }
+
+      const existingRecords = await storage.getRecordsByUser(userId);
+      for (const record of existingRecords) {
+        await storage.deleteRecord(record.id);
+      }
+
+      const existingCalendarTasks = await storage.getAllCalendarTasks();
+      for (const task of existingCalendarTasks.filter(t => t.userId === userId)) {
+        await storage.deleteCalendarTask(task.id);
+      }
+
+      const existingAcademicEvents = await storage.getAcademicEventsByUser(userId);
+      for (const event of existingAcademicEvents) {
+        await storage.deleteAcademicEvent(event.id);
+      }
+
+      const existingMetacognition = await storage.getMetacognitionChecksByUser(userId);
+      for (const check of existingMetacognition) {
+        await storage.deleteMetacognitionCheck(check.id);
+      }
+      
+      const existingTimetable = await storage.getTimetableByUser(userId);
+      for (const entry of existingTimetable) {
+        await storage.deleteTimetableEntry(entry.id);
+      }
+
+      // 3. 과목 생성 (고1 공통과목)
+      const subjectData = [
+        { name: "국어", color: "#ef4444", icon: "book" },
+        { name: "수학", color: "#3b82f6", icon: "calculator" },
+        { name: "영어", color: "#22c55e", icon: "globe" },
+        { name: "통합사회", color: "#f59e0b", icon: "users" },
+        { name: "통합과학", color: "#8b5cf6", icon: "flask-conical" },
+        { name: "한국사", color: "#ec4899", icon: "landmark" },
+        { name: "체육", color: "#14b8a6", icon: "dumbbell" },
+        { name: "음악", color: "#6366f1", icon: "music" },
+        { name: "미술", color: "#f97316", icon: "palette" },
+        { name: "정보", color: "#06b6d4", icon: "laptop" },
+      ];
+
+      const createdSubjects: { id: string; name: string; color: string }[] = [];
+      for (const subject of subjectData) {
+        const created = await storage.createSubject({
+          userId,
+          name: subject.name,
+          color: subject.color,
+          icon: subject.icon,
+        });
+        createdSubjects.push({ id: created.id, name: subject.name, color: subject.color! });
+      }
+
+      // 과목 ID 매핑
+      const subjectMap = new Map(createdSubjects.map(s => [s.name, s.id]));
+
+      // 4. 시간표 생성 (고등학교 템플릿 기반)
+      const timetableData = [
+        // 월요일 (dayOfWeek: 1)
+        { day: 1, period: 1, subject: "국어", start: "09:00", end: "09:50" },
+        { day: 1, period: 2, subject: "수학", start: "10:00", end: "10:50" },
+        { day: 1, period: 3, subject: "영어", start: "11:00", end: "11:50" },
+        { day: 1, period: 4, subject: "통합사회", start: "12:40", end: "13:30" },
+        { day: 1, period: 5, subject: "통합과학", start: "13:40", end: "14:30" },
+        { day: 1, period: 6, subject: "한국사", start: "14:40", end: "15:30" },
+        { day: 1, period: 7, subject: "체육", start: "15:40", end: "16:30" },
+        // 화요일 (dayOfWeek: 2)
+        { day: 2, period: 1, subject: "수학", start: "09:00", end: "09:50" },
+        { day: 2, period: 2, subject: "국어", start: "10:00", end: "10:50" },
+        { day: 2, period: 3, subject: "통합과학", start: "11:00", end: "11:50" },
+        { day: 2, period: 4, subject: "영어", start: "12:40", end: "13:30" },
+        { day: 2, period: 5, subject: "통합사회", start: "13:40", end: "14:30" },
+        { day: 2, period: 6, subject: "음악", start: "14:40", end: "15:30" },
+        { day: 2, period: 7, subject: "정보", start: "15:40", end: "16:30" },
+        // 수요일 (dayOfWeek: 3)
+        { day: 3, period: 1, subject: "영어", start: "09:00", end: "09:50" },
+        { day: 3, period: 2, subject: "수학", start: "10:00", end: "10:50" },
+        { day: 3, period: 3, subject: "국어", start: "11:00", end: "11:50" },
+        { day: 3, period: 4, subject: "한국사", start: "12:40", end: "13:30" },
+        { day: 3, period: 5, subject: "통합과학", start: "13:40", end: "14:30" },
+        { day: 3, period: 6, subject: "통합사회", start: "14:40", end: "15:30" },
+        { day: 3, period: 7, subject: "미술", start: "15:40", end: "16:30" },
+        // 목요일 (dayOfWeek: 4)
+        { day: 4, period: 1, subject: "통합과학", start: "09:00", end: "09:50" },
+        { day: 4, period: 2, subject: "영어", start: "10:00", end: "10:50" },
+        { day: 4, period: 3, subject: "수학", start: "11:00", end: "11:50" },
+        { day: 4, period: 4, subject: "국어", start: "12:40", end: "13:30" },
+        { day: 4, period: 5, subject: "체육", start: "13:40", end: "14:30" },
+        { day: 4, period: 6, subject: "정보", start: "14:40", end: "15:30" },
+        { day: 4, period: 7, subject: "한국사", start: "15:40", end: "16:30" },
+        // 금요일 (dayOfWeek: 5)
+        { day: 5, period: 1, subject: "수학", start: "09:00", end: "09:50" },
+        { day: 5, period: 2, subject: "국어", start: "10:00", end: "10:50" },
+        { day: 5, period: 3, subject: "영어", start: "11:00", end: "11:50" },
+        { day: 5, period: 4, subject: "통합사회", start: "12:40", end: "13:30" },
+        { day: 5, period: 5, subject: "통합과학", start: "13:40", end: "14:30" },
+        { day: 5, period: 6, subject: "음악", start: "14:40", end: "15:30" },
+        { day: 5, period: 7, subject: "미술", start: "15:40", end: "16:30" },
+      ];
+
+      for (const entry of timetableData) {
+        const subjectId = subjectMap.get(entry.subject);
+        if (subjectId) {
+          await storage.createTimetableEntry({
+            userId,
+            subjectId,
+            dayOfWeek: entry.day,
+            period: entry.period,
+            startTime: entry.start,
+            endTime: entry.end,
+            room: `${entry.period}반 교실`,
+          });
+        }
+      }
+
+      // 5. 할 일 (Todo) 생성
+      const todoData = [
+        { subject: "국어", title: "문학 작품 감상문 작성", desc: "현진건 '운수 좋은 날' 감상문 A4 2장", due: 2, priority: "high" },
+        { subject: "수학", title: "수학 문제집 풀기", desc: "수학의 정석 p.45~60 예제 문제", due: 1, priority: "high" },
+        { subject: "영어", title: "영어 단어 암기", desc: "Unit 5 단어 50개 암기", due: 3, priority: "medium" },
+        { subject: "통합사회", title: "사회 탐구 보고서", desc: "지역사회 환경 문제 조사 보고서", due: 5, priority: "medium" },
+        { subject: "통합과학", title: "과학 실험 보고서", desc: "화학 반응 실험 결과 정리", due: 4, priority: "high" },
+        { subject: "한국사", title: "한국사 연표 정리", desc: "조선시대 주요 사건 연표", due: 7, priority: "low" },
+        { subject: "정보", title: "파이썬 코딩 과제", desc: "반복문을 활용한 프로그램 작성", due: 6, priority: "medium" },
+        { subject: "수학", title: "수학 익힘책 풀기", desc: "이차함수 단원 문제 풀이", due: 3, priority: "medium" },
+        { subject: "영어", title: "영어 에세이 작성", desc: "My Future Dream 주제 에세이", due: 8, priority: "medium" },
+        { subject: "국어", title: "고전문학 정리", desc: "시조와 가사 특징 정리 노트", due: 10, priority: "low" },
+      ];
+
+      for (const todo of todoData) {
+        const subjectId = subjectMap.get(todo.subject);
+        const dueDate = new Date(now);
+        dueDate.setDate(dueDate.getDate() + todo.due);
+        
+        await storage.createTodo({
+          userId,
+          subjectId: subjectId || null,
+          title: todo.title,
+          description: todo.desc,
+          dueDate: dueDate.toISOString().split("T")[0],
+          priority: todo.priority as "high" | "medium" | "low",
+          isCompleted: 0,
+        });
+      }
+
+      // 6. 학습 기록 생성 (최근 7일간)
+      const studyRecordData = [
+        { subject: "국어", duration: 60, notes: "현대시 분석 학습", rating: 4 },
+        { subject: "수학", duration: 90, notes: "이차방정식 문제 풀이", rating: 5 },
+        { subject: "영어", duration: 45, notes: "문법 정리 및 독해", rating: 3 },
+        { subject: "통합과학", duration: 75, notes: "화학 반응식 학습", rating: 4 },
+        { subject: "통합사회", duration: 50, notes: "민주주의 발전 과정", rating: 4 },
+        { subject: "한국사", duration: 40, notes: "조선 후기 정치", rating: 3 },
+        { subject: "수학", duration: 120, notes: "함수 그래프 그리기", rating: 5 },
+      ];
+
+      for (let i = 0; i < 7; i++) {
+        const recordDate = new Date(now);
+        recordDate.setDate(recordDate.getDate() - i);
+        const dateStr = recordDate.toISOString().split("T")[0];
+        
+        const record = studyRecordData[i % studyRecordData.length];
+        const subjectId = subjectMap.get(record.subject);
+        
+        if (subjectId) {
+          const startHour = 16 + Math.floor(Math.random() * 3);
+          const startTime = `${startHour}:00`;
+          const endHour = startHour + Math.floor(record.duration / 60);
+          const endMinutes = record.duration % 60;
+          const endTime = `${endHour}:${endMinutes.toString().padStart(2, "0")}`;
+          
+          await storage.createRecord({
+            userId,
+            subjectId,
+            studyDate: dateStr,
+            startTime,
+            endTime,
+            duration: record.duration,
+            notes: record.notes,
+            rating: record.rating,
+          });
+        }
+      }
+
+      // 7. 캘린더 일정 생성
+      const calendarEvents = [
+        { title: "1학기 중간고사", category: "시험", daysFromNow: 14, color: "#ef4444", isAllDay: 1 },
+        { title: "영어 듣기평가", category: "시험", daysFromNow: 7, color: "#3b82f6", isAllDay: 1 },
+        { title: "과학 탐구대회", category: "대회", daysFromNow: 21, color: "#22c55e", isAllDay: 1 },
+        { title: "학교 체육대회", category: "행사", daysFromNow: 30, color: "#f59e0b", isAllDay: 1 },
+        { title: "수학 경시대회 접수 마감", category: "마감", daysFromNow: 10, color: "#8b5cf6", isAllDay: 1 },
+        { title: "진로체험의 날", category: "행사", daysFromNow: 25, color: "#ec4899", isAllDay: 1 },
+        { title: "독서 토론 대회", category: "대회", daysFromNow: 18, color: "#14b8a6", isAllDay: 1 },
+        { title: "수학 스터디 그룹", category: "스터디", daysFromNow: 3, color: "#6366f1", isAllDay: 0, startTime: "16:00", endTime: "18:00" },
+        { title: "영어 회화 수업", category: "수업", daysFromNow: 5, color: "#f97316", isAllDay: 0, startTime: "14:00", endTime: "15:30" },
+      ];
+
+      for (const event of calendarEvents) {
+        const eventDate = new Date(now);
+        eventDate.setDate(eventDate.getDate() + event.daysFromNow);
+        
+        await storage.createCalendarTask({
+          userId,
+          title: event.title,
+          description: `${event.category} 일정`,
+          dueDate: eventDate.toISOString().split("T")[0],
+          startTime: event.startTime || null,
+          endTime: event.endTime || null,
+          category: event.category,
+          color: event.color,
+          isAllDay: event.isAllDay,
+          isRecurring: 0,
+          recurringRule: null,
+          recurringEndDate: null,
+        });
+      }
+
+      // 8. 학사일정 생성
+      const academicEvents = [
+        { title: "1학기 개학", type: "semester", startDate: `${currentYear}-03-04` },
+        { title: "1학기 중간고사", type: "exam", startDate: `${currentYear}-04-22`, endDate: `${currentYear}-04-26` },
+        { title: "1학기 기말고사", type: "exam", startDate: `${currentYear}-07-08`, endDate: `${currentYear}-07-12` },
+        { title: "여름방학", type: "vacation", startDate: `${currentYear}-07-20`, endDate: `${currentYear}-08-20` },
+        { title: "2학기 개학", type: "semester", startDate: `${currentYear}-08-21` },
+        { title: "2학기 중간고사", type: "exam", startDate: `${currentYear}-10-14`, endDate: `${currentYear}-10-18` },
+        { title: "수능", type: "exam", startDate: `${currentYear}-11-14` },
+        { title: "2학기 기말고사", type: "exam", startDate: `${currentYear}-12-09`, endDate: `${currentYear}-12-13` },
+        { title: "겨울방학", type: "vacation", startDate: `${currentYear}-12-24`, endDate: `${currentYear + 1}-02-28` },
+        { title: "체육대회", type: "event", startDate: `${currentYear}-05-15` },
+        { title: "수학여행", type: "event", startDate: `${currentYear}-09-25`, endDate: `${currentYear}-09-27` },
+        { title: "축제", type: "event", startDate: `${currentYear}-10-25` },
+      ];
+
+      for (const event of academicEvents) {
+        await storage.createAcademicEvent({
+          userId,
+          title: event.title,
+          eventType: event.type,
+          startDate: event.startDate,
+          endDate: event.endDate || null,
+          description: null,
+        });
+      }
+
+      // 9. 메타인지 체크 생성
+      const metacognitionData = [
+        { 
+          subject: "수학", 
+          concept: "이차함수의 그래프", 
+          chapter: "이차함수", 
+          predicted: 4, 
+          actual: 3,
+          checkType: "quiz",
+          studyMethod: "문제풀이",
+          questions: [
+            { difficulty: "하" as const, prompt: "이차함수 y = x^2의 꼭짓점은?", format: "short-answer" as const, answerKey: "(0, 0)", explanation: "y = x^2는 원점을 꼭짓점으로 하는 포물선입니다." },
+            { difficulty: "중" as const, prompt: "y = (x-2)^2 + 3의 꼭짓점은?", format: "short-answer" as const, answerKey: "(2, 3)" },
+            { difficulty: "상" as const, prompt: "y = -2x^2 + 8x - 5의 최댓값은?", format: "short-answer" as const, answerKey: "3", explanation: "완전제곱식으로 변환하여 풀이" },
+          ],
+          isVerified: 1,
+        },
+        {
+          subject: "영어",
+          concept: "관계대명사",
+          chapter: "문법",
+          predicted: 3,
+          actual: 4,
+          checkType: "self-check",
+          studyMethod: "개념정리",
+          questions: [
+            { difficulty: "하" as const, prompt: "This is the book ___ I bought.", format: "multiple-choice" as const, options: ["who", "which", "whom", "whose"], answerKey: "which" },
+            { difficulty: "중" as const, prompt: "관계대명사 that을 쓸 수 없는 경우는?", format: "short-answer" as const, answerKey: "콤마 뒤에서는 that 사용 불가" },
+          ],
+          isVerified: 1,
+        },
+        {
+          subject: "국어",
+          concept: "현대시의 표현법",
+          chapter: "문학",
+          predicted: 4,
+          actual: null,
+          checkType: "self-check",
+          studyMethod: "강의듣기",
+          questions: [
+            { difficulty: "하" as const, prompt: "'구름에 달 가듯이'에서 사용된 표현법은?", format: "short-answer" as const, answerKey: "직유법" },
+            { difficulty: "중" as const, prompt: "역설법과 반어법의 차이점을 설명하시오.", format: "short-answer" as const, answerKey: "역설법은 모순된 표현에 진리가 담김, 반어법은 의도와 반대로 표현" },
+          ],
+          isVerified: 0,
+        },
+        {
+          subject: "통합과학",
+          concept: "화학 반응식",
+          chapter: "물질의 변화",
+          predicted: 3,
+          actual: 3,
+          checkType: "practice",
+          studyMethod: "인출연습",
+          questions: [
+            { difficulty: "하" as const, prompt: "물의 화학식은?", format: "short-answer" as const, answerKey: "H2O" },
+            { difficulty: "중" as const, prompt: "2H2 + O2 → 2H2O에서 계수가 의미하는 것은?", format: "short-answer" as const, answerKey: "분자 수의 비율" },
+          ],
+          isVerified: 1,
+        },
+      ];
+
+      for (const check of metacognitionData) {
+        const subjectId = subjectMap.get(check.subject);
+        const createdDate = new Date(now);
+        createdDate.setDate(createdDate.getDate() - Math.floor(Math.random() * 7));
+        
+        await storage.createMetacognitionCheck({
+          userId,
+          subjectId: subjectId || null,
+          conceptName: check.concept,
+          chapter: check.chapter,
+          predictedScore: check.predicted,
+          actualScore: check.actual,
+          checkType: check.checkType,
+          studyMethod: check.studyMethod,
+          questions: check.questions,
+          isVerified: check.isVerified,
+          questionCount: check.questions.length,
+          correctCount: check.actual ? Math.round((check.actual / 5) * check.questions.length) : null,
+          reflection: null,
+          nextAction: null,
+        });
+      }
+
+      // 10. 사용자 테스트 결과 생성 (학습 스타일 등)
+      await storage.upsertUserTestResult({
+        userId,
+        animalType1: "owl",
+        animalType2: "eagle",
+        learningStyle: "visual",
+        mbtiType: "INTJ",
+        visualScore: 35,
+        auditoryScore: 20,
+        kinestheticScore: 15,
+        readingScore: 30,
+        completedAt: new Date().toISOString(),
+      });
+
+      res.json({
+        success: true,
+        message: "고등학교 1학년 학생 기준 가상 데이터가 생성되었습니다.",
+        summary: {
+          subjects: createdSubjects.length,
+          timetableEntries: timetableData.length,
+          todos: todoData.length,
+          studyRecords: 7,
+          calendarEvents: calendarEvents.length,
+          academicEvents: academicEvents.length,
+          metacognitionChecks: metacognitionData.length,
+        },
+      });
+
+    } catch (error) {
+      console.error("Demo data generation error:", error);
+      res.status(500).json({ error: "가상 데이터 생성에 실패했습니다." });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }

@@ -175,6 +175,34 @@ export default function Home() {
     },
   });
 
+  const generateDemoDataMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/generate-demo-data", {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/timetable"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/study-todos"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/study-records"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/calendar-tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/academic-events"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/settings"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/user-test-result"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/metacognition-checks"] });
+      toast({
+        title: "부스 데모 데이터 생성 완료",
+        description: "고등학교 1학년 기준 가상 데이터가 생성되었습니다.",
+      });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "데모 데이터 생성 실패",
+        description: error.message || "오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
   const toggleSubjectSelection = (subjectId: string) => {
     const newSelection = new Set(selectedSubjectIds);
     if (newSelection.has(subjectId)) {
@@ -480,6 +508,15 @@ export default function Home() {
                 >
                   <RefreshCw className="h-4 w-4 mr-2" />
                   플래너 초기화
+                </Button>
+                <Button 
+                  variant="secondary" 
+                  onClick={() => generateDemoDataMutation.mutate()}
+                  disabled={generateDemoDataMutation.isPending}
+                  data-testid="button-generate-demo-data"
+                >
+                  <Sparkles className="h-4 w-4 mr-2" />
+                  {generateDemoDataMutation.isPending ? "생성 중..." : "부스 데모 데이터"}
                 </Button>
               </div>
 
