@@ -105,11 +105,15 @@ export default function Settings() {
 
   const [schoolLevel, setSchoolLevel] = useState("high");
   const [grade, setGrade] = useState(1);
+  const [schoolRegion, setSchoolRegion] = useState("");
+  const [schoolName, setSchoolName] = useState("");
 
   useEffect(() => {
     if (settings) {
       setSchoolLevel(settings.schoolLevel || "high");
       setGrade(settings.grade || 1);
+      setSchoolRegion(settings.schoolRegion || "");
+      setSchoolName(settings.schoolName || "");
     }
   }, [settings]);
 
@@ -342,6 +346,8 @@ export default function Settings() {
     updateSettingsMutation.mutate({
       schoolLevel,
       grade,
+      schoolRegion: schoolRegion || null,
+      schoolName: schoolName || null,
     });
   };
 
@@ -476,6 +482,44 @@ export default function Settings() {
                   </Select>
                 </div>
 
+                <div className="space-y-2">
+                  <Label htmlFor="schoolRegion">지역</Label>
+                  <Select value={schoolRegion} onValueChange={setSchoolRegion}>
+                    <SelectTrigger id="schoolRegion" data-testid="select-school-region">
+                      <SelectValue placeholder="지역 선택" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="B10">서울</SelectItem>
+                      <SelectItem value="C10">부산</SelectItem>
+                      <SelectItem value="D10">대구</SelectItem>
+                      <SelectItem value="E10">인천</SelectItem>
+                      <SelectItem value="F10">광주</SelectItem>
+                      <SelectItem value="G10">대전</SelectItem>
+                      <SelectItem value="H10">울산</SelectItem>
+                      <SelectItem value="I10">세종</SelectItem>
+                      <SelectItem value="J10">경기</SelectItem>
+                      <SelectItem value="K10">강원</SelectItem>
+                      <SelectItem value="M10">충북</SelectItem>
+                      <SelectItem value="N10">충남</SelectItem>
+                      <SelectItem value="P10">전북</SelectItem>
+                      <SelectItem value="Q10">전남</SelectItem>
+                      <SelectItem value="R10">경북</SelectItem>
+                      <SelectItem value="S10">경남</SelectItem>
+                      <SelectItem value="T10">제주</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="schoolName">학교명</Label>
+                  <Input
+                    id="schoolName"
+                    placeholder="학교명을 입력하세요"
+                    value={schoolName}
+                    onChange={(e) => setSchoolName(e.target.value)}
+                    data-testid="input-school-name"
+                  />
+                </div>
               </div>
 
               <Button 

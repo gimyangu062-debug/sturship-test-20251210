@@ -143,10 +143,8 @@ export const userSettings = pgTable("user_settings", {
   userId: varchar("user_id").notNull().unique(),
   schoolLevel: text("school_level").default("high"),
   grade: integer("grade").default(1),
-  semester: text("semester").default("2025-1"),
-  academicYear: text("academic_year").default("2025"),
-  semesterStart: text("semester_start"),
-  semesterEnd: text("semester_end"),
+  schoolRegion: text("school_region"),
+  schoolName: text("school_name"),
   updatedAt: text("updated_at").notNull(),
 });
 
