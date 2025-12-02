@@ -3922,7 +3922,6 @@ ${studySummary}
       const isSemester2 = nowMonth >= 9 || nowMonth <= 2; // 9월~2월은 2학기
       
       const calendarEvents = isSemester2 ? [
-        { title: "2학기 기말고사", category: "시험", daysFromNow: 7, color: "#ef4444", isAllDay: 1 },
         { title: "겨울방학 시작", category: "행사", daysFromNow: 22, color: "#3b82f6", isAllDay: 1 },
         { title: "영어 듣기평가", category: "시험", daysFromNow: 5, color: "#3b82f6", isAllDay: 1 },
         { title: "진로 상담 주간", category: "행사", daysFromNow: 10, color: "#22c55e", isAllDay: 1 },
@@ -3932,7 +3931,6 @@ ${studySummary}
         { title: "방학 계획 세우기", category: "플래너", daysFromNow: 15, color: "#14b8a6", isAllDay: 1 },
         { title: "학기말 성적 확인", category: "행사", daysFromNow: 18, color: "#ec4899", isAllDay: 1 },
       ] : [
-        { title: "1학기 중간고사", category: "시험", daysFromNow: 14, color: "#ef4444", isAllDay: 1 },
         { title: "영어 듣기평가", category: "시험", daysFromNow: 7, color: "#3b82f6", isAllDay: 1 },
         { title: "과학 탐구대회", category: "대회", daysFromNow: 21, color: "#22c55e", isAllDay: 1 },
         { title: "학교 체육대회", category: "행사", daysFromNow: 30, color: "#f59e0b", isAllDay: 1 },
@@ -3942,6 +3940,37 @@ ${studySummary}
         { title: "수학 스터디 그룹", category: "스터디", daysFromNow: 3, color: "#6366f1", isAllDay: 0, startTime: "16:00", endTime: "18:00" },
         { title: "영어 회화 수업", category: "수업", daysFromNow: 5, color: "#f97316", isAllDay: 0, startTime: "14:00", endTime: "15:30" },
       ];
+      
+      // 시험 기간을 캘린더에 추가 (각 날짜별로)
+      const examPeriods = isSemester2 ? [
+        { title: "2학기 기말고사", startDate: `${currentYear}-12-09`, endDate: `${currentYear}-12-13`, color: "#ef4444" },
+      ] : [
+        { title: "1학기 중간고사", startDate: `${currentYear}-04-22`, endDate: `${currentYear}-04-26`, color: "#ef4444" },
+      ];
+      
+      for (const exam of examPeriods) {
+        const start = new Date(exam.startDate);
+        const end = new Date(exam.endDate);
+        let dayNum = 1;
+        for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
+          const totalDays = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+          await storage.createCalendarTask({
+            userId,
+            title: `${exam.title} (${dayNum}/${totalDays}일차)`,
+            description: `시험 기간`,
+            dueDate: d.toISOString().split("T")[0],
+            startTime: null,
+            endTime: null,
+            category: "시험",
+            color: exam.color,
+            isAllDay: 1,
+            isRecurring: 0,
+            recurringRule: null,
+            recurringEndDate: null,
+          });
+          dayNum++;
+        }
+      }
 
       for (const event of calendarEvents) {
         const eventDate = new Date(now);
