@@ -627,10 +627,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
           userId,
           schoolLevel: "high",
           grade: 1,
-          semester: "2025-1",
-          academicYear: "2025",
-          semesterStart: null,
-          semesterEnd: null,
+          schoolRegion: null,
+          schoolName: null,
         });
       }
       res.json(settings);
@@ -645,12 +643,61 @@ export async function registerRoutes(app: Express): Promise<Server> {
       const validated = insertUserSettingsSchema.parse({
         ...req.body,
         userId,
+        updatedAt: new Date().toISOString(),
       });
       const settings = await storage.upsertUserSettings(validated);
       res.json(settings);
     } catch (error) {
       console.error("Error updating settings:", error);
       res.status(400).json({ error: "Invalid request data" });
+    }
+  });
+
+  // School Search API (NEIS)
+  app.get("/api/schools/search", async (req, res) => {
+    try {
+      const { region, keyword } = req.query;
+      if (!keyword || typeof keyword !== 'string' || keyword.length < 2) {
+        return res.json([]);
+      }
+
+      const neisApiKey = process.env.NEIS_API_KEY;
+      
+      const params = new URLSearchParams({
+        Type: 'json',
+        pIndex: '1',
+        pSize: '20',
+        SCHUL_NM: keyword,
+      });
+
+      if (neisApiKey) {
+        params.append('KEY', neisApiKey);
+      }
+
+      if (region && typeof region === 'string') {
+        params.append('ATPT_OFCDC_SC_CODE', region);
+      }
+
+      const url = `https://open.neis.go.kr/hub/schoolInfo?${params.toString()}`;
+      const response = await fetch(url);
+      const data = await response.json();
+
+      if (data.schoolInfo && data.schoolInfo[1]?.row) {
+        const schools = data.schoolInfo[1].row.map((school: any) => ({
+          code: school.SD_SCHUL_CODE,
+          name: school.SCHUL_NM,
+          address: school.ORG_RDNMA,
+          region: school.ATPT_OFCDC_SC_CODE,
+          regionName: school.ATPT_OFCDC_SC_NM,
+          schoolLevel: school.SCHUL_KND_SC_NM,
+        }));
+        res.json(schools);
+      } else {
+        res.json([]);
+      }
+    } catch (error) {
+      console.error("Error searching schools:", error);
+      res.json([]);
     }
   });
 

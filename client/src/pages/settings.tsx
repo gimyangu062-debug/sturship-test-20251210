@@ -107,6 +107,10 @@ export default function Settings() {
   const [grade, setGrade] = useState(1);
   const [schoolRegion, setSchoolRegion] = useState("");
   const [schoolName, setSchoolName] = useState("");
+  const [schoolSearch, setSchoolSearch] = useState("");
+  const [schoolSearchResults, setSchoolSearchResults] = useState<Array<{code: string; name: string; address: string; region: string; regionName: string; schoolLevel: string}>>([]);
+  const [isSearching, setIsSearching] = useState(false);
+  const [showSearchResults, setShowSearchResults] = useState(false);
 
   useEffect(() => {
     if (settings) {
@@ -114,6 +118,7 @@ export default function Settings() {
       setGrade(settings.grade || 1);
       setSchoolRegion(settings.schoolRegion || "");
       setSchoolName(settings.schoolName || "");
+      setSchoolSearch(settings.schoolName || "");
     }
   }, [settings]);
 
@@ -351,6 +356,41 @@ export default function Settings() {
     });
   };
 
+  const handleSchoolSearch = async (keyword: string) => {
+    setSchoolSearch(keyword);
+    if (keyword.length < 2) {
+      setSchoolSearchResults([]);
+      setShowSearchResults(false);
+      return;
+    }
+
+    setIsSearching(true);
+    try {
+      const params = new URLSearchParams({ keyword });
+      if (schoolRegion) {
+        params.append('region', schoolRegion);
+      }
+      const response = await fetch(`/api/schools/search?${params.toString()}`);
+      const data = await response.json();
+      setSchoolSearchResults(data);
+      setShowSearchResults(data.length > 0);
+    } catch (error) {
+      console.error("Error searching schools:", error);
+      setSchoolSearchResults([]);
+    } finally {
+      setIsSearching(false);
+    }
+  };
+
+  const handleSelectSchool = (school: {code: string; name: string; address: string; region: string; regionName: string}) => {
+    setSchoolName(school.name);
+    setSchoolSearch(school.name);
+    if (!schoolRegion && school.region) {
+      setSchoolRegion(school.region);
+    }
+    setShowSearchResults(false);
+  };
+
   const handleSchoolLevelChange = (value: string) => {
     setSchoolLevel(value);
     const newGrades = schoolLevelOptions.find(opt => opt.value === value)?.grades || [1];
@@ -510,15 +550,52 @@ export default function Settings() {
                   </Select>
                 </div>
 
-                <div className="space-y-2">
+                <div className="space-y-2 relative">
                   <Label htmlFor="schoolName">학교명</Label>
-                  <Input
-                    id="schoolName"
-                    placeholder="학교명을 입력하세요"
-                    value={schoolName}
-                    onChange={(e) => setSchoolName(e.target.value)}
-                    data-testid="input-school-name"
-                  />
+                  <div className="relative">
+                    <Input
+                      id="schoolName"
+                      placeholder="학교명을 검색하세요 (2글자 이상)"
+                      value={schoolSearch || schoolName}
+                      onChange={(e) => {
+                        handleSchoolSearch(e.target.value);
+                        if (e.target.value !== schoolName) {
+                          setSchoolName(e.target.value);
+                        }
+                      }}
+                      onFocus={() => {
+                        if (schoolSearchResults.length > 0) {
+                          setShowSearchResults(true);
+                        }
+                      }}
+                      data-testid="input-school-name"
+                    />
+                    {isSearching && (
+                      <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                        <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
+                      </div>
+                    )}
+                  </div>
+                  {showSearchResults && schoolSearchResults.length > 0 && (
+                    <div className="absolute z-50 w-full mt-1 bg-background border rounded-md shadow-lg max-h-60 overflow-auto">
+                      {schoolSearchResults.map((school, index) => (
+                        <button
+                          key={`${school.code}-${index}`}
+                          type="button"
+                          className="w-full px-3 py-2 text-left hover-elevate flex flex-col gap-0.5 border-b last:border-b-0"
+                          onClick={() => handleSelectSchool(school)}
+                          data-testid={`school-result-${index}`}
+                        >
+                          <span className="font-medium">{school.name}</span>
+                          <span className="text-xs text-muted-foreground">{school.address}</span>
+                          <div className="flex gap-2 text-xs">
+                            <Badge variant="secondary" className="text-xs">{school.regionName}</Badge>
+                            <Badge variant="outline" className="text-xs">{school.schoolLevel}</Badge>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
 
