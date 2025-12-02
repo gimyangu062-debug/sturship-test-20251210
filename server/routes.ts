@@ -3683,6 +3683,26 @@ ${studySummary}
         await storage.deleteTimetableEntry(entry.id);
       }
 
+      const existingDailyPlans = await storage.getDailyPlansByUser(userId);
+      for (const plan of existingDailyPlans) {
+        await storage.deleteDailyPlan(plan.id);
+      }
+
+      const existingTimeBlocks = await storage.getTimeBlocksByUser(userId);
+      for (const block of existingTimeBlocks) {
+        await storage.deleteTimeBlock(block.id);
+      }
+
+      const existingReflections = await storage.getReflectionsByUser(userId);
+      for (const reflection of existingReflections) {
+        await storage.deleteReflection(reflection.id);
+      }
+
+      const existingReviewSchedules = await storage.getReviewSchedulesByUser(userId);
+      for (const schedule of existingReviewSchedules) {
+        await storage.deleteReviewSchedule(schedule.id);
+      }
+
       // 3. 과목 생성 (고1 공통과목)
       const subjectData = [
         { name: "국어", color: "#ef4444", icon: "book" },
@@ -3997,6 +4017,170 @@ ${studySummary}
         completedAt: new Date().toISOString(),
       });
 
+      // 11. 일일 계획 (Daily Plans) 생성 - 최근 7일
+      const dailyPlanIds: string[] = [];
+      for (let i = 0; i < 7; i++) {
+        const planDate = new Date(now);
+        planDate.setDate(planDate.getDate() - i);
+        const dateStr = planDate.toISOString().split("T")[0];
+        
+        const plan = await storage.createDailyPlan({
+          userId,
+          planDate: dateStr,
+          top3Tasks: [
+            { task: "수학 문제집 풀기", completed: i > 0 },
+            { task: "영어 단어 암기", completed: i > 1 },
+            { task: "국어 독해 연습", completed: i > 2 },
+          ],
+          bufferStart: "21:00",
+          bufferEnd: "22:00",
+          bufferNote: "여유 시간 - 복습 또는 휴식",
+        });
+        dailyPlanIds.push(plan.id);
+      }
+
+      // 12. 시간 블록 (Time Blocks) 생성 - 일일 학습 활동
+      const timeBlockTemplates = [
+        { subject: "수학", title: "수학 문제 풀이", mission: "이차함수 예제 10문제 풀기", start: "16:00", end: "17:00" },
+        { subject: "영어", title: "영어 단어 암기", mission: "Unit 5 단어 25개 암기", start: "17:10", end: "17:50" },
+        { subject: "국어", title: "국어 독해 연습", mission: "비문학 지문 2개 풀이", start: "18:00", end: "18:50" },
+        { subject: "통합과학", title: "과학 개념 정리", mission: "화학 반응식 암기", start: "19:30", end: "20:20" },
+        { subject: "한국사", title: "한국사 연표 학습", mission: "조선 전기 주요 사건 정리", start: "20:30", end: "21:00" },
+      ];
+
+      let timeBlockCount = 0;
+      for (let i = 0; i < 7; i++) {
+        const blockDate = new Date(now);
+        blockDate.setDate(blockDate.getDate() - i);
+        const dateStr = blockDate.toISOString().split("T")[0];
+        
+        for (const template of timeBlockTemplates) {
+          const subjectId = subjectMap.get(template.subject);
+          if (subjectId) {
+            await storage.createTimeBlock({
+              userId,
+              dailyPlanId: dailyPlanIds[i] || null,
+              subjectId,
+              blockDate: dateStr,
+              startTime: template.start,
+              endTime: template.end,
+              title: template.title,
+              mission: template.mission,
+              isBuffer: 0,
+              isCompleted: i > 0 ? 1 : 0,
+              strategyType: ["분산학습", "인출연습", "정교화"][timeBlockCount % 3],
+              strategyLevel: Math.floor(Math.random() * 3) + 1,
+              learningStyleType: "visual",
+            });
+            timeBlockCount++;
+          }
+        }
+      }
+
+      // 13. 주간 학습 내용 (Weekly Contents) 생성
+      const weeklyContentData = [
+        { subject: "국어", week: 1, title: "현대시의 이해", content: "현대시 감상법과 주요 시인 분석", objectives: "현대시의 특징을 이해하고 감상할 수 있다" },
+        { subject: "국어", week: 2, title: "문학의 갈래", content: "서사, 서정, 극문학의 특징", objectives: "문학 갈래별 특성을 구분할 수 있다" },
+        { subject: "수학", week: 1, title: "이차함수의 그래프", content: "이차함수의 정의와 그래프 그리기", objectives: "이차함수의 그래프를 그릴 수 있다" },
+        { subject: "수학", week: 2, title: "이차함수의 최댓값과 최솟값", content: "완전제곱식을 이용한 최댓값/최솟값 구하기", objectives: "이차함수의 최대·최소를 구할 수 있다" },
+        { subject: "영어", week: 1, title: "관계대명사", content: "who, which, that의 용법", objectives: "관계대명사를 올바르게 사용할 수 있다" },
+        { subject: "영어", week: 2, title: "분사구문", content: "현재분사와 과거분사 구문", objectives: "분사구문을 해석하고 만들 수 있다" },
+        { subject: "통합과학", week: 1, title: "물질의 규칙성", content: "원소 주기율표와 화학 결합", objectives: "원소의 주기성을 이해할 수 있다" },
+        { subject: "통합과학", week: 2, title: "역학적 시스템", content: "힘과 운동의 법칙", objectives: "뉴턴의 운동 법칙을 적용할 수 있다" },
+        { subject: "통합사회", week: 1, title: "인권과 헌법", content: "기본권의 종류와 헌법의 의미", objectives: "기본권의 종류를 설명할 수 있다" },
+        { subject: "통합사회", week: 2, title: "시장경제와 금융", content: "시장의 원리와 금융상품", objectives: "시장경제의 원리를 이해할 수 있다" },
+        { subject: "한국사", week: 1, title: "조선의 건국", content: "조선 건국과 통치 체제", objectives: "조선의 건국 과정을 설명할 수 있다" },
+        { subject: "한국사", week: 2, title: "조선 전기 정치", content: "세종~성종 시대의 정치", objectives: "조선 전기 정치 발전을 이해할 수 있다" },
+      ];
+
+      let weeklyContentCount = 0;
+      for (const content of weeklyContentData) {
+        const subjectId = subjectMap.get(content.subject);
+        if (subjectId) {
+          await storage.createWeeklyContent({
+            subjectId,
+            semester: "1학기",
+            week: content.week,
+            weekLabel: `${content.week}주차`,
+            dateRange: content.week === 1 ? "3/4 - 3/8" : "3/11 - 3/15",
+            title: content.title,
+            content: content.content,
+            objectives: content.objectives,
+            resources: "교과서, 학습지",
+          });
+          weeklyContentCount++;
+        }
+      }
+
+      // 14. 학습 회고 (Reflections) 생성 - 일일/주간
+      const reflectionData = [
+        { type: "daily", daysAgo: 1, good: "수학 문제 풀이에 집중했다", improve: "영어 단어 암기 시간이 부족했다", tomorrow: "영어 학습 시간을 늘리자" },
+        { type: "daily", daysAgo: 2, good: "계획한 시간에 맞춰 공부했다", improve: "과학 개념 이해가 어려웠다", tomorrow: "과학 개념을 다시 정리하자" },
+        { type: "daily", daysAgo: 3, good: "국어 독해 실력이 늘었다", improve: "집중력이 떨어지는 시간이 있었다", tomorrow: "휴식 시간을 적절히 배분하자" },
+        { type: "weekly", daysAgo: 7, good: "전체적으로 계획을 잘 따랐다", improve: "주말 학습량이 부족했다", tomorrow: "주말 학습 계획을 세우자", weekNum: 1 },
+        { type: "weekly", daysAgo: 14, good: "과학 성적이 향상됐다", improve: "역사 암기가 부족했다", tomorrow: "역사 연표 정리를 시작하자", weekNum: 2 },
+      ];
+
+      let reflectionCount = 0;
+      for (const ref of reflectionData) {
+        const refDate = new Date(now);
+        refDate.setDate(refDate.getDate() - ref.daysAgo);
+        const dateStr = refDate.toISOString().split("T")[0];
+        
+        await storage.createReflection({
+          userId,
+          reflectionType: ref.type,
+          reflectionDate: dateStr,
+          weekNumber: ref.weekNum || null,
+          goodPoints: ref.good,
+          improvements: ref.improve,
+          tomorrowChanges: ref.tomorrow,
+          bestMethod: ref.type === "weekly" ? "분산학습과 인출연습 병행" : null,
+          timeWasters: ref.type === "weekly" ? "스마트폰 사용" : null,
+          insights: ref.type === "weekly" ? "규칙적인 학습 습관이 중요하다" : null,
+        });
+        reflectionCount++;
+      }
+
+      // 15. 분산 복습 (Review Schedules) 생성 - 중간/기말고사 대비
+      const reviewScheduleData = [
+        { subject: "수학", original: "이차함수", reviewType: "1일 후 복습", daysFromOriginal: 1, daysFromNow: 1 },
+        { subject: "수학", original: "이차함수", reviewType: "3일 후 복습", daysFromOriginal: 3, daysFromNow: 3 },
+        { subject: "수학", original: "이차함수", reviewType: "7일 후 복습", daysFromOriginal: 7, daysFromNow: 7 },
+        { subject: "영어", original: "관계대명사", reviewType: "1일 후 복습", daysFromOriginal: 1, daysFromNow: 2 },
+        { subject: "영어", original: "관계대명사", reviewType: "3일 후 복습", daysFromOriginal: 3, daysFromNow: 4 },
+        { subject: "국어", original: "현대시의 표현법", reviewType: "1일 후 복습", daysFromOriginal: 1, daysFromNow: 1 },
+        { subject: "국어", original: "현대시의 표현법", reviewType: "7일 후 복습", daysFromOriginal: 7, daysFromNow: 5 },
+        { subject: "통합과학", original: "화학 반응식", reviewType: "1일 후 복습", daysFromOriginal: 1, daysFromNow: 2 },
+        { subject: "통합과학", original: "화학 반응식", reviewType: "중간고사 대비", daysFromOriginal: 14, daysFromNow: 10 },
+        { subject: "한국사", original: "조선 건국", reviewType: "1일 후 복습", daysFromOriginal: 1, daysFromNow: 3 },
+        { subject: "한국사", original: "조선 건국", reviewType: "기말고사 대비", daysFromOriginal: 30, daysFromNow: 25 },
+        { subject: "통합사회", original: "인권과 헌법", reviewType: "중간고사 대비", daysFromOriginal: 14, daysFromNow: 12 },
+      ];
+
+      let reviewScheduleCount = 0;
+      for (const review of reviewScheduleData) {
+        const subjectId = subjectMap.get(review.subject);
+        const originalDate = new Date(now);
+        originalDate.setDate(originalDate.getDate() - review.daysFromOriginal);
+        const scheduledDate = new Date(now);
+        scheduledDate.setDate(scheduledDate.getDate() + review.daysFromNow);
+        
+        if (subjectId) {
+          await storage.createReviewSchedule({
+            userId,
+            subjectId,
+            originalDate: originalDate.toISOString().split("T")[0],
+            originalContent: review.original,
+            reviewType: review.reviewType,
+            scheduledDate: scheduledDate.toISOString().split("T")[0],
+            reviewContent: `${review.original} 복습하기`,
+            isCompleted: review.daysFromNow < 0 ? 1 : 0,
+          });
+          reviewScheduleCount++;
+        }
+      }
+
       res.json({
         success: true,
         message: "고등학교 1학년 학생 기준 가상 데이터가 생성되었습니다.",
@@ -4008,6 +4192,11 @@ ${studySummary}
           calendarEvents: calendarEvents.length,
           academicEvents: academicEvents.length,
           metacognitionChecks: metacognitionData.length,
+          dailyPlans: dailyPlanIds.length,
+          timeBlocks: timeBlockCount,
+          weeklyContents: weeklyContentCount,
+          reflections: reflectionCount,
+          reviewSchedules: reviewScheduleCount,
         },
       });
 

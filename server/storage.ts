@@ -239,17 +239,21 @@ export interface IStorage {
 
   // Weekly Contents
   getWeeklyContentsBySubject(subjectId: string): Promise<WeeklyContent[]>;
+  getWeeklyContentsBySubjects(subjectIds: string[]): Promise<WeeklyContent[]>;
   getWeeklyContentById(id: string): Promise<WeeklyContent | undefined>;
   createWeeklyContent(content: InsertWeeklyContent): Promise<WeeklyContent>;
   updateWeeklyContent(id: string, data: Partial<WeeklyContent>): Promise<WeeklyContent | undefined>;
   deleteWeeklyContent(id: string): Promise<boolean>;
 
   // Daily Plans
+  getDailyPlansByUser(userId: string): Promise<DailyPlan[]>;
   getDailyPlanByUserAndDate(userId: string, date: string): Promise<DailyPlan | undefined>;
   createDailyPlan(plan: InsertDailyPlan): Promise<DailyPlan>;
   updateDailyPlan(id: string, data: Partial<DailyPlan>): Promise<DailyPlan | undefined>;
+  deleteDailyPlan(id: string): Promise<boolean>;
 
   // Time Blocks
+  getTimeBlocksByUser(userId: string): Promise<TimeBlock[]>;
   getTimeBlocksByUserAndDate(userId: string, date: string): Promise<TimeBlock[]>;
   getTimeBlocksByUserAndDateRange(userId: string, startDate: string, endDate: string): Promise<TimeBlock[]>;
   getTimeBlockById(id: string): Promise<TimeBlock | undefined>;
@@ -262,6 +266,7 @@ export interface IStorage {
   getReflectionByUserAndDate(userId: string, date: string, type: string): Promise<Reflection | undefined>;
   createReflection(reflection: InsertReflection): Promise<Reflection>;
   updateReflection(id: string, data: Partial<Reflection>): Promise<Reflection | undefined>;
+  deleteReflection(id: string): Promise<boolean>;
 
   // Review Schedules
   getReviewSchedulesByUser(userId: string): Promise<ReviewSchedule[]>;
@@ -936,7 +941,15 @@ export class MemStorage implements IStorage {
     return this.weeklyContents.delete(id);
   }
 
+  // Weekly Contents (by subjects)
+  async getWeeklyContentsBySubjects(_subjectIds: string[]): Promise<WeeklyContent[]> {
+    return [];
+  }
+
   // Daily Plans (stub implementation)
+  async getDailyPlansByUser(_userId: string): Promise<DailyPlan[]> {
+    return [];
+  }
   async getDailyPlanByUserAndDate(_userId: string, _date: string): Promise<DailyPlan | undefined> {
     return undefined;
   }
@@ -946,8 +959,14 @@ export class MemStorage implements IStorage {
   async updateDailyPlan(_id: string, _data: Partial<DailyPlan>): Promise<DailyPlan | undefined> {
     return undefined;
   }
+  async deleteDailyPlan(_id: string): Promise<boolean> {
+    return false;
+  }
 
   // Time Blocks (stub implementation)
+  async getTimeBlocksByUser(_userId: string): Promise<TimeBlock[]> {
+    return [];
+  }
   async getTimeBlocksByUserAndDate(_userId: string, _date: string): Promise<TimeBlock[]> {
     return [];
   }
@@ -979,6 +998,9 @@ export class MemStorage implements IStorage {
   }
   async updateReflection(_id: string, _data: Partial<Reflection>): Promise<Reflection | undefined> {
     return undefined;
+  }
+  async deleteReflection(_id: string): Promise<boolean> {
+    return false;
   }
 
   // Review Schedules (stub implementation)
@@ -1731,6 +1753,11 @@ export class DbStorage implements IStorage {
     return db.select().from(weeklyContents).where(eq(weeklyContents.subjectId, subjectId));
   }
 
+  async getWeeklyContentsBySubjects(subjectIds: string[]): Promise<WeeklyContent[]> {
+    if (subjectIds.length === 0) return [];
+    return db.select().from(weeklyContents).where(inArray(weeklyContents.subjectId, subjectIds));
+  }
+
   async getWeeklyContentById(id: string): Promise<WeeklyContent | undefined> {
     const result = await db.select().from(weeklyContents).where(eq(weeklyContents.id, id));
     return result[0];
@@ -1772,6 +1799,10 @@ export class DbStorage implements IStorage {
   }
 
   // Daily Plans
+  async getDailyPlansByUser(userId: string): Promise<DailyPlan[]> {
+    return db.select().from(dailyPlans).where(eq(dailyPlans.userId, userId));
+  }
+
   async getDailyPlanByUserAndDate(userId: string, date: string): Promise<DailyPlan | undefined> {
     const result = await db.select().from(dailyPlans).where(
       and(eq(dailyPlans.userId, userId), eq(dailyPlans.planDate, date))
@@ -1801,7 +1832,16 @@ export class DbStorage implements IStorage {
     return result[0];
   }
 
+  async deleteDailyPlan(id: string): Promise<boolean> {
+    await db.delete(dailyPlans).where(eq(dailyPlans.id, id));
+    return true;
+  }
+
   // Time Blocks
+  async getTimeBlocksByUser(userId: string): Promise<TimeBlock[]> {
+    return db.select().from(timeBlocks).where(eq(timeBlocks.userId, userId));
+  }
+
   async getTimeBlocksByUserAndDate(userId: string, date: string): Promise<TimeBlock[]> {
     return db.select().from(timeBlocks).where(
       and(eq(timeBlocks.userId, userId), eq(timeBlocks.blockDate, date))
@@ -1905,6 +1945,11 @@ export class DbStorage implements IStorage {
   async updateReflection(id: string, data: Partial<Reflection>): Promise<Reflection | undefined> {
     const result = await db.update(reflections).set(data).where(eq(reflections.id, id)).returning();
     return result[0];
+  }
+
+  async deleteReflection(id: string): Promise<boolean> {
+    await db.delete(reflections).where(eq(reflections.id, id));
+    return true;
   }
 
   // Review Schedules
