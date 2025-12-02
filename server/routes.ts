@@ -1280,6 +1280,78 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
     }
   });
 
+  // Reset/Initialize planner data
+  app.post("/api/reset-planner", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const { resetTypes = ["all"] } = req.body;
+      
+      const shouldReset = (type: string) => resetTypes.includes("all") || resetTypes.includes(type);
+      
+      let deletedCounts = {
+        subjects: 0,
+        timetable: 0,
+        todos: 0,
+        records: 0,
+        calendarTasks: 0,
+      };
+
+      // Delete timetable entries
+      if (shouldReset("timetable")) {
+        const timetable = await storage.getTimetableByUser(userId);
+        for (const entry of timetable) {
+          await storage.deleteTimetableEntry(entry.id);
+          deletedCounts.timetable++;
+        }
+      }
+
+      // Delete todos
+      if (shouldReset("todos")) {
+        const todos = await storage.getTodosByUser(userId);
+        for (const todo of todos) {
+          await storage.deleteTodo(todo.id);
+          deletedCounts.todos++;
+        }
+      }
+
+      // Delete study records
+      if (shouldReset("records")) {
+        const records = await storage.getRecordsByUser(userId);
+        for (const record of records) {
+          await storage.deleteRecord(record.id);
+          deletedCounts.records++;
+        }
+      }
+
+      // Delete calendar tasks (only user-created ones, not Google synced)
+      if (shouldReset("calendar")) {
+        const allCalendarTasks = await storage.getAllCalendarTasks();
+        const userTasks = allCalendarTasks.filter(t => t.userId === userId && !t.googleEventId);
+        for (const task of userTasks) {
+          await storage.deleteCalendarTask(task.id);
+          deletedCounts.calendarTasks++;
+        }
+      }
+
+      // Delete subjects (and their related timetable entries will be orphaned)
+      if (shouldReset("subjects")) {
+        const subjects = await storage.getSubjectsByUser(userId);
+        for (const subject of subjects) {
+          await storage.deleteSubject(subject.id);
+          deletedCounts.subjects++;
+        }
+      }
+
+      res.json({
+        message: "플래너 데이터가 초기화되었습니다.",
+        deletedCounts,
+      });
+    } catch (error) {
+      console.error("Error resetting planner:", error);
+      res.status(500).json({ error: "플래너 초기화에 실패했습니다." });
+    }
+  });
+
   // Generate planner data based on selected subjects and test results
   app.post("/api/generate-planner-data", async (req, res) => {
     try {
@@ -1321,16 +1393,8 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
       }
 
       // Get existing data to check for duplicates (we won't delete user data, just avoid creating duplicates)
-      const existingTimetable = await storage.getTimetableByUser(userId);
       const existingTodos = await storage.getTodosByUser(userId);
       const existingRecords = await storage.getRecordsByUser(userId);
-      
-      // Helper to check if a timetable entry already exists (same subject, day, and time)
-      const timetableExists = (subjectId: string, dayOfWeek: number, startTime: string) => {
-        return existingTimetable.some(e => 
-          e.subjectId === subjectId && e.dayOfWeek === dayOfWeek && e.startTime === startTime
-        );
-      };
       
       // Helper to check if a similar todo already exists (same subject and similar title)
       const todoExists = (subjectId: string, titleSuffix: string) => {
@@ -1358,51 +1422,8 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
         high: "고등학교",
       };
 
-      // Generate timetable using school-level specific template
-      const timetableTemplate = getTimetableTemplate(schoolLevel);
-      const classSlots = timetableTemplate.slots.filter(slot => !slot.isLunch);
-      
-      // Create a mapping of time slot to subject that repeats across all days
-      const subjectRotation: { [key: string]: any } = {};
-      let slotIndex = 0;
-      
-      for (const slot of classSlots) {
-        const subject = selectedSubjects[slotIndex % selectedSubjects.length];
-        subjectRotation[slot.startTime] = {
-          subject,
-          startTime: slot.startTime,
-          endTime: slot.endTime,
-        };
-        slotIndex++;
-      }
-      
-      // Now assign the same subjects to the same time slots for each day
-      let timetableCount = 0;
-      for (let day = 1; day <= 5; day++) {
-        for (const slot of classSlots) {
-          const entry = subjectRotation[slot.startTime];
-          if (!entry) continue;
-          
-          // Skip if timetable entry already exists for this day and time
-          if (existingTimetable.some(t => 
-            t.subjectId === entry.subject.id && 
-            t.dayOfWeek === day && 
-            t.startTime === slot.startTime
-          )) {
-            continue;
-          }
-          
-          await storage.createTimetableEntry({
-            userId,
-            subjectId: entry.subject.id,
-            dayOfWeek: day,
-            startTime: slot.startTime,
-            endTime: slot.endTime,
-            room: `${Math.floor(Math.random() * 2) + 1}층 ${Math.floor(Math.random() * 5) + 1}반`,
-          });
-          timetableCount++;
-        }
-      }
+      // Note: Timetable generation is excluded from auto-generation
+      // Students can manually create their own timetable in the Timetable tab
 
       // Generate todos based on learning style and MBTI
       const todoTemplates: { titleSuffix: string; descSuffix: string; priority: string; daysFromNow: number }[] = [];
@@ -1610,7 +1631,6 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
         testResult: { learningStyle, mbtiType },
         counts: {
           subjects: selectedSubjects.length,
-          timetable: timetableCount,
           todos: todoCount,
           records: recordCount,
           calendarTasks: calendarCount,

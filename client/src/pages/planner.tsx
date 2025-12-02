@@ -59,6 +59,7 @@ import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
 import { HIGH_SCHOOL_CURRICULUM, type CurriculumSubject } from "@/data/high-school-curriculum";
+import { getSubjectsBySchoolLevel, getGradeOptions, type SchoolSubject } from "@/data/school-curriculum";
 import { 
   STUDY_METHODS, 
   STRATEGY_LEVELS, 
@@ -142,6 +143,13 @@ export default function Planner() {
   const [exportFormat, setExportFormat] = useState<"pdf" | "csv" | "ics">("pdf");
   const [exportDataTypes, setExportDataTypes] = useState<string[]>(["timetable", "todos", "records", "calendar"]);
   const [isExporting, setIsExporting] = useState(false);
+  const [resetPlannerDialogOpen, setResetPlannerDialogOpen] = useState(false);
+  const [isResettingPlanner, setIsResettingPlanner] = useState(false);
+  const [timetableEditMode, setTimetableEditMode] = useState(false);
+  const [editingTimetableEntry, setEditingTimetableEntry] = useState<{day: number; period: number; subject: string} | null>(null);
+  const [timetableDialogOpen, setTimetableDialogOpen] = useState(false);
+  const [selectedSchoolLevel, setSelectedSchoolLevel] = useState<string>("");
+  const [selectedGrade, setSelectedGrade] = useState<string>("");
 
   const todoForm = useForm<TodoFormData>({
     resolver: zodResolver(todoFormSchema),
@@ -323,6 +331,108 @@ export default function Planner() {
       });
     },
   });
+
+  const resetPlannerMutation = useMutation({
+    mutationFn: async () => {
+      return await apiRequest("POST", "/api/reset-planner", {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/timetable"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/study-todos"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/study-records"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/calendar-tasks"] });
+      setResetPlannerDialogOpen(false);
+      setIsResettingPlanner(false);
+      toast({ title: "플래너가 초기화되었습니다" });
+    },
+    onError: (error: Error) => {
+      setIsResettingPlanner(false);
+      toast({ 
+        title: "초기화 실패", 
+        description: error.message || "플래너 초기화에 실패했습니다",
+        variant: "destructive" 
+      });
+    },
+  });
+
+  const createTimetableEntryMutation = useMutation({
+    mutationFn: async (data: { subjectId: string; dayOfWeek: number; period: number }) => {
+      return await apiRequest("POST", "/api/timetable", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/timetable"] });
+      setTimetableDialogOpen(false);
+      setEditingTimetableEntry(null);
+      toast({ title: "시간표가 업데이트되었습니다" });
+    },
+    onError: (error: Error) => {
+      toast({ 
+        title: "시간표 업데이트 실패", 
+        description: error.message,
+        variant: "destructive" 
+      });
+    },
+  });
+
+  const deleteTimetableEntryMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("DELETE", `/api/timetable/${id}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/timetable"] });
+      toast({ title: "시간표 항목이 삭제되었습니다" });
+    },
+    onError: (error: Error) => {
+      toast({ 
+        title: "삭제 실패", 
+        description: error.message,
+        variant: "destructive" 
+      });
+    },
+  });
+
+  const handleResetPlanner = () => {
+    setIsResettingPlanner(true);
+    resetPlannerMutation.mutate();
+  };
+
+  const handleTimetableClick = (dayIndex: number, period: number) => {
+    if (!timetableEditMode) return;
+    const entry = timetable.find(t => t.dayOfWeek === dayIndex && t.period === period);
+    setEditingTimetableEntry({
+      day: dayIndex,
+      period: period,
+      subject: entry?.subjectId || ""
+    });
+    setTimetableDialogOpen(true);
+  };
+
+  const handleSaveTimetableEntry = (subjectId: string) => {
+    if (!editingTimetableEntry) return;
+    const existingEntry = timetable.find(
+      t => t.dayOfWeek === editingTimetableEntry.day && t.period === editingTimetableEntry.period
+    );
+    if (existingEntry) {
+      deleteTimetableEntryMutation.mutate(existingEntry.id, {
+        onSuccess: () => {
+          if (subjectId) {
+            createTimetableEntryMutation.mutate({
+              subjectId,
+              dayOfWeek: editingTimetableEntry.day,
+              period: editingTimetableEntry.period
+            });
+          }
+        }
+      });
+    } else if (subjectId) {
+      createTimetableEntryMutation.mutate({
+        subjectId,
+        dayOfWeek: editingTimetableEntry.day,
+        period: editingTimetableEntry.period
+      });
+    }
+  };
 
   const toggleSubjectSelection = (id: string) => {
     const newSelection = new Set(selectedSubjects);
@@ -684,6 +794,15 @@ export default function Planner() {
                     <GraduationCap className="h-4 w-4 mr-2" />
                     설정에서 과목 관리
                   </Button>
+                  <Button 
+                    variant="ghost" 
+                    size="sm"
+                    onClick={() => setResetPlannerDialogOpen(true)}
+                    data-testid="button-reset-planner"
+                  >
+                    <RefreshCw className="h-4 w-4 mr-2" />
+                    플래너 초기화
+                  </Button>
                 </div>
               </div>
             </CardHeader>
@@ -758,6 +877,32 @@ export default function Planner() {
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>
+
+          <AlertDialog open={resetPlannerDialogOpen} onOpenChange={(open) => !isResettingPlanner && setResetPlannerDialogOpen(open)}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>플래너를 초기화하시겠습니까?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  모든 과목, 시간표, 할 일, 학습 기록, 캘린더 일정이 삭제됩니다. 이 작업은 되돌릴 수 없습니다.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel data-testid="button-cancel-reset-planner">취소</AlertDialogCancel>
+                <AlertDialogAction 
+                  onClick={handleResetPlanner}
+                  disabled={isResettingPlanner}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                  data-testid="button-confirm-reset-planner"
+                >
+                  {isResettingPlanner ? (
+                    <><Loader2 className="h-4 w-4 mr-2 animate-spin" />초기화 중...</>
+                  ) : (
+                    "초기화"
+                  )}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </TabsContent>
 
         <TabsContent value="daily-plan" className="space-y-4">
@@ -783,15 +928,154 @@ export default function Planner() {
         <TabsContent value="timetable" className="space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle>시간표</CardTitle>
-              <CardDescription>주간 시간표를 확인하세요</CardDescription>
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div>
+                  <CardTitle>시간표</CardTitle>
+                  <CardDescription>주간 시간표를 직접 편집하세요</CardDescription>
+                </div>
+                <div className="flex gap-2">
+                  <Button
+                    variant={timetableEditMode ? "default" : "outline"}
+                    size="sm"
+                    onClick={() => setTimetableEditMode(!timetableEditMode)}
+                    data-testid="button-toggle-timetable-edit"
+                  >
+                    <Edit3 className="h-4 w-4 mr-2" />
+                    {timetableEditMode ? "편집 완료" : "편집 모드"}
+                  </Button>
+                </div>
+              </div>
             </CardHeader>
             <CardContent>
-              <div className="text-muted-foreground text-center py-8">
-                시간표 기능은 곧 추가될 예정입니다
-              </div>
+              {subjects.length === 0 ? (
+                <div className="text-muted-foreground text-center py-8">
+                  먼저 과목을 추가해주세요
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse min-w-[600px]">
+                    <thead>
+                      <tr>
+                        <th className="border p-2 bg-muted/50 w-16">교시</th>
+                        {DAYS.map((day) => (
+                          <th key={day} className="border p-2 bg-muted/50">
+                            {day}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((period) => (
+                        <tr key={period}>
+                          <td className="border p-2 text-center font-medium bg-muted/30">
+                            {period}교시
+                          </td>
+                          {DAYS.map((_, dayIndex) => {
+                            const entry = timetable.find(
+                              (t) => t.dayOfWeek === dayIndex && t.period === period
+                            );
+                            const subject = entry
+                              ? subjects.find((s) => s.id === entry.subjectId)
+                              : null;
+                            return (
+                              <td
+                                key={dayIndex}
+                                className={`border p-2 text-center ${
+                                  timetableEditMode
+                                    ? "cursor-pointer hover-elevate"
+                                    : ""
+                                }`}
+                                onClick={() => handleTimetableClick(dayIndex, period)}
+                                style={{
+                                  backgroundColor: subject?.color
+                                    ? `${subject.color}20`
+                                    : undefined,
+                                }}
+                                data-testid={`timetable-cell-${dayIndex}-${period}`}
+                              >
+                                {subject ? (
+                                  <span
+                                    className="text-sm font-medium"
+                                    style={{ color: subject.color }}
+                                  >
+                                    {subject.name}
+                                  </span>
+                                ) : timetableEditMode ? (
+                                  <span className="text-muted-foreground text-xs">
+                                    클릭하여 추가
+                                  </span>
+                                ) : null}
+                              </td>
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </CardContent>
           </Card>
+
+          <Dialog open={timetableDialogOpen} onOpenChange={setTimetableDialogOpen}>
+            <DialogContent>
+              <DialogHeader>
+                <DialogTitle>
+                  {editingTimetableEntry
+                    ? `${DAYS[editingTimetableEntry.day]}요일 ${editingTimetableEntry.period}교시`
+                    : "시간표 편집"}
+                </DialogTitle>
+                <DialogDescription>이 시간에 배정할 과목을 선택하세요</DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4">
+                <div className="grid gap-2">
+                  {subjects.map((subject) => (
+                    <Button
+                      key={subject.id}
+                      variant={
+                        editingTimetableEntry?.subject === subject.id
+                          ? "default"
+                          : "outline"
+                      }
+                      className="justify-start"
+                      onClick={() => {
+                        handleSaveTimetableEntry(subject.id);
+                      }}
+                      data-testid={`button-select-subject-${subject.id}`}
+                    >
+                      <div
+                        className="w-3 h-3 rounded-full mr-2"
+                        style={{ backgroundColor: subject.color }}
+                      />
+                      {subject.name}
+                    </Button>
+                  ))}
+                  <Button
+                    variant="ghost"
+                    className="justify-start text-muted-foreground"
+                    onClick={() => {
+                      if (editingTimetableEntry) {
+                        const existingEntry = timetable.find(
+                          (t) =>
+                            t.dayOfWeek === editingTimetableEntry.day &&
+                            t.period === editingTimetableEntry.period
+                        );
+                        if (existingEntry) {
+                          deleteTimetableEntryMutation.mutate(existingEntry.id);
+                        }
+                        setTimetableDialogOpen(false);
+                        setEditingTimetableEntry(null);
+                      }
+                    }}
+                    data-testid="button-clear-timetable-entry"
+                  >
+                    <X className="h-4 w-4 mr-2" />
+                    비우기
+                  </Button>
+                </div>
+              </div>
+            </DialogContent>
+          </Dialog>
         </TabsContent>
 
         <TabsContent value="todos" className="space-y-4">

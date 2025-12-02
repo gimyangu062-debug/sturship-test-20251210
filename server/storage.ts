@@ -180,6 +180,7 @@ export interface IStorage {
   getCalendarTaskByGoogleEventId(googleEventId: string): Promise<CalendarTask | undefined>;
   updateCalendarTask(id: string, data: Partial<CalendarTask>): Promise<CalendarTask | undefined>;
   updateCalendarTaskGoogleEventId(id: string, googleEventId: string): Promise<void>;
+  deleteCalendarTask(id: string): Promise<boolean>;
   
   // Google Tokens
   getGoogleToken(): Promise<GoogleToken | undefined>;
@@ -708,6 +709,10 @@ export class MemStorage implements IStorage {
       task.googleEventId = googleEventId;
       this.calendarTasks.set(id, task);
     }
+  }
+
+  async deleteCalendarTask(id: string): Promise<boolean> {
+    return this.calendarTasks.delete(id);
   }
 
   // Google Tokens
@@ -1424,6 +1429,11 @@ export class DbStorage implements IStorage {
 
   async updateCalendarTaskGoogleEventId(id: string, googleEventId: string): Promise<void> {
     await db.update(calendarTasks).set({ googleEventId }).where(eq(calendarTasks.id, id));
+  }
+
+  async deleteCalendarTask(id: string): Promise<boolean> {
+    await db.delete(calendarTasks).where(eq(calendarTasks.id, id));
+    return true;
   }
 
   // Google Tokens
