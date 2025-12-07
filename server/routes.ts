@@ -431,6 +431,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Calendar Tasks
   app.get("/api/calendar-tasks", async (req, res) => {
     try {
+      const userId = req.session.userId || "guest-user";
       const { date, month } = req.query;
 
       if (date && typeof date === "string") {
@@ -440,7 +441,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
             .status(400)
             .json({ error: "Invalid date format. Expected YYYY-MM-DD" });
         }
-        const tasks = await storage.getCalendarTasksByDate(date);
+        const tasks = await storage.getCalendarTasksByUserAndDate(userId, date);
         return res.json(tasks);
       }
 
@@ -451,11 +452,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
             .status(400)
             .json({ error: "Invalid month format. Expected YYYY-MM" });
         }
-        const tasks = await storage.getCalendarTasksByMonth(month);
+        const tasks = await storage.getCalendarTasksByUserAndMonth(userId, month);
         return res.json(tasks);
       }
 
-      const tasks = await storage.getAllCalendarTasks();
+      const tasks = await storage.getCalendarTasksByUser(userId);
       res.json(tasks);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch calendar tasks" });
@@ -464,7 +465,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   app.post("/api/calendar-tasks", async (req, res) => {
     try {
-      const validated = insertCalendarTaskSchema.parse(req.body);
+      const userId = req.session.userId || "guest-user";
+      const validated = insertCalendarTaskSchema.parse({
+        ...req.body,
+        userId: userId,
+      });
       const task = await storage.createCalendarTask(validated);
 
       // Sync to Google Calendar if connected
@@ -2300,6 +2305,16 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
   });
 
   // Daily Plans API
+  app.get("/api/daily-plans", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const plans = await storage.getDailyPlansByUser(userId);
+      res.json(plans);
+    } catch (error) {
+      res.status(500).json({ error: "Failed to fetch daily plans" });
+    }
+  });
+
   app.get("/api/daily-plans/:date", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";

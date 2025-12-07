@@ -176,9 +176,9 @@ export interface IStorage {
   deleteEvaluation(id: string): Promise<boolean>;
 
   // Calendar Tasks
-  getAllCalendarTasks(): Promise<CalendarTask[]>;
-  getCalendarTasksByDate(date: string): Promise<CalendarTask[]>;
-  getCalendarTasksByMonth(yearMonth: string): Promise<CalendarTask[]>;
+  getCalendarTasksByUser(userId: string): Promise<CalendarTask[]>;
+  getCalendarTasksByUserAndDate(userId: string, date: string): Promise<CalendarTask[]>;
+  getCalendarTasksByUserAndMonth(userId: string, yearMonth: string): Promise<CalendarTask[]>;
   createCalendarTask(task: InsertCalendarTask): Promise<CalendarTask>;
   getCalendarTaskByGoogleEventId(googleEventId: string): Promise<CalendarTask | undefined>;
   updateCalendarTask(id: string, data: Partial<CalendarTask>): Promise<CalendarTask | undefined>;
@@ -660,16 +660,17 @@ export class MemStorage implements IStorage {
   }
 
   // Calendar Tasks
-  async getAllCalendarTasks(): Promise<CalendarTask[]> {
-    return Array.from(this.calendarTasks.values());
-  }
-
-  async getCalendarTasksByDate(date: string): Promise<CalendarTask[]> {
+  async getCalendarTasksByUser(userId: string): Promise<CalendarTask[]> {
     const tasks = Array.from(this.calendarTasks.values());
-    return tasks.filter((t) => t.dueDate === date);
+    return tasks.filter((t) => t.userId === userId);
   }
 
-  async getCalendarTasksByMonth(yearMonth: string): Promise<CalendarTask[]> {
+  async getCalendarTasksByUserAndDate(userId: string, date: string): Promise<CalendarTask[]> {
+    const tasks = Array.from(this.calendarTasks.values());
+    return tasks.filter((t) => t.userId === userId && t.dueDate === date);
+  }
+
+  async getCalendarTasksByUserAndMonth(userId: string, yearMonth: string): Promise<CalendarTask[]> {
     // Calculate month range - build strings directly to avoid timezone issues
     const startDateStr = `${yearMonth}-01`;
     const [year, month] = yearMonth.split('-').map(Number);
@@ -678,7 +679,7 @@ export class MemStorage implements IStorage {
     const endDateStr = `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`;
     
     const tasks = Array.from(this.calendarTasks.values());
-    return tasks.filter((t) => t.dueDate >= startDateStr && t.dueDate < endDateStr);
+    return tasks.filter((t) => t.userId === userId && t.dueDate >= startDateStr && t.dueDate < endDateStr);
   }
 
   async createCalendarTask(insertTask: InsertCalendarTask): Promise<CalendarTask> {
@@ -1417,16 +1418,21 @@ export class DbStorage implements IStorage {
   }
 
   // Calendar Tasks
-  async getAllCalendarTasks(): Promise<CalendarTask[]> {
-    return await db.select().from(calendarTasks);
+  async getCalendarTasksByUser(userId: string): Promise<CalendarTask[]> {
+    return await db.select().from(calendarTasks).where(eq(calendarTasks.userId, userId));
   }
 
-  async getCalendarTasksByDate(date: string): Promise<CalendarTask[]> {
-    const result = await db.select().from(calendarTasks).where(eq(calendarTasks.dueDate, date));
+  async getCalendarTasksByUserAndDate(userId: string, date: string): Promise<CalendarTask[]> {
+    const result = await db.select().from(calendarTasks).where(
+      and(
+        eq(calendarTasks.userId, userId),
+        eq(calendarTasks.dueDate, date)
+      )
+    );
     return result;
   }
 
-  async getCalendarTasksByMonth(yearMonth: string): Promise<CalendarTask[]> {
+  async getCalendarTasksByUserAndMonth(userId: string, yearMonth: string): Promise<CalendarTask[]> {
     // Calculate month range - build strings directly to avoid timezone issues
     const startDateStr = `${yearMonth}-01`;
     const [year, month] = yearMonth.split('-').map(Number);
@@ -1436,6 +1442,7 @@ export class DbStorage implements IStorage {
     
     const tasks = await db.select().from(calendarTasks).where(
       and(
+        eq(calendarTasks.userId, userId),
         gte(calendarTasks.dueDate, startDateStr),
         lt(calendarTasks.dueDate, endDateStr)
       )
