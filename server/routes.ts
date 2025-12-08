@@ -29,12 +29,12 @@ import PDFDocument from "pdfkit";
 // the newest OpenAI model is "gpt-5" which was released August 7, 2025. do not change this unless explicitly requested by the user
 const openai = new OpenAI({
   baseURL: process.env.AI_INTEGRATIONS_OPENAI_BASE_URL,
-  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY
+  apiKey: process.env.AI_INTEGRATIONS_OPENAI_API_KEY,
 });
 
 const REDIRECT_URI =
   process.env.NODE_ENV === "development"
-    ? "https://054bc8b7-bb98-4138-852c-2a831d9e52e6-00-2zu28h585lnka.sisko.replit.dev/auth/user-login/google/callback"
+    ? "https://fa24dea9-70dd-4cfa-980d-7acc7e5029f6-00-1tsdbm1p8t480.sisko.replit.dev/auth/user-login/google/callback"
     : "https://sturship-gimyangu062.replit.app/auth/user-login/google/callback";
 
 // OAuth2 클라이언트 설정 (Calendar API용)
@@ -452,7 +452,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             .status(400)
             .json({ error: "Invalid month format. Expected YYYY-MM" });
         }
-        const tasks = await storage.getCalendarTasksByUserAndMonth(userId, month);
+        const tasks = await storage.getCalendarTasksByUserAndMonth(
+          userId,
+          month,
+        );
         return res.json(tasks);
       }
 
@@ -489,7 +492,12 @@ export async function registerRoutes(app: Express): Promise<Server> {
             date: task.dueDate,
             timeZone: "Asia/Seoul",
           },
-          colorId: task.category === "시험" ? "11" : task.category === "과제" ? "5" : "9",
+          colorId:
+            task.category === "시험"
+              ? "11"
+              : task.category === "과제"
+                ? "5"
+                : "9",
         };
 
         const googleEvent = await calendar.events.insert({
@@ -497,15 +505,24 @@ export async function registerRoutes(app: Express): Promise<Server> {
           requestBody: event,
         });
 
-        console.log("[Calendar Sync] Event created in Google Calendar:", googleEvent.data.id);
+        console.log(
+          "[Calendar Sync] Event created in Google Calendar:",
+          googleEvent.data.id,
+        );
 
         // Update task with Google Calendar event ID
         if (googleEvent.data.id) {
-          await storage.updateCalendarTaskGoogleEventId(task.id, googleEvent.data.id);
+          await storage.updateCalendarTaskGoogleEventId(
+            task.id,
+            googleEvent.data.id,
+          );
         }
       } catch (syncError: any) {
         // Don't fail the request if Google sync fails, just log it
-        console.log("[Calendar Sync] Failed to sync to Google Calendar:", syncError.message);
+        console.log(
+          "[Calendar Sync] Failed to sync to Google Calendar:",
+          syncError.message,
+        );
       }
 
       res.status(201).json(task);
@@ -573,7 +590,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       res.status(500).json({ error: "Failed to fetch test result" });
     }
   });
-  
+
   app.get("/api/user-test-results", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";
@@ -663,25 +680,25 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/schools/search", async (req, res) => {
     try {
       const { region, keyword } = req.query;
-      if (!keyword || typeof keyword !== 'string' || keyword.length < 2) {
+      if (!keyword || typeof keyword !== "string" || keyword.length < 2) {
         return res.json([]);
       }
 
       const neisApiKey = process.env.NEIS_API_KEY;
-      
+
       const params = new URLSearchParams({
-        Type: 'json',
-        pIndex: '1',
-        pSize: '20',
+        Type: "json",
+        pIndex: "1",
+        pSize: "20",
         SCHUL_NM: keyword,
       });
 
       if (neisApiKey) {
-        params.append('KEY', neisApiKey);
+        params.append("KEY", neisApiKey);
       }
 
-      if (region && typeof region === 'string') {
-        params.append('ATPT_OFCDC_SC_CODE', region);
+      if (region && typeof region === "string") {
+        params.append("ATPT_OFCDC_SC_CODE", region);
       }
 
       const url = `https://open.neis.go.kr/hub/schoolInfo?${params.toString()}`;
@@ -751,21 +768,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
   });
 
   // HWP File Upload for Academic Calendar
-  const upload = multer({ 
+  const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: 10 * 1024 * 1024 }, // 10MB limit
     fileFilter: (req, file, cb) => {
-      if (file.originalname.endsWith('.hwp')) {
+      if (file.originalname.endsWith(".hwp")) {
         cb(null, true);
       } else {
-        cb(new Error('HWP 파일만 업로드 가능합니다.'));
+        cb(new Error("HWP 파일만 업로드 가능합니다."));
       }
-    }
+    },
   });
 
   // Helper function to extract text from HWP document
   function extractTextFromHWP(hwpDoc: any): string {
-    let text = '';
+    let text = "";
     try {
       if (hwpDoc.sections) {
         for (const section of hwpDoc.sections) {
@@ -773,10 +790,10 @@ export async function registerRoutes(app: Express): Promise<Server> {
             for (const paragraph of section.content) {
               if (paragraph.content) {
                 for (const item of paragraph.content) {
-                  if (typeof item === 'string') {
-                    text += item + '\n';
+                  if (typeof item === "string") {
+                    text += item + "\n";
                   } else if (item.content) {
-                    text += item.content + '\n';
+                    text += item.content + "\n";
                   }
                 }
               }
@@ -785,7 +802,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
         }
       }
     } catch (e) {
-      console.error('Error extracting text:', e);
+      console.error("Error extracting text:", e);
     }
     return text;
   }
@@ -815,57 +832,91 @@ export async function registerRoutes(app: Express): Promise<Server> {
     ];
 
     // Split text into lines and process
-    const lines = text.split('\n').filter(line => line.trim());
-    
+    const lines = text.split("\n").filter((line) => line.trim());
+
     for (const line of lines) {
       const trimmedLine = line.trim();
-      
+
       // Try to find date patterns
-      const dateMatch = trimmedLine.match(/(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})/);
+      const dateMatch = trimmedLine.match(
+        /(\d{4})[.\-\/](\d{1,2})[.\-\/](\d{1,2})/,
+      );
       const monthDayMatch = trimmedLine.match(/(\d{1,2})월\s*(\d{1,2})일/);
-      
+
       if (dateMatch || monthDayMatch) {
         let startDate: string;
         let title = trimmedLine;
-        
+
         if (dateMatch) {
           const [, year, month, day] = dateMatch;
-          startDate = `${year}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
-          title = trimmedLine.replace(dateMatch[0], '').trim();
+          startDate = `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+          title = trimmedLine.replace(dateMatch[0], "").trim();
         } else if (monthDayMatch) {
           const [, month, day] = monthDayMatch;
           const currentYear = new Date().getFullYear();
-          startDate = `${currentYear}-${month.padStart(2, '0')}-${day.padStart(2, '0')}`;
-          title = trimmedLine.replace(monthDayMatch[0], '').trim();
+          startDate = `${currentYear}-${month.padStart(2, "0")}-${day.padStart(2, "0")}`;
+          title = trimmedLine.replace(monthDayMatch[0], "").trim();
         } else {
           continue;
         }
-        
+
         // Remove common date separators and clean title
-        title = title.replace(/^[\s\-~:,]+/, '').replace(/[\s\-~:,]+$/, '').trim();
-        
+        title = title
+          .replace(/^[\s\-~:,]+/, "")
+          .replace(/[\s\-~:,]+$/, "")
+          .trim();
+
         if (title.length < 2) continue;
-        
+
         // Determine event type based on keywords
-        let eventType = 'event';
+        let eventType = "event";
         const lowerTitle = title.toLowerCase();
-        
-        if (lowerTitle.includes('개학') || lowerTitle.includes('학기 시작') || lowerTitle.includes('학기시작')) {
-          eventType = 'semester_start';
-        } else if (lowerTitle.includes('종업') || lowerTitle.includes('학기 종료') || lowerTitle.includes('학기종료') || lowerTitle.includes('종료식')) {
-          eventType = 'semester_end';
-        } else if (lowerTitle.includes('중간고사') || lowerTitle.includes('중간 고사') || lowerTitle.includes('1차 지필')) {
-          eventType = 'midterm';
-        } else if (lowerTitle.includes('기말고사') || lowerTitle.includes('기말 고사') || lowerTitle.includes('2차 지필')) {
-          eventType = 'final';
-        } else if (lowerTitle.includes('방학 시작') || lowerTitle.includes('방학시작')) {
-          eventType = 'vacation_start';
-        } else if (lowerTitle.includes('방학 종료') || lowerTitle.includes('방학종료') || lowerTitle.includes('방학 끝')) {
-          eventType = 'vacation_end';
-        } else if (lowerTitle.includes('공휴일') || lowerTitle.includes('대체휴일') || lowerTitle.includes('휴업일') || lowerTitle.includes('휴일')) {
-          eventType = 'holiday';
+
+        if (
+          lowerTitle.includes("개학") ||
+          lowerTitle.includes("학기 시작") ||
+          lowerTitle.includes("학기시작")
+        ) {
+          eventType = "semester_start";
+        } else if (
+          lowerTitle.includes("종업") ||
+          lowerTitle.includes("학기 종료") ||
+          lowerTitle.includes("학기종료") ||
+          lowerTitle.includes("종료식")
+        ) {
+          eventType = "semester_end";
+        } else if (
+          lowerTitle.includes("중간고사") ||
+          lowerTitle.includes("중간 고사") ||
+          lowerTitle.includes("1차 지필")
+        ) {
+          eventType = "midterm";
+        } else if (
+          lowerTitle.includes("기말고사") ||
+          lowerTitle.includes("기말 고사") ||
+          lowerTitle.includes("2차 지필")
+        ) {
+          eventType = "final";
+        } else if (
+          lowerTitle.includes("방학 시작") ||
+          lowerTitle.includes("방학시작")
+        ) {
+          eventType = "vacation_start";
+        } else if (
+          lowerTitle.includes("방학 종료") ||
+          lowerTitle.includes("방학종료") ||
+          lowerTitle.includes("방학 끝")
+        ) {
+          eventType = "vacation_end";
+        } else if (
+          lowerTitle.includes("공휴일") ||
+          lowerTitle.includes("대체휴일") ||
+          lowerTitle.includes("휴업일") ||
+          lowerTitle.includes("휴일")
+        ) {
+          eventType = "holiday";
         }
-        
+
         events.push({
           title,
           eventType,
@@ -873,42 +924,47 @@ export async function registerRoutes(app: Express): Promise<Server> {
         });
       }
     }
-    
+
     return events;
   }
 
-  app.post("/api/academic-events/upload-hwp", upload.single('file'), async (req, res) => {
-    try {
-      const userId = req.session.userId || "guest-user";
-      
-      if (!req.file) {
-        return res.status(400).json({ error: "파일이 업로드되지 않았습니다." });
-      }
-
-      // Parse HWP file
-      let extractedText = '';
+  app.post(
+    "/api/academic-events/upload-hwp",
+    upload.single("file"),
+    async (req, res) => {
       try {
-        const uint8Array = new Uint8Array(req.file.buffer);
-        const hwpDoc = parseHWP(uint8Array);
-        extractedText = extractTextFromHWP(hwpDoc);
-      } catch (hwpError) {
-        console.error('HWP parsing error:', hwpError);
-        // Try to extract text from raw buffer as fallback
-        extractedText = req.file.buffer.toString('utf-8');
-      }
+        const userId = req.session.userId || "guest-user";
 
-      // Parse academic events from the extracted text
-      const parsedEvents = parseAcademicEvents(extractedText);
-      
-      // If no events found with pattern matching, try using AI
-      if (parsedEvents.length === 0 && extractedText.length > 10) {
+        if (!req.file) {
+          return res
+            .status(400)
+            .json({ error: "파일이 업로드되지 않았습니다." });
+        }
+
+        // Parse HWP file
+        let extractedText = "";
         try {
-          const aiResponse = await openai.chat.completions.create({
-            model: "gpt-4o",
-            messages: [
-              {
-                role: "system",
-                content: `당신은 한국 학교의 학사력(학사일정)을 분석하는 전문가입니다. 
+          const uint8Array = new Uint8Array(req.file.buffer);
+          const hwpDoc = parseHWP(uint8Array);
+          extractedText = extractTextFromHWP(hwpDoc);
+        } catch (hwpError) {
+          console.error("HWP parsing error:", hwpError);
+          // Try to extract text from raw buffer as fallback
+          extractedText = req.file.buffer.toString("utf-8");
+        }
+
+        // Parse academic events from the extracted text
+        const parsedEvents = parseAcademicEvents(extractedText);
+
+        // If no events found with pattern matching, try using AI
+        if (parsedEvents.length === 0 && extractedText.length > 10) {
+          try {
+            const aiResponse = await openai.chat.completions.create({
+              model: "gpt-4o",
+              messages: [
+                {
+                  role: "system",
+                  content: `당신은 한국 학교의 학사력(학사일정)을 분석하는 전문가입니다. 
 주어진 텍스트에서 학사일정을 추출해서 JSON 배열로 반환해주세요.
 각 이벤트는 다음 형식을 따릅니다:
 {
@@ -929,58 +985,59 @@ eventType 분류 기준:
 - event: 일반 학교 행사
 - holiday: 공휴일, 휴업일
 
-JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
-              },
-              {
-                role: "user",
-                content: `다음 텍스트에서 학사일정을 추출해주세요:\n\n${extractedText.substring(0, 4000)}`
+JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`,
+                },
+                {
+                  role: "user",
+                  content: `다음 텍스트에서 학사일정을 추출해주세요:\n\n${extractedText.substring(0, 4000)}`,
+                },
+              ],
+              temperature: 0.3,
+              max_tokens: 2000,
+            });
+
+            const aiContent = aiResponse.choices[0]?.message?.content || "[]";
+            try {
+              const jsonMatch = aiContent.match(/\[[\s\S]*\]/);
+              if (jsonMatch) {
+                const aiEvents = JSON.parse(jsonMatch[0]);
+                parsedEvents.push(...aiEvents);
               }
-            ],
-            temperature: 0.3,
-            max_tokens: 2000,
-          });
-
-          const aiContent = aiResponse.choices[0]?.message?.content || '[]';
-          try {
-            const jsonMatch = aiContent.match(/\[[\s\S]*\]/);
-            if (jsonMatch) {
-              const aiEvents = JSON.parse(jsonMatch[0]);
-              parsedEvents.push(...aiEvents);
+            } catch (jsonError) {
+              console.error("AI response JSON parsing error:", jsonError);
             }
-          } catch (jsonError) {
-            console.error('AI response JSON parsing error:', jsonError);
+          } catch (aiError) {
+            console.error("AI parsing error:", aiError);
           }
-        } catch (aiError) {
-          console.error('AI parsing error:', aiError);
         }
-      }
 
-      // Save parsed events to database
-      const createdEvents = [];
-      for (const event of parsedEvents) {
-        try {
-          const validated = insertAcademicEventSchema.parse({
-            ...event,
-            userId,
-          });
-          const created = await storage.createAcademicEvent(validated);
-          createdEvents.push(created);
-        } catch (e) {
-          console.error('Error creating event:', e, event);
+        // Save parsed events to database
+        const createdEvents = [];
+        for (const event of parsedEvents) {
+          try {
+            const validated = insertAcademicEventSchema.parse({
+              ...event,
+              userId,
+            });
+            const created = await storage.createAcademicEvent(validated);
+            createdEvents.push(created);
+          } catch (e) {
+            console.error("Error creating event:", e, event);
+          }
         }
-      }
 
-      res.json({
-        success: true,
-        message: `${createdEvents.length}개의 학사일정이 추가되었습니다.`,
-        events: createdEvents,
-        rawText: extractedText.substring(0, 500), // Preview for debugging
-      });
-    } catch (error) {
-      console.error('HWP upload error:', error);
-      res.status(500).json({ error: "파일 처리 중 오류가 발생했습니다." });
-    }
-  });
+        res.json({
+          success: true,
+          message: `${createdEvents.length}개의 학사일정이 추가되었습니다.`,
+          events: createdEvents,
+          rawText: extractedText.substring(0, 500), // Preview for debugging
+        });
+      } catch (error) {
+        console.error("HWP upload error:", error);
+        res.status(500).json({ error: "파일 처리 중 오류가 발생했습니다." });
+      }
+    },
+  );
 
   // Sample Data Generation API Route
   app.post("/api/generate-sample-data", async (req, res) => {
@@ -990,7 +1047,10 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
       const { schoolLevel = "high", grade = 1 } = req.body;
 
       // Subject data by school level
-      const subjectsBySchoolLevel: Record<string, { name: string; color: string; icon: string }[]> = {
+      const subjectsBySchoolLevel: Record<
+        string,
+        { name: string; color: string; icon: string }[]
+      > = {
         elementary: [
           { name: "국어", color: "#ef4444", icon: "📚" },
           { name: "수학", color: "#10b981", icon: "📐" },
@@ -1031,7 +1091,8 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
         high: "고등학교",
       };
 
-      const subjectData = subjectsBySchoolLevel[schoolLevel] || subjectsBySchoolLevel.high;
+      const subjectData =
+        subjectsBySchoolLevel[schoolLevel] || subjectsBySchoolLevel.high;
 
       // Create subjects
       const subjects = [];
@@ -1236,415 +1297,16 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
         });
       }
 
-      // Create 10 calendar tasks (수행평가, 시험, 프로젝트 for next 2 weeks)
-      const calendarData = [
-        {
-          title: "수학 수행평가",
-          category: "수행평가",
-          color: "#10b981",
-          days: 3,
-        },
-        {
-          title: "영어 단어 시험",
-          category: "시험",
-          color: "#3b82f6",
-          days: 5,
-        },
-        {
-          title: "국어 중간고사",
-          category: "시험",
-          color: "#ef4444",
-          days: 10,
-        },
-        {
-          title: "과학 실험 발표",
-          category: "수행평가",
-          color: "#8b5cf6",
-          days: 7,
-        },
-        {
-          title: "사회 프로젝트 발표",
-          category: "프로젝트",
-          color: "#f59e0b",
-          days: 12,
-        },
-        {
-          title: "체육 실기 평가",
-          category: "수행평가",
-          color: "#ec4899",
-          days: 6,
-        },
-        {
-          title: "음악 공연 연습",
-          category: "기타",
-          color: "#14b8a6",
-          days: 9,
-        },
-        {
-          title: "미술 작품 제출",
-          category: "과제",
-          color: "#f97316",
-          days: 11,
-        },
-        {
-          title: "수학 모의고사",
-          category: "시험",
-          color: "#10b981",
-          days: 13,
-        },
-        {
-          title: "영어 에세이 제출",
-          category: "과제",
-          color: "#3b82f6",
-          days: 8,
-        },
-      ];
+      // Get existing calendar tasks to avoid duplicates
+      const existingCalendarTasks = await storage.getCalendarTasksByUser(userId);
 
-      for (const task of calendarData) {
-        const dueDate = new Date(now);
-        dueDate.setDate(dueDate.getDate() + task.days);
-        await storage.createCalendarTask({
-          userId,
-          title: task.title,
-          description: `${schoolLevelNames[schoolLevel] || "고등학교"} ${grade}학년 ${task.category}`,
-          dueDate: dueDate.toISOString().split("T")[0],
-          category: task.category,
-          color: task.color,
-          isAllDay: 1,
-          isRecurring: 0,
-        });
-      }
-
-      res.json({
-        message: "Sample data generated successfully",
-        schoolLevel: schoolLevelNames[schoolLevel] || "고등학교",
-        grade,
-        counts: {
-          subjects: subjects.length,
-          timetable: timetableData.length,
-          todos: todoData.length,
-          records: recordData.length,
-          calendarTasks: calendarData.length,
-        },
-      });
-    } catch (error) {
-      console.error("Error generating sample data:", error);
-      res.status(500).json({ error: "Failed to generate sample data" });
-    }
-  });
-
-  // Reset/Initialize planner data
-  app.post("/api/reset-planner", async (req, res) => {
-    try {
-      const userId = req.session.userId || "guest-user";
-      const { resetTypes = ["all"] } = req.body;
-      
-      const shouldReset = (type: string) => resetTypes.includes("all") || resetTypes.includes(type);
-      
-      let deletedCounts = {
-        subjects: 0,
-        timetable: 0,
-        todos: 0,
-        records: 0,
-        calendarTasks: 0,
-      };
-
-      // Delete timetable entries
-      if (shouldReset("timetable")) {
-        const timetable = await storage.getTimetableByUser(userId);
-        for (const entry of timetable) {
-          await storage.deleteTimetableEntry(entry.id);
-          deletedCounts.timetable++;
-        }
-      }
-
-      // Delete todos
-      if (shouldReset("todos")) {
-        const todos = await storage.getTodosByUser(userId);
-        for (const todo of todos) {
-          await storage.deleteTodo(todo.id);
-          deletedCounts.todos++;
-        }
-      }
-
-      // Delete study records
-      if (shouldReset("records")) {
-        const records = await storage.getRecordsByUser(userId);
-        for (const record of records) {
-          await storage.deleteRecord(record.id);
-          deletedCounts.records++;
-        }
-      }
-
-      // Delete calendar tasks (only user-created ones, not Google synced)
-      if (shouldReset("calendar")) {
-        const allCalendarTasks = await storage.getAllCalendarTasks();
-        const userTasks = allCalendarTasks.filter(t => t.userId === userId && !t.googleEventId);
-        for (const task of userTasks) {
-          await storage.deleteCalendarTask(task.id);
-          deletedCounts.calendarTasks++;
-        }
-      }
-
-      // Delete subjects (and their related timetable entries will be orphaned)
-      if (shouldReset("subjects")) {
-        const subjects = await storage.getSubjectsByUser(userId);
-        for (const subject of subjects) {
-          await storage.deleteSubject(subject.id);
-          deletedCounts.subjects++;
-        }
-      }
-
-      res.json({
-        message: "플래너 데이터가 초기화되었습니다.",
-        deletedCounts,
-      });
-    } catch (error) {
-      console.error("Error resetting planner:", error);
-      res.status(500).json({ error: "플래너 초기화에 실패했습니다." });
-    }
-  });
-
-  // Generate planner data based on selected subjects and test results
-  app.post("/api/generate-planner-data", async (req, res) => {
-    try {
-      const userId = req.session.userId || "guest-user";
-      let { schoolLevel = "high", grade = 1, subjectIds = [], subjects = [] } = req.body;
-      
-      // If subjects array is provided but not subjectIds, use subjects directly
-      if (subjects.length > 0 && (!subjectIds || subjectIds.length === 0)) {
-        subjectIds = subjects;
-      }
-      
-      if (!Array.isArray(subjectIds) || subjectIds.length === 0) {
-        return res.status(400).json({ error: "최소 1개 이상의 과목을 선택해주세요." });
-      }
-
-      // Get or create subjects
-      let userSubjects = await storage.getSubjectsByUser(userId);
-      const selectedSubjects: any[] = [];
-      
-      for (const subjectInput of subjectIds) {
-        // Check if it's an ID or a name
-        const existingSubject = userSubjects.find(s => s.id === subjectInput || s.name === subjectInput);
-        
-        if (existingSubject) {
-          selectedSubjects.push(existingSubject);
-        } else if (typeof subjectInput === 'string' && !subjectInput.includes('-')) {
-          // Likely a subject name, create it
-          const newSubject = await storage.createSubject({
-            userId,
-            name: subjectInput,
-            color: `hsl(${Math.random() * 360}, 70%, 60%)`,
-          });
-          selectedSubjects.push(newSubject);
-        }
-      }
-      
-      if (selectedSubjects.length === 0) {
-        return res.status(400).json({ error: "선택한 과목을 찾을 수 없습니다." });
-      }
-
-      // Get existing data to check for duplicates (we won't delete user data, just avoid creating duplicates)
-      const existingTodos = await storage.getTodosByUser(userId);
-      const existingRecords = await storage.getRecordsByUser(userId);
-      
-      // Helper to check if a similar todo already exists (same subject and similar title)
-      const todoExists = (subjectId: string, titleSuffix: string) => {
-        return existingTodos.some(t => 
-          t.subjectId === subjectId && t.title?.includes(titleSuffix)
-        );
-      };
-      
-      // Helper to check if a record already exists for the same subject and date
-      const recordExists = (subjectId: string, studyDate: string) => {
-        return existingRecords.some(r => 
-          r.subjectId === subjectId && r.studyDate === studyDate
-        );
-      };
-
-      // Get user's test result for personalization
-      const testResult = await storage.getUserTestResult(userId);
-      const learningStyle = testResult?.learningStyle || null;
-      const mbtiType = testResult?.mbtiType || null;
-
-      const now = new Date();
-      const schoolLevelNames: Record<string, string> = {
-        elementary: "초등학교",
-        middle: "중학교", 
-        high: "고등학교",
-      };
-
-      // Note: Timetable generation is excluded from auto-generation
-      // Students can manually create their own timetable in the Timetable tab
-
-      // Generate todos based on learning style and MBTI
-      const todoTemplates: { titleSuffix: string; descSuffix: string; priority: string; daysFromNow: number }[] = [];
-      
-      // Learning style-based todo templates
-      if (learningStyle === "시각형") {
-        todoTemplates.push(
-          { titleSuffix: "마인드맵 정리", descSuffix: "개념을 시각화하여 마인드맵 작성", priority: "high", daysFromNow: 2 },
-          { titleSuffix: "도표/차트 만들기", descSuffix: "핵심 내용을 도표나 차트로 정리", priority: "medium", daysFromNow: 4 },
-          { titleSuffix: "영상 강의 시청", descSuffix: "시각적 자료가 풍부한 강의 학습", priority: "medium", daysFromNow: 6 }
-        );
-      } else if (learningStyle === "청각형") {
-        todoTemplates.push(
-          { titleSuffix: "강의 요약 녹음", descSuffix: "핵심 내용을 소리내어 녹음하고 복습", priority: "high", daysFromNow: 2 },
-          { titleSuffix: "그룹 토론 참여", descSuffix: "친구들과 내용 토론하기", priority: "medium", daysFromNow: 4 },
-          { titleSuffix: "오디오북/팟캐스트", descSuffix: "관련 오디오 콘텐츠 청취", priority: "medium", daysFromNow: 6 }
-        );
-      } else if (learningStyle === "읽기/쓰기형") {
-        todoTemplates.push(
-          { titleSuffix: "요약 노트 작성", descSuffix: "핵심 내용을 직접 정리하여 필기", priority: "high", daysFromNow: 2 },
-          { titleSuffix: "개념 정리 리포트", descSuffix: "배운 내용을 글로 작성", priority: "medium", daysFromNow: 4 },
-          { titleSuffix: "플래시카드 만들기", descSuffix: "암기 카드 작성 및 복습", priority: "medium", daysFromNow: 6 }
-        );
-      } else if (learningStyle === "운동형") {
-        todoTemplates.push(
-          { titleSuffix: "실습 문제 풀기", descSuffix: "직접 손으로 문제를 풀며 학습", priority: "high", daysFromNow: 2 },
-          { titleSuffix: "실험/체험 활동", descSuffix: "직접 해보며 개념 체득", priority: "medium", daysFromNow: 4 },
-          { titleSuffix: "모의 테스트", descSuffix: "실제 시험처럼 연습", priority: "medium", daysFromNow: 6 }
-        );
-      } else {
-        // Default templates if no learning style
-        todoTemplates.push(
-          { titleSuffix: "복습하기", descSuffix: "핵심 개념 정리", priority: "high", daysFromNow: 2 },
-          { titleSuffix: "문제 풀이", descSuffix: "연습문제 완료", priority: "medium", daysFromNow: 4 },
-          { titleSuffix: "수행평가 준비", descSuffix: "발표자료 준비", priority: "high", daysFromNow: 7 }
-        );
-      }
-      
-      // MBTI-based additional todo
-      if (mbtiType) {
-        const mbtiFirst = mbtiType.charAt(0);
-        const mbtiLast = mbtiType.charAt(3);
-        
-        if (mbtiFirst === 'E') {
-          todoTemplates.push({ titleSuffix: "스터디 그룹 참여", descSuffix: "함께 공부하며 동기부여", priority: "medium", daysFromNow: 5 });
-        } else if (mbtiFirst === 'I') {
-          todoTemplates.push({ titleSuffix: "집중 자습 시간", descSuffix: "조용한 환경에서 깊이 있는 학습", priority: "medium", daysFromNow: 5 });
-        }
-        
-        if (mbtiLast === 'J') {
-          todoTemplates.push({ titleSuffix: "학습 계획 수립", descSuffix: "체계적인 주간 학습 계획 세우기", priority: "high", daysFromNow: 1 });
-        } else if (mbtiLast === 'P') {
-          todoTemplates.push({ titleSuffix: "유연한 학습 시간", descSuffix: "컨디션에 따라 자유롭게 학습", priority: "medium", daysFromNow: 3 });
-        }
-      }
-
-      let todoCount = 0;
-      for (const subject of selectedSubjects) {
-        // Use up to 3 templates per subject (more personalized todos)
-        let addedForSubject = 0;
-        for (const template of todoTemplates) {
-          if (addedForSubject >= 3) break; // Limit to 3 todos per subject
-          
-          // Skip if a similar todo already exists for this subject
-          if (todoExists(subject.id, template.titleSuffix)) {
-            continue;
-          }
-          
-          const dueDate = new Date(now);
-          dueDate.setDate(dueDate.getDate() + template.daysFromNow + Math.floor(Math.random() * 3));
-          await storage.createTodo({
-            userId,
-            subjectId: subject.id,
-            title: `${subject.name} ${template.titleSuffix}`,
-            description: template.descSuffix,
-            dueDate: dueDate.toISOString().split("T")[0],
-            priority: template.priority,
-          });
-          todoCount++;
-          addedForSubject++;
-        }
-      }
-
-      // Generate study records based on learning style (past sessions with style-specific activities)
-      const recordTemplates: { notesSuffix: string; duration: number; rating: number }[] = [];
-      
-      if (learningStyle === "시각형") {
-        recordTemplates.push(
-          { notesSuffix: "마인드맵 그리며 개념 정리", duration: 60, rating: 5 },
-          { notesSuffix: "도표 보며 핵심 암기", duration: 45, rating: 4 },
-          { notesSuffix: "영상 강의 시청 및 메모", duration: 90, rating: 5 }
-        );
-      } else if (learningStyle === "청각형") {
-        recordTemplates.push(
-          { notesSuffix: "강의 녹음 들으며 복습", duration: 60, rating: 5 },
-          { notesSuffix: "소리내어 읽으며 암기", duration: 45, rating: 4 },
-          { notesSuffix: "토론 참여 및 설명 연습", duration: 75, rating: 5 }
-        );
-      } else if (learningStyle === "읽기/쓰기형") {
-        recordTemplates.push(
-          { notesSuffix: "필기 노트 정리 및 복습", duration: 60, rating: 5 },
-          { notesSuffix: "요약본 작성 및 암기", duration: 50, rating: 4 },
-          { notesSuffix: "플래시카드 만들기", duration: 40, rating: 4 }
-        );
-      } else if (learningStyle === "운동형") {
-        recordTemplates.push(
-          { notesSuffix: "직접 문제 풀며 학습", duration: 70, rating: 5 },
-          { notesSuffix: "실습 활동으로 이해", duration: 60, rating: 5 },
-          { notesSuffix: "걸으며 암기 연습", duration: 45, rating: 4 }
-        );
-      } else {
-        recordTemplates.push(
-          { notesSuffix: "기본 개념 학습", duration: 60, rating: 4 },
-          { notesSuffix: "문제 풀이 연습", duration: 90, rating: 5 },
-          { notesSuffix: "복습 및 정리", duration: 45, rating: 4 }
-        );
-      }
-
-      let recordCount = 0;
-      for (let i = 0; i < Math.min(selectedSubjects.length, 5); i++) {
-        const subject = selectedSubjects[i];
-        const template = recordTemplates[i % recordTemplates.length];
-        const studyDate = new Date(now);
-        studyDate.setDate(studyDate.getDate() - (i + 1));
-        const studyDateStr = studyDate.toISOString().split("T")[0];
-        
-        // Skip if a record already exists for this subject and date
-        if (recordExists(subject.id, studyDateStr)) {
-          continue;
-        }
-        
-        const startHour = 14 + Math.floor(Math.random() * 4);
-        const startTime = `${startHour}:00`;
-        const endMinutes = template.duration;
-        const endHour = startHour + Math.floor(endMinutes / 60);
-        const endMin = endMinutes % 60;
-        
-        await storage.createRecord({
-          userId,
-          subjectId: subject.id,
-          studyDate: studyDateStr,
-          startTime,
-          endTime: `${endHour}:${endMin.toString().padStart(2, '0')}`,
-          duration: template.duration,
-          notes: `${subject.name} ${template.notesSuffix}`,
-          rating: template.rating,
-        });
-        recordCount++;
-      }
-
-      // Generate calendar tasks (upcoming events)
-      // Get existing calendar tasks for duplicate checking
-      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-      const nextMonth = now.getMonth() === 11 
-        ? `${now.getFullYear() + 1}-01` 
-        : `${now.getFullYear()}-${String(now.getMonth() + 2).padStart(2, '0')}`;
-      const existingCalendarTasks = [
-        ...(await storage.getCalendarTasksByMonth(currentMonth)),
-        ...(await storage.getCalendarTasksByMonth(nextMonth))
-      ].filter(t => t.userId === userId);
-      
       // Helper to check if a calendar task already exists
       const calendarTaskExists = (subjectName: string, suffix: string) => {
-        return existingCalendarTasks.some(t => 
-          t.title?.includes(subjectName) && t.title?.includes(suffix)
+        return existingCalendarTasks.some(
+          (t) => t.title?.includes(subjectName) && t.title?.includes(suffix),
         );
       };
-      
+
       const calendarTemplates = [
         { suffix: "수행평가", category: "수행평가", daysFromNow: 5 },
         { suffix: "단원평가", category: "시험", daysFromNow: 10 },
@@ -1655,15 +1317,19 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
       for (let i = 0; i < Math.min(selectedSubjects.length, 5); i++) {
         const subject = selectedSubjects[i];
         const template = calendarTemplates[i % calendarTemplates.length];
-        
+
         // Skip if a similar calendar task already exists
         if (calendarTaskExists(subject.name, template.suffix)) {
           continue;
         }
-        
+
         const dueDate = new Date(now);
-        dueDate.setDate(dueDate.getDate() + template.daysFromNow + Math.floor(Math.random() * 5));
-        
+        dueDate.setDate(
+          dueDate.getDate() +
+            template.daysFromNow +
+            Math.floor(Math.random() * 5),
+        );
+
         await storage.createCalendarTask({
           userId,
           title: `${subject.name} ${template.suffix}`,
@@ -1770,8 +1436,8 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
         return res.status(400).json({ error: "ids array is required" });
       }
       const userSubjects = await storage.getSubjectsByUser(userId);
-      const userSubjectIds = new Set(userSubjects.map(s => s.id));
-      const validIds = ids.filter(id => userSubjectIds.has(id));
+      const userSubjectIds = new Set(userSubjects.map((s) => s.id));
+      const validIds = ids.filter((id) => userSubjectIds.has(id));
       if (validIds.length === 0) {
         return res.status(400).json({ error: "No valid subjects to delete" });
       }
@@ -1787,63 +1453,73 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
     try {
       const userId = req.session.userId || "guest-user";
       const { subjectId, replaceSubjectId, periodsPerWeek } = req.body;
-      
+
       if (!subjectId) {
         return res.status(400).json({ error: "subjectId is required" });
       }
-      
+
       // Get user settings for school level
       const userSettings = await storage.getUserSettings(userId);
       const schoolLevel = userSettings?.schoolLevel || "high";
-      
+
       // Get the subject to add
       const subjects = await storage.getSubjectsByUser(userId);
-      const subject = subjects.find(s => s.id === subjectId);
+      const subject = subjects.find((s) => s.id === subjectId);
       if (!subject) {
         return res.status(404).json({ error: "Subject not found" });
       }
-      
+
       // Get template for school level
       const template = getTimetableTemplate(schoolLevel);
-      const classSlots = template.slots.filter(slot => !slot.isLunch);
-      
+      const classSlots = template.slots.filter((slot) => !slot.isLunch);
+
       // Validate template has proper weekday coverage
       if (template.days.length === 0) {
         return res.status(500).json({ error: "Template has no valid days" });
       }
-      
+
       // Get existing timetable entries
       let existingEntries = await storage.getTimetableByUser(userId);
-      
+
       // Track freed slots from replacement for priority allocation
-      const freedSlots: { day: number; startTime: string; endTime: string }[] = [];
+      const freedSlots: { day: number; startTime: string; endTime: string }[] =
+        [];
       let replacedCount = 0;
-      
+
       // If replacing another subject, delete its entries first and capture their slots
       if (replaceSubjectId) {
-        const entriesToDelete = existingEntries.filter((e: { subjectId: string }) => e.subjectId === replaceSubjectId);
+        const entriesToDelete = existingEntries.filter(
+          (e: { subjectId: string }) => e.subjectId === replaceSubjectId,
+        );
         replacedCount = entriesToDelete.length;
         for (const entry of entriesToDelete) {
           // Capture the slot before deleting
-          freedSlots.push({ 
-            day: entry.dayOfWeek, 
-            startTime: entry.startTime, 
-            endTime: entry.endTime 
+          freedSlots.push({
+            day: entry.dayOfWeek,
+            startTime: entry.startTime,
+            endTime: entry.endTime,
           });
           await storage.deleteTimetableEntry(entry.id);
         }
         // Refresh existing entries after deletion
         existingEntries = await storage.getTimetableByUser(userId);
       }
-      
+
       // Build set of occupied slots after any deletions
       const occupiedSlots = new Set(
-        existingEntries.map((e: { dayOfWeek: number; startTime: string }) => `${e.dayOfWeek}-${e.startTime}`)
+        existingEntries.map(
+          (e: { dayOfWeek: number; startTime: string }) =>
+            `${e.dayOfWeek}-${e.startTime}`,
+        ),
       );
-      
+
       // Build available slots list - prioritize freed slots when replacing
-      const availableSlots: { day: number; startTime: string; endTime: string }[] = [];
-      
+      const availableSlots: {
+        day: number;
+        startTime: string;
+        endTime: string;
+      }[] = [];
+
       // Add freed slots first (from replacement) - these get priority
       for (const slot of freedSlots) {
         const slotKey = `${slot.day}-${slot.startTime}`;
@@ -1851,17 +1527,26 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
           availableSlots.push(slot);
         }
       }
-      
+
       // Then add other available slots
       for (const day of template.days) {
         for (const slot of classSlots) {
           const slotKey = `${day}-${slot.startTime}`;
-          if (!occupiedSlots.has(slotKey) && !freedSlots.some(f => f.day === day && f.startTime === slot.startTime)) {
-            availableSlots.push({ day, startTime: slot.startTime, endTime: slot.endTime });
+          if (
+            !occupiedSlots.has(slotKey) &&
+            !freedSlots.some(
+              (f) => f.day === day && f.startTime === slot.startTime,
+            )
+          ) {
+            availableSlots.push({
+              day,
+              startTime: slot.startTime,
+              endTime: slot.endTime,
+            });
           }
         }
       }
-      
+
       // Determine how many periods to allocate
       // Priority: explicit periodsPerWeek > replacedCount (if positive) > default 5
       let requestedPeriods = 5;
@@ -1870,22 +1555,24 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
       } else if (replaceSubjectId && replacedCount > 0) {
         requestedPeriods = replacedCount;
       }
-      
+
       // Check capacity
       if (availableSlots.length < requestedPeriods) {
-        return res.status(409).json({ 
+        return res.status(409).json({
           error: "시간표에 빈 시간이 부족합니다.",
           availableSlots: availableSlots.length,
-          requestedPeriods
+          requestedPeriods,
         });
       }
-      
+
       // Track which slots have been used
       const usedSlotKeys = new Set<string>();
       let addedCount = 0;
       const dayAddedCount: Record<number, number> = {};
-      template.days.forEach(day => { dayAddedCount[day] = 0; });
-      
+      template.days.forEach((day) => {
+        dayAddedCount[day] = 0;
+      });
+
       // First: Use all freed slots (exact replacement)
       for (const slot of freedSlots) {
         if (addedCount >= requestedPeriods) break;
@@ -1904,31 +1591,36 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
           usedSlotKeys.add(slotKey);
         }
       }
-      
+
       // Second: Distribute remaining evenly across days (round-robin style)
       if (addedCount < requestedPeriods) {
-        const remainingSlots = availableSlots.filter(slot => {
+        const remainingSlots = availableSlots.filter((slot) => {
           const slotKey = `${slot.day}-${slot.startTime}`;
           return !usedSlotKeys.has(slotKey);
         });
-        
+
         // Sort by day for even distribution
-        const slotsByDay: Record<number, { day: number; startTime: string; endTime: string }[]> = {};
-        template.days.forEach(day => { slotsByDay[day] = []; });
+        const slotsByDay: Record<
+          number,
+          { day: number; startTime: string; endTime: string }[]
+        > = {};
+        template.days.forEach((day) => {
+          slotsByDay[day] = [];
+        });
         for (const slot of remainingSlots) {
           slotsByDay[slot.day].push(slot);
         }
-        
+
         // Round-robin allocation across days
         let dayIndex = 0;
         while (addedCount < requestedPeriods) {
           const day = template.days[dayIndex];
           const daySlots = slotsByDay[day];
-          
+
           if (daySlots.length > 0) {
             const slot = daySlots.shift()!;
             const slotKey = `${slot.day}-${slot.startTime}`;
-            
+
             await storage.createTimetableEntry({
               userId,
               subjectId: subject.id,
@@ -1941,22 +1633,22 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
             dayAddedCount[slot.day]++;
             usedSlotKeys.add(slotKey);
           }
-          
+
           dayIndex = (dayIndex + 1) % template.days.length;
-          
+
           // Break if no more slots available
-          if (Object.values(slotsByDay).every(s => s.length === 0)) break;
+          if (Object.values(slotsByDay).every((s) => s.length === 0)) break;
         }
       }
-      
-      const message = replaceSubjectId 
+
+      const message = replaceSubjectId
         ? `기존 과목이 교체되고 ${addedCount}개의 시간표 항목이 추가되었습니다.`
         : `${addedCount}개의 시간표 항목이 추가되었습니다.`;
-      
-      res.json({ 
-        success: true, 
+
+      res.json({
+        success: true,
         message,
-        addedCount 
+        addedCount,
       });
     } catch (error) {
       console.error("Error adding subject to timetable:", error);
@@ -2074,11 +1766,13 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
       let skippedCount = 0;
 
       for (const subject of subjects) {
-        const existingContents = await storage.getWeeklyContentsBySubject(subject.id);
+        const existingContents = await storage.getWeeklyContentsBySubject(
+          subject.id,
+        );
         const existingWeeks = new Set(
           existingContents
-            .filter(c => c.semester === semester)
-            .map(c => c.week)
+            .filter((c) => c.semester === semester)
+            .map((c) => c.week),
         );
 
         for (let week = 1; week <= weekCount; week++) {
@@ -2101,11 +1795,11 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
         }
       }
 
-      res.json({ 
-        success: true, 
+      res.json({
+        success: true,
         message: `${createdCount}개 주차 계획이 생성되었습니다 (${skippedCount}개 이미 존재)`,
         createdCount,
-        skippedCount
+        skippedCount,
       });
     } catch (error) {
       console.error("Error generating weekly contents:", error);
@@ -2207,8 +1901,8 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
         return res.status(400).json({ error: "ids array is required" });
       }
       const userTodos = await storage.getTodosByUser(userId);
-      const userTodoIds = new Set(userTodos.map(t => t.id));
-      const validIds = ids.filter(id => userTodoIds.has(id));
+      const userTodoIds = new Set(userTodos.map((t) => t.id));
+      const validIds = ids.filter((id) => userTodoIds.has(id));
       if (validIds.length === 0) {
         return res.status(400).json({ error: "No valid todos to delete" });
       }
@@ -2264,8 +1958,8 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
         return res.status(400).json({ error: "ids array is required" });
       }
       const userRecords = await storage.getRecordsByUser(userId);
-      const userRecordIds = new Set(userRecords.map(r => r.id));
-      const validIds = ids.filter(id => userRecordIds.has(id));
+      const userRecordIds = new Set(userRecords.map((r) => r.id));
+      const validIds = ids.filter((id) => userRecordIds.has(id));
       if (validIds.length === 0) {
         return res.status(400).json({ error: "No valid records to delete" });
       }
@@ -2318,7 +2012,10 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
   app.get("/api/daily-plans/:date", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";
-      const plan = await storage.getDailyPlanByUserAndDate(userId, req.params.date);
+      const plan = await storage.getDailyPlanByUserAndDate(
+        userId,
+        req.params.date,
+      );
       res.json(plan || null);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch daily plan" });
@@ -2362,7 +2059,10 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
   app.get("/api/monthly-plans/:yearMonth", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";
-      const plan = await storage.getMonthlyPlanByUserAndMonth(userId, req.params.yearMonth);
+      const plan = await storage.getMonthlyPlanByUserAndMonth(
+        userId,
+        req.params.yearMonth,
+      );
       res.json(plan || null);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch monthly plan" });
@@ -2407,7 +2107,10 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
   app.get("/api/time-blocks/:date", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";
-      const blocks = await storage.getTimeBlocksByUserAndDate(userId, req.params.date);
+      const blocks = await storage.getTimeBlocksByUserAndDate(
+        userId,
+        req.params.date,
+      );
       res.json(blocks);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch time blocks" });
@@ -2418,7 +2121,7 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
     newStart: string,
     newEnd: string,
     existingStart: string,
-    existingEnd: string
+    existingEnd: string,
   ): boolean => {
     const toMinutes = (time: string) => {
       const [h, m] = time.split(":").map(Number);
@@ -2432,15 +2135,18 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
   };
 
   // Helper function to generate review/preview schedules
-  const generateStudySchedules = async (userId: string, block: { 
-    blockDate: string; 
-    title: string; 
-    subjectId?: string | null;
-    mission?: string | null;
-  }) => {
+  const generateStudySchedules = async (
+    userId: string,
+    block: {
+      blockDate: string;
+      title: string;
+      subjectId?: string | null;
+      mission?: string | null;
+    },
+  ) => {
     const blockDate = new Date(block.blockDate);
     const now = new Date().toISOString();
-    
+
     // Generate review schedules (1일, 3일, 7일, 14일 후 복습)
     const reviewIntervals = [
       { days: 1, type: "1일 복습" },
@@ -2448,33 +2154,33 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
       { days: 7, type: "7일 복습" },
       { days: 14, type: "14일 복습" },
     ];
-    
+
     for (const interval of reviewIntervals) {
       const reviewDate = new Date(blockDate);
       reviewDate.setDate(reviewDate.getDate() + interval.days);
-      
+
       await storage.createReviewSchedule({
         userId,
         subjectId: block.subjectId || null,
         originalDate: block.blockDate,
         originalContent: block.title,
         reviewType: interval.type,
-        scheduledDate: reviewDate.toISOString().split('T')[0],
+        scheduledDate: reviewDate.toISOString().split("T")[0],
         reviewContent: block.mission || `${block.title} 복습`,
       });
     }
-    
+
     // Generate preview schedule for next day (예습)
     const previewDate = new Date(blockDate);
     previewDate.setDate(previewDate.getDate() + 1);
-    
+
     await storage.createReviewSchedule({
       userId,
       subjectId: block.subjectId || null,
       originalDate: block.blockDate,
       originalContent: block.title,
       reviewType: "예습",
-      scheduledDate: previewDate.toISOString().split('T')[0],
+      scheduledDate: previewDate.toISOString().split("T")[0],
       reviewContent: `${block.title} 다음 단계 예습`,
     });
   };
@@ -2486,18 +2192,28 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
         ...req.body,
         userId: userId,
       });
-      
-      const existingBlocks = await storage.getTimeBlocksByUserAndDate(userId, validated.blockDate);
-      const hasConflict = existingBlocks.some(existing => 
-        hasTimeOverlap(validated.startTime, validated.endTime, existing.startTime, existing.endTime)
+
+      const existingBlocks = await storage.getTimeBlocksByUserAndDate(
+        userId,
+        validated.blockDate,
       );
-      
+      const hasConflict = existingBlocks.some((existing) =>
+        hasTimeOverlap(
+          validated.startTime,
+          validated.endTime,
+          existing.startTime,
+          existing.endTime,
+        ),
+      );
+
       if (hasConflict) {
-        return res.status(409).json({ error: "해당 시간대에 이미 다른 블록이 존재합니다" });
+        return res
+          .status(409)
+          .json({ error: "해당 시간대에 이미 다른 블록이 존재합니다" });
       }
-      
+
       const block = await storage.createTimeBlock(validated);
-      
+
       // Auto-generate review and preview schedules if not a buffer block
       if (!validated.isBuffer && validated.title) {
         try {
@@ -2512,7 +2228,7 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
           // Don't fail the request if schedule generation fails
         }
       }
-      
+
       res.status(201).json(block);
     } catch (error) {
       console.error("Time block creation error:", error);
@@ -2524,14 +2240,18 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
     try {
       const userId = req.session.userId || "guest-user";
       const { blocks } = req.body;
-      
+
       if (!Array.isArray(blocks) || blocks.length === 0) {
-        return res.status(400).json({ error: "Invalid request: blocks must be a non-empty array" });
+        return res
+          .status(400)
+          .json({ error: "Invalid request: blocks must be a non-empty array" });
       }
 
-      const uniqueDates = Array.from(new Set(blocks.map((b: { blockDate: string }) => b.blockDate)));
+      const uniqueDates = Array.from(
+        new Set(blocks.map((b: { blockDate: string }) => b.blockDate)),
+      );
       const existingBlocksByDate: Record<string, typeof blocks> = {};
-      
+
       for (const date of uniqueDates) {
         const existing = await storage.getTimeBlocksByUserAndDate(userId, date);
         existingBlocksByDate[date] = [...existing];
@@ -2539,32 +2259,37 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
 
       const createdBlocks = [];
       let skippedCount = 0;
-      
+
       for (const block of blocks) {
         const validated = insertTimeBlockSchema.parse({
           ...block,
           userId: userId,
         });
-        
+
         const dateBlocks = existingBlocksByDate[validated.blockDate] || [];
-        const hasConflict = dateBlocks.some(existing => 
-          hasTimeOverlap(validated.startTime, validated.endTime, existing.startTime, existing.endTime)
+        const hasConflict = dateBlocks.some((existing) =>
+          hasTimeOverlap(
+            validated.startTime,
+            validated.endTime,
+            existing.startTime,
+            existing.endTime,
+          ),
         );
-        
+
         if (hasConflict) {
           skippedCount++;
           continue;
         }
-        
+
         const created = await storage.createTimeBlock(validated);
         createdBlocks.push(created);
         existingBlocksByDate[validated.blockDate].push(created);
       }
-      
-      res.status(201).json({ 
-        created: createdBlocks.length, 
+
+      res.status(201).json({
+        created: createdBlocks.length,
         skipped: skippedCount,
-        blocks: createdBlocks 
+        blocks: createdBlocks,
       });
     } catch (error) {
       console.error("Bulk time block creation error:", error);
@@ -2575,22 +2300,29 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
   app.patch("/api/time-blocks/:id", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";
-      
+
       // Get the original block to check if it's being completed
-      const existingBlocks = await storage.getTimeBlocksByUserAndDate(userId, new Date().toISOString().split('T')[0]);
-      const originalBlock = existingBlocks.find(b => b.id === req.params.id);
-      
+      const existingBlocks = await storage.getTimeBlocksByUserAndDate(
+        userId,
+        new Date().toISOString().split("T")[0],
+      );
+      const originalBlock = existingBlocks.find((b) => b.id === req.params.id);
+
       const block = await storage.updateTimeBlock(req.params.id, req.body);
-      
+
       // If block is being completed and has strategy/learning style, update progress
-      if (req.body.isCompleted === 1 && block && (block.strategyType || block.learningStyleType)) {
+      if (
+        req.body.isCompleted === 1 &&
+        block &&
+        (block.strategyType || block.learningStyleType)
+      ) {
         const focusLevel = req.body.focusLevel || 3; // Default focus level
         const basePoints = 10; // Base points per completion
         const focusMultiplier = focusLevel / 3; // Focus level affects points (1-5 -> 0.33-1.67)
         const earnedPoints = Math.round(basePoints * focusMultiplier);
-        
+
         let progress = await storage.getStrategyProgressByUser(userId);
-        
+
         if (!progress) {
           // Create new progress record
           progress = await storage.createStrategyProgress({
@@ -2608,18 +2340,18 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
             concretePoints: 0,
           });
         }
-        
+
         // Update points based on strategy type
         const updateData: Record<string, number> = {};
         if (block.strategyType) {
           const strategyType = block.strategyType;
           const pointsField = `${strategyType}Points` as keyof typeof progress;
           const levelField = `${strategyType}Level` as keyof typeof progress;
-          
+
           const currentPoints = (progress[pointsField] as number) || 0;
           const newPoints = currentPoints + earnedPoints;
           updateData[`${strategyType}Points`] = newPoints;
-          
+
           // Check for level up (every 100 points = 1 level, max 5)
           const currentLevel = (progress[levelField] as number) || 1;
           const newLevel = Math.min(5, Math.floor(newPoints / 100) + 1);
@@ -2627,12 +2359,12 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
             updateData[`${strategyType}Level`] = newLevel;
           }
         }
-        
+
         if (Object.keys(updateData).length > 0) {
           await storage.updateStrategyProgress(userId, updateData);
         }
       }
-      
+
       res.json(block);
     } catch (error) {
       console.error("Time block update error:", error);
@@ -2663,7 +2395,11 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
   app.get("/api/reflections/:date/:type", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";
-      const reflection = await storage.getReflectionByUserAndDate(userId, req.params.date, req.params.type);
+      const reflection = await storage.getReflectionByUserAndDate(
+        userId,
+        req.params.date,
+        req.params.type,
+      );
       res.json(reflection || null);
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch reflection" });
@@ -2686,7 +2422,10 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
 
   app.patch("/api/reflections/:id", async (req, res) => {
     try {
-      const reflection = await storage.updateReflection(req.params.id, req.body);
+      const reflection = await storage.updateReflection(
+        req.params.id,
+        req.body,
+      );
       res.json(reflection);
     } catch (error) {
       res.status(400).json({ error: "Failed to update reflection" });
@@ -2725,7 +2464,7 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
     try {
       const userId = req.session.userId || "guest-user";
       const { originalDate, originalContent, subjectId } = req.body;
-      
+
       // D+1, D+3, D+7, D+30 분산 복습 예약 생성
       const reviewTypes = [
         { type: "D+1", days: 1 },
@@ -2748,8 +2487,11 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
         };
       });
 
-      const validatedSchedules = schedules.map(s => insertReviewScheduleSchema.parse(s));
-      const results = await storage.createBulkReviewSchedules(validatedSchedules);
+      const validatedSchedules = schedules.map((s) =>
+        insertReviewScheduleSchema.parse(s),
+      );
+      const results =
+        await storage.createBulkReviewSchedules(validatedSchedules);
       res.status(201).json(results);
     } catch (error) {
       console.error("Bulk review schedule creation error:", error);
@@ -2759,7 +2501,10 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
 
   app.patch("/api/review-schedules/:id", async (req, res) => {
     try {
-      const schedule = await storage.updateReviewSchedule(req.params.id, req.body);
+      const schedule = await storage.updateReviewSchedule(
+        req.params.id,
+        req.body,
+      );
       res.json(schedule);
     } catch (error) {
       res.status(400).json({ error: "Failed to update review schedule" });
@@ -2791,7 +2536,9 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
       const userId = req.session.userId || "guest-user";
       const existing = await storage.getStrategyProgressByUser(userId);
       if (existing) {
-        return res.status(400).json({ error: "Strategy progress already exists for this user" });
+        return res
+          .status(400)
+          .json({ error: "Strategy progress already exists for this user" });
       }
       const progress = await storage.createStrategyProgress({
         userId,
@@ -2807,7 +2554,7 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
     try {
       const userId = req.session.userId || "guest-user";
       let progress = await storage.getStrategyProgressByUser(userId);
-      
+
       if (!progress) {
         progress = await storage.createStrategyProgress({
           userId,
@@ -2816,7 +2563,7 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
       } else {
         progress = await storage.updateStrategyProgress(userId, req.body);
       }
-      
+
       res.json(progress);
     } catch (error) {
       res.status(400).json({ error: "Failed to update strategy progress" });
@@ -2828,30 +2575,34 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
     try {
       const userId = req.session.userId || "guest-user";
       const { strategyType, focusLevel } = req.body;
-      
+
       if (!strategyType || focusLevel === undefined) {
-        return res.status(400).json({ error: "strategyType and focusLevel are required" });
+        return res
+          .status(400)
+          .json({ error: "strategyType and focusLevel are required" });
       }
-      
+
       let progress = await storage.getStrategyProgressByUser(userId);
-      
+
       if (!progress) {
         progress = await storage.createStrategyProgress({ userId });
       }
-      
-      const pointsEarned = focusLevel >= 4 ? 20 : focusLevel >= 3 ? 10 : focusLevel >= 2 ? 5 : 2;
+
+      const pointsEarned =
+        focusLevel >= 4 ? 20 : focusLevel >= 3 ? 10 : focusLevel >= 2 ? 5 : 2;
       const isHighFocus = focusLevel >= 4;
-      
+
       const strategyLevelKey = `${strategyType}Level` as keyof typeof progress;
-      const strategyPointsKey = `${strategyType}Points` as keyof typeof progress;
-      
+      const strategyPointsKey =
+        `${strategyType}Points` as keyof typeof progress;
+
       const currentLevel = (progress[strategyLevelKey] as number) || 1;
       const currentPoints = (progress[strategyPointsKey] as number) || 0;
       const newPoints = currentPoints + pointsEarned;
-      
+
       const levelThresholds = [0, 100, 300, 600, 1000];
       let newLevel = currentLevel;
-      
+
       if (currentLevel < 5) {
         for (let i = currentLevel; i < 5; i++) {
           if (newPoints >= levelThresholds[i]) {
@@ -2859,23 +2610,26 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
           }
         }
       }
-      
+
       const leveledUp = newLevel > currentLevel;
-      
+
       const updateData: Record<string, unknown> = {
         [strategyPointsKey]: newPoints,
         [strategyLevelKey]: newLevel,
         totalCompletedBlocks: (progress.totalCompletedBlocks || 0) + 1,
-        highFocusCompletedBlocks: (progress.highFocusCompletedBlocks || 0) + (isHighFocus ? 1 : 0),
-        consecutiveHighFocus: isHighFocus ? (progress.consecutiveHighFocus || 0) + 1 : 0,
+        highFocusCompletedBlocks:
+          (progress.highFocusCompletedBlocks || 0) + (isHighFocus ? 1 : 0),
+        consecutiveHighFocus: isHighFocus
+          ? (progress.consecutiveHighFocus || 0) + 1
+          : 0,
       };
-      
+
       if (leveledUp) {
         updateData.lastLevelUpDate = new Date().toISOString().split("T")[0];
       }
-      
+
       const updated = await storage.updateStrategyProgress(userId, updateData);
-      
+
       res.json({
         progress: updated,
         pointsEarned,
@@ -2904,10 +2658,15 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
     try {
       const userId = req.session.userId || "guest-user";
       const { subjectId } = req.params;
-      const checks = await storage.getMetacognitionChecksBySubject(userId, subjectId);
+      const checks = await storage.getMetacognitionChecksBySubject(
+        userId,
+        subjectId,
+      );
       res.json(checks);
     } catch (error) {
-      res.status(500).json({ error: "Failed to fetch metacognition checks by subject" });
+      res
+        .status(500)
+        .json({ error: "Failed to fetch metacognition checks by subject" });
     }
   });
 
@@ -2963,17 +2722,26 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`
   // AI 학습 점검 문제 생성 API
   app.post("/api/generate-study-questions", async (req, res) => {
     try {
-      const { subject, chapter, content, questionCount = 3, difficulty = "mixed" } = req.body;
-      
+      const {
+        subject,
+        chapter,
+        content,
+        questionCount = 3,
+        difficulty = "mixed",
+      } = req.body;
+
       if (!subject || !content) {
-        return res.status(400).json({ error: "subject and content are required" });
+        return res
+          .status(400)
+          .json({ error: "subject and content are required" });
       }
 
-      const difficultyInstruction = difficulty === "mixed" 
-        ? "상(어려운), 중(보통), 하(쉬운) 난이도를 각각 1개씩 포함"
-        : `모든 문제를 ${difficulty} 난이도로`;
+      const difficultyInstruction =
+        difficulty === "mixed"
+          ? "상(어려운), 중(보통), 하(쉬운) 난이도를 각각 1개씩 포함"
+          : `모든 문제를 ${difficulty} 난이도로`;
 
-      const prompt = `당신은 한국 고등학교 교사입니다. 다음 학습 내용에 대해 학생의 이해도를 확인할 수 있는 문제를 생성해주세요.
+      const prompt = `당신은 한국 고등학교 교사입니다. 다음 학습 내용에 ge�해 학생의 이해도를 확인할 수 있는 문제를 생성해주세요.
 
 과목: ${subject}
 ${chapter ? `단원: ${chapter}` : ""}
@@ -3008,7 +2776,7 @@ ${chapter ? `단원: ${chapter}` : ""}
 
       const responseText = response.choices[0]?.message?.content || "{}";
       const parsed = JSON.parse(responseText);
-      
+
       res.json(parsed);
     } catch (error) {
       console.error("AI question generation error:", error);
@@ -3021,40 +2789,63 @@ ${chapter ? `단원: ${chapter}` : ""}
     try {
       const userId = req.session.userId || "guest-user";
       const { plannerType, dateRange, subjectIds } = req.body;
-      
+
       if (!plannerType || !dateRange) {
-        return res.status(400).json({ error: "plannerType and dateRange are required" });
+        return res
+          .status(400)
+          .json({ error: "plannerType and dateRange are required" });
       }
 
       // 해당 기간의 학습 기록 조회
       const allRecords = await storage.getRecordsByUser(userId);
-      const allTimeBlocks = await storage.getTimeBlocksByUserAndDateRange(userId, dateRange.start, dateRange.end);
+      const allTimeBlocks = await storage.getTimeBlocksByUserAndDateRange(
+        userId,
+        dateRange.start,
+        dateRange.end,
+      );
       const subjects = await storage.getSubjectsByUser(userId);
-      
+
       // 날짜 범위 필터링
       const startDate = new Date(dateRange.start);
       const endDate = new Date(dateRange.end);
-      
-      const filteredRecords = allRecords.filter((r: { studyDate: string; subjectId: string }) => {
-        const recordDate = new Date(r.studyDate);
-        return recordDate >= startDate && recordDate <= endDate &&
-               (!subjectIds || subjectIds.length === 0 || subjectIds.includes(r.subjectId));
-      });
 
-      const filteredBlocks = allTimeBlocks.filter((b: { isCompleted: number | null }) => b.isCompleted === 1);
+      const filteredRecords = allRecords.filter(
+        (r: { studyDate: string; subjectId: string }) => {
+          const recordDate = new Date(r.studyDate);
+          return (
+            recordDate >= startDate &&
+            recordDate <= endDate &&
+            (!subjectIds ||
+              subjectIds.length === 0 ||
+              subjectIds.includes(r.subjectId))
+          );
+        },
+      );
+
+      const filteredBlocks = allTimeBlocks.filter(
+        (b: { isCompleted: number | null }) => b.isCompleted === 1,
+      );
 
       if (filteredRecords.length === 0 && filteredBlocks.length === 0) {
-        return res.status(400).json({ error: "해당 기간에 학습 기록이 없습니다" });
+        return res
+          .status(400)
+          .json({ error: "해당 기간에 학습 기록이 없습니다" });
       }
 
       // 과목별로 학습 내용 정리
-      const studyContentBySubject: Record<string, { name: string; contents: string[] }> = {};
-      
+      const studyContentBySubject: Record<
+        string,
+        { name: string; contents: string[] }
+      > = {};
+
       for (const record of filteredRecords) {
-        const subject = subjects.find(s => s.id === record.subjectId);
+        const subject = subjects.find((s) => s.id === record.subjectId);
         if (subject) {
           if (!studyContentBySubject[subject.id]) {
-            studyContentBySubject[subject.id] = { name: subject.name, contents: [] };
+            studyContentBySubject[subject.id] = {
+              name: subject.name,
+              contents: [],
+            };
           }
           if (record.notes) {
             studyContentBySubject[subject.id].contents.push(record.notes);
@@ -3064,10 +2855,13 @@ ${chapter ? `단원: ${chapter}` : ""}
 
       for (const block of filteredBlocks) {
         if (block.subjectId) {
-          const subject = subjects.find(s => s.id === block.subjectId);
+          const subject = subjects.find((s) => s.id === block.subjectId);
           if (subject) {
             if (!studyContentBySubject[subject.id]) {
-              studyContentBySubject[subject.id] = { name: subject.name, contents: [] };
+              studyContentBySubject[subject.id] = {
+                name: subject.name,
+                contents: [],
+              };
             }
             if (block.title) {
               studyContentBySubject[subject.id].contents.push(block.title);
@@ -3084,7 +2878,7 @@ ${chapter ? `단원: ${chapter}` : ""}
         weekly: "주간",
         monthly: "월간",
         midterm: "중간고사",
-        final: "기말고사"
+        final: "기말고사",
       };
 
       const questionCountByType: Record<string, number> = {
@@ -3092,11 +2886,11 @@ ${chapter ? `단원: ${chapter}` : ""}
         weekly: 5,
         monthly: 8,
         midterm: 10,
-        final: 10
+        final: 10,
       };
 
       const studySummary = Object.values(studyContentBySubject)
-        .map(s => `[${s.name}]\n${s.contents.join(", ")}`)
+        .map((s) => `[${s.name}]\n${s.contents.join(", ")}`)
         .join("\n\n");
 
       const questionCount = questionCountByType[plannerType] || 5;
@@ -3139,12 +2933,12 @@ ${studySummary}
 
       const responseText = response.choices[0]?.message?.content || "{}";
       const parsed = JSON.parse(responseText);
-      
+
       res.json({
         ...parsed,
         dateRange,
         plannerType,
-        generatedAt: new Date().toISOString()
+        generatedAt: new Date().toISOString(),
       });
     } catch (error) {
       console.error("Planner quiz generation error:", error);
@@ -3157,13 +2951,13 @@ ${studySummary}
     try {
       const userId = req.session.userId || "guest-user";
       const { seedData } = req.body;
-      
+
       if (!Array.isArray(seedData)) {
         return res.status(400).json({ error: "seedData must be an array" });
       }
 
       const subjects = await storage.getSubjectsByUser(userId);
-      const subjectMap = new Map(subjects.map(s => [s.name, s.id]));
+      const subjectMap = new Map(subjects.map((s) => [s.name, s.id]));
 
       const createdChecks = [];
       for (const item of seedData) {
@@ -3181,9 +2975,9 @@ ${studySummary}
         createdChecks.push(check);
       }
 
-      res.status(201).json({ 
+      res.status(201).json({
         message: `${createdChecks.length}개의 메타인지 체크가 생성되었습니다`,
-        count: createdChecks.length 
+        count: createdChecks.length,
       });
     } catch (error) {
       console.error("Seed error:", error);
@@ -3196,12 +2990,13 @@ ${studySummary}
     try {
       const userId = req.session.userId || "guest-user";
       const { subjectIds, conceptCount = 3 } = req.body;
-      
+
       // 사용자 과목 조회
       const subjects = await storage.getSubjectsByUser(userId);
-      const targetSubjects = subjectIds && subjectIds.length > 0
-        ? subjects.filter(s => subjectIds.includes(s.id))
-        : subjects.slice(0, 5); // 최대 5개 과목
+      const targetSubjects =
+        subjectIds && subjectIds.length > 0
+          ? subjects.filter((s) => subjectIds.includes(s.id))
+          : subjects.slice(0, 5); // 최대 5개 과목
 
       if (targetSubjects.length === 0) {
         return res.status(400).json({ error: "과목을 먼저 추가해주세요" });
@@ -3209,7 +3004,7 @@ ${studySummary}
 
       const prompt = `당신은 한국 고등학교 교사입니다. 다음 과목들에 대해 메타인지 학습 점검용 개념과 문제를 생성해주세요.
 
-대상 과목: ${targetSubjects.map(s => s.name).join(", ")}
+대상 과목: ${targetSubjects.map((s) => s.name).join(", ")}
 
 각 과목당 ${conceptCount}개의 개념을 생성하고, 각 개념에 대해 3개의 확인 문제를 만들어주세요.
 
@@ -3258,7 +3053,7 @@ ${studySummary}
       }
 
       // 생성된 개념들을 데이터베이스에 저장
-      const subjectMap = new Map(subjects.map(s => [s.name, s.id]));
+      const subjectMap = new Map(subjects.map((s) => [s.name, s.id]));
       const createdChecks = [];
 
       for (const concept of parsed.concepts) {
@@ -3276,9 +3071,9 @@ ${studySummary}
         createdChecks.push(check);
       }
 
-      res.status(201).json({ 
+      res.status(201).json({
         message: `${createdChecks.length}개의 메타인지 체크가 자동 생성되었습니다`,
-        count: createdChecks.length 
+        count: createdChecks.length,
       });
     } catch (error) {
       console.error("Metacognition generation error:", error);
@@ -3295,28 +3090,30 @@ ${studySummary}
       }
 
       const { includeTypes = "all" } = req.query;
-      const typesToInclude = includeTypes === "all" 
-        ? ["timetable", "todos", "records", "calendar"]
-        : (includeTypes as string).split(",");
+      const typesToInclude =
+        includeTypes === "all"
+          ? ["timetable", "todos", "records", "calendar"]
+          : (includeTypes as string).split(",");
 
       // Fetch all planner data
       const subjects = await storage.getSubjectsByUser(userId);
-      const subjectMap = new Map(subjects.map(s => [s.id, s]));
-      
+      const subjectMap = new Map(subjects.map((s) => [s.id, s]));
+
       const timetable = await storage.getTimetableByUser(userId);
       const todos = await storage.getTodosByUser(userId);
       const records = await storage.getRecordsByUser(userId);
-      
+
       // Get calendar tasks for current and next month
       const now = new Date();
-      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-      const nextMonth = now.getMonth() === 11 
-        ? `${now.getFullYear() + 1}-01` 
-        : `${now.getFullYear()}-${String(now.getMonth() + 2).padStart(2, '0')}`;
+      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      const nextMonth =
+        now.getMonth() === 11
+          ? `${now.getFullYear() + 1}-01`
+          : `${now.getFullYear()}-${String(now.getMonth() + 2).padStart(2, "0")}`;
       const calendarTasks = [
-        ...(await storage.getCalendarTasksByMonth(currentMonth)),
-        ...(await storage.getCalendarTasksByMonth(nextMonth))
-      ].filter(t => t.userId === userId);
+        ...(await storage.getCalendarTasksByUserAndMonth(userId, currentMonth)),
+        ...(await storage.getCalendarTasksByUserAndMonth(userId, nextMonth)),
+      ];
 
       // Get user settings
       const settings = await storage.getUserSettings(userId);
@@ -3327,48 +3124,75 @@ ${studySummary}
       };
 
       // Create PDF document
-      const doc = new PDFDocument({ 
-        size: 'A4',
+      const doc = new PDFDocument({
+        size: "A4",
         margin: 50,
-        bufferPages: true
+        bufferPages: true,
       });
 
       // Set response headers
-      res.setHeader('Content-Type', 'application/pdf');
-      res.setHeader('Content-Disposition', `attachment; filename="planner_${now.toISOString().split('T')[0]}.pdf"`);
-      
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="planner_${now.toISOString().split("T")[0]}.pdf"`,
+      );
+
       // Pipe to response
       doc.pipe(res);
 
       // Title
-      doc.fontSize(24).font('Helvetica-Bold')
-        .text('Study Planner', { align: 'center' });
-      doc.fontSize(12).font('Helvetica')
-        .text(`${schoolLevelNames[settings?.schoolLevel || 'high']} ${settings?.grade || 1}학년`, { align: 'center' });
-      doc.text(`Generated: ${now.toLocaleDateString('ko-KR')}`, { align: 'center' });
+      doc
+        .fontSize(24)
+        .font("Helvetica-Bold")
+        .text("Study Planner", { align: "center" });
+      doc
+        .fontSize(12)
+        .font("Helvetica")
+        .text(
+          `${schoolLevelNames[settings?.schoolLevel || "high"]} ${settings?.grade || 1}학년`,
+          { align: "center" },
+        );
+      doc.text(`Generated: ${now.toLocaleDateString("ko-KR")}`, {
+        align: "center",
+      });
       doc.moveDown(2);
 
       // Timetable Section
       if (typesToInclude.includes("timetable") && timetable.length > 0) {
-        doc.fontSize(18).font('Helvetica-Bold').text('Timetable (시간표)', { underline: true });
+        doc
+          .fontSize(18)
+          .font("Helvetica-Bold")
+          .text("Timetable (시간표)", { underline: true });
         doc.moveDown();
 
         // Group by day
         const timetableByDay: Record<number, typeof timetable> = {};
         for (let day = 1; day <= 5; day++) {
-          timetableByDay[day] = timetable.filter(t => t.dayOfWeek === day).sort((a, b) => a.startTime.localeCompare(b.startTime));
+          timetableByDay[day] = timetable
+            .filter((t) => t.dayOfWeek === day)
+            .sort((a, b) => a.startTime.localeCompare(b.startTime));
         }
 
-        const dayNamesKRPDF = ['', 'Monday (월)', 'Tuesday (화)', 'Wednesday (수)', 'Thursday (목)', 'Friday (금)'];
-        
+        const dayNamesKRPDF = [
+          "",
+          "Monday (월)",
+          "Tuesday (화)",
+          "Wednesday (수)",
+          "Thursday (목)",
+          "Friday (금)",
+        ];
+
         for (let day = 1; day <= 5; day++) {
           const dayEntries = timetableByDay[day];
           if (dayEntries.length > 0) {
-            doc.fontSize(14).font('Helvetica-Bold').text(dayNamesKRPDF[day]);
-            doc.fontSize(10).font('Helvetica');
+            doc.fontSize(14).font("Helvetica-Bold").text(dayNamesKRPDF[day]);
+            doc.fontSize(10).font("Helvetica");
             for (const entry of dayEntries) {
-              const subjectName = subjectMap.get(entry.subjectId)?.name || 'Unknown';
-              doc.text(`  ${entry.startTime} - ${entry.endTime}: ${subjectName} (${entry.room || 'N/A'})`);
+              const subjectName =
+                subjectMap.get(entry.subjectId)?.name || "Unknown";
+              doc.text(
+                `  ${entry.startTime} - ${entry.endTime}: ${subjectName} (${entry.room || "N/A"})`,
+              );
             }
             doc.moveDown(0.5);
           }
@@ -3378,21 +3202,29 @@ ${studySummary}
 
       // Todos Section
       if (typesToInclude.includes("todos") && todos.length > 0) {
-        doc.fontSize(18).font('Helvetica-Bold').text('Study Todos (할 일)', { underline: true });
+        doc
+          .fontSize(18)
+          .font("Helvetica-Bold")
+          .text("Study Todos (할 일)", { underline: true });
         doc.moveDown();
-        doc.fontSize(10).font('Helvetica');
+        doc.fontSize(10).font("Helvetica");
 
         const sortedTodos = [...todos].sort((a, b) => {
-          if (a.isCompleted !== b.isCompleted) return (a.isCompleted || 0) - (b.isCompleted || 0);
-          return (a.dueDate || '').localeCompare(b.dueDate || '');
+          if (a.isCompleted !== b.isCompleted)
+            return (a.isCompleted || 0) - (b.isCompleted || 0);
+          return (a.dueDate || "").localeCompare(b.dueDate || "");
         });
 
         for (const todo of sortedTodos) {
-          const subjectName = todo.subjectId ? subjectMap.get(todo.subjectId)?.name : '';
-          const status = todo.isCompleted ? '[Done]' : '[ ]';
-          const priority = todo.priority ? `(${todo.priority})` : '';
-          const dueDate = todo.dueDate ? ` - Due: ${todo.dueDate}` : '';
-          doc.text(`${status} ${todo.title} ${priority}${dueDate}${subjectName ? ` [${subjectName}]` : ''}`);
+          const subjectName = todo.subjectId
+            ? subjectMap.get(todo.subjectId)?.name
+            : "";
+          const status = todo.isCompleted ? "[Done]" : "[ ]";
+          const priority = todo.priority ? `(${todo.priority})` : "";
+          const dueDate = todo.dueDate ? ` - Due: ${todo.dueDate}` : "";
+          doc.text(
+            `${status} ${todo.title} ${priority}${dueDate}${subjectName ? ` [${subjectName}]` : ""}`,
+          );
           if (todo.description) {
             doc.text(`     ${todo.description}`, { indent: 20 });
           }
@@ -3402,16 +3234,25 @@ ${studySummary}
 
       // Study Records Section
       if (typesToInclude.includes("records") && records.length > 0) {
-        doc.fontSize(18).font('Helvetica-Bold').text('Study Records (학습 기록)', { underline: true });
+        doc
+          .fontSize(18)
+          .font("Helvetica-Bold")
+          .text("Study Records (학습 기록)", { underline: true });
         doc.moveDown();
-        doc.fontSize(10).font('Helvetica');
+        doc.fontSize(10).font("Helvetica");
 
-        const sortedRecords = [...records].sort((a, b) => b.studyDate.localeCompare(a.studyDate));
+        const sortedRecords = [...records].sort((a, b) =>
+          b.studyDate.localeCompare(a.studyDate),
+        );
 
-        for (const record of sortedRecords.slice(0, 20)) { // Limit to 20 records
-          const subjectName = subjectMap.get(record.subjectId)?.name || 'Unknown';
-          const rating = record.rating ? ` (Rating: ${record.rating}/5)` : '';
-          doc.text(`${record.studyDate}: ${subjectName} - ${record.duration} min${rating}`);
+        for (const record of sortedRecords.slice(0, 20)) {
+          // Limit to 20 records
+          const subjectName =
+            subjectMap.get(record.subjectId)?.name || "Unknown";
+          const rating = record.rating ? ` (Rating: ${record.rating}/5)` : "";
+          doc.text(
+            `${record.studyDate}: ${subjectName} - ${record.duration} min${rating}`,
+          );
           if (record.notes) {
             doc.text(`  Notes: ${record.notes}`, { indent: 20 });
           }
@@ -3421,15 +3262,20 @@ ${studySummary}
 
       // Calendar Section
       if (typesToInclude.includes("calendar") && calendarTasks.length > 0) {
-        doc.fontSize(18).font('Helvetica-Bold').text('Calendar Tasks (일정)', { underline: true });
+        doc
+          .fontSize(18)
+          .font("Helvetica-Bold")
+          .text("Calendar Tasks (일정)", { underline: true });
         doc.moveDown();
-        doc.fontSize(10).font('Helvetica');
+        doc.fontSize(10).font("Helvetica");
 
-        const sortedTasks = [...calendarTasks].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+        const sortedTasks = [...calendarTasks].sort((a, b) =>
+          a.dueDate.localeCompare(b.dueDate),
+        );
 
         for (const task of sortedTasks) {
-          const category = task.category ? `[${task.category}]` : '';
-          const time = task.startTime ? ` ${task.startTime}` : '';
+          const category = task.category ? `[${task.category}]` : "";
+          const time = task.startTime ? ` ${task.startTime}` : "";
           doc.text(`${task.dueDate}${time}: ${task.title} ${category}`);
           if (task.description) {
             doc.text(`  ${task.description}`, { indent: 20 });
@@ -3439,7 +3285,6 @@ ${studySummary}
 
       // Finalize PDF
       doc.end();
-
     } catch (error) {
       console.error("PDF export error:", error);
       res.status(500).json({ error: "PDF 내보내기에 실패했습니다." });
@@ -3458,83 +3303,104 @@ ${studySummary}
 
       // Fetch all planner data
       const subjects = await storage.getSubjectsByUser(userId);
-      const subjectMap = new Map(subjects.map(s => [s.id, s]));
-      
+      const subjectMap = new Map(subjects.map((s) => [s.id, s]));
+
       const timetable = await storage.getTimetableByUser(userId);
       const todos = await storage.getTodosByUser(userId);
       const records = await storage.getRecordsByUser(userId);
-      
+
       const now = new Date();
-      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-      const nextMonth = now.getMonth() === 11 
-        ? `${now.getFullYear() + 1}-01` 
-        : `${now.getFullYear()}-${String(now.getMonth() + 2).padStart(2, '0')}`;
+      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      const nextMonth =
+        now.getMonth() === 11
+          ? `${now.getFullYear() + 1}-01`
+          : `${now.getFullYear()}-${String(now.getMonth() + 2).padStart(2, "0")}`;
       const calendarTasks = [
-        ...(await storage.getCalendarTasksByMonth(currentMonth)),
-        ...(await storage.getCalendarTasksByMonth(nextMonth))
-      ].filter(t => t.userId === userId);
+        ...(await storage.getCalendarTasksByUserAndMonth(userId, currentMonth)),
+        ...(await storage.getCalendarTasksByUserAndMonth(userId, nextMonth)),
+      ];
 
       // Helper to escape CSV fields
       const escapeCSV = (str: string | null | undefined) => {
-        if (!str) return '';
+        if (!str) return "";
         const escaped = str.replace(/"/g, '""');
-        return escaped.includes(',') || escaped.includes('\n') || escaped.includes('"') 
-          ? `"${escaped}"` 
+        return escaped.includes(",") ||
+          escaped.includes("\n") ||
+          escaped.includes('"')
+          ? `"${escaped}"`
           : escaped;
       };
 
-      let csvContent = '';
-      const dayNamesKR = ['', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'];
+      let csvContent = "";
+      const dayNamesKR = [
+        "",
+        "월요일",
+        "화요일",
+        "수요일",
+        "목요일",
+        "금요일",
+        "토요일",
+        "일요일",
+      ];
 
       // Timetable CSV
       if (dataType === "all" || dataType === "timetable") {
-        csvContent += '=== 시간표 (Timetable) ===\n';
-        csvContent += '요일,시작시간,종료시간,과목,교실\n';
-        for (const entry of timetable.sort((a, b) => a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime))) {
-          const subjectName = subjectMap.get(entry.subjectId)?.name || 'Unknown';
+        csvContent += "=== 시간표 (Timetable) ===\n";
+        csvContent += "요일,시작시간,종료시간,과목,교실\n";
+        for (const entry of timetable.sort(
+          (a, b) =>
+            a.dayOfWeek - b.dayOfWeek || a.startTime.localeCompare(b.startTime),
+        )) {
+          const subjectName =
+            subjectMap.get(entry.subjectId)?.name || "Unknown";
           csvContent += `${dayNamesKR[entry.dayOfWeek]},${entry.startTime},${entry.endTime},${escapeCSV(subjectName)},${escapeCSV(entry.room)}\n`;
         }
-        csvContent += '\n';
+        csvContent += "\n";
       }
 
       // Todos CSV
       if (dataType === "all" || dataType === "todos") {
-        csvContent += '=== 할 일 (Todos) ===\n';
-        csvContent += '제목,설명,과목,마감일,우선순위,완료여부\n';
+        csvContent += "=== 할 일 (Todos) ===\n";
+        csvContent += "제목,설명,과목,마감일,우선순위,완료여부\n";
         for (const todo of todos) {
-          const subjectName = todo.subjectId ? subjectMap.get(todo.subjectId)?.name : '';
-          csvContent += `${escapeCSV(todo.title)},${escapeCSV(todo.description)},${escapeCSV(subjectName)},${todo.dueDate || ''},${todo.priority || ''},${todo.isCompleted ? '완료' : '미완료'}\n`;
+          const subjectName = todo.subjectId
+            ? subjectMap.get(todo.subjectId)?.name
+            : "";
+          csvContent += `${escapeCSV(todo.title)},${escapeCSV(todo.description)},${escapeCSV(subjectName)},${todo.dueDate || ""},${todo.priority || ""},${todo.isCompleted ? "완료" : "미완료"}\n`;
         }
-        csvContent += '\n';
+        csvContent += "\n";
       }
 
       // Records CSV
       if (dataType === "all" || dataType === "records") {
-        csvContent += '=== 학습 기록 (Study Records) ===\n';
-        csvContent += '날짜,과목,시작시간,종료시간,공부시간(분),메모,평점\n';
+        csvContent += "=== 학습 기록 (Study Records) ===\n";
+        csvContent += "날짜,과목,시작시간,종료시간,공부시간(분),메모,평점\n";
         for (const record of records) {
-          const subjectName = subjectMap.get(record.subjectId)?.name || 'Unknown';
-          csvContent += `${record.studyDate},${escapeCSV(subjectName)},${record.startTime},${record.endTime},${record.duration},${escapeCSV(record.notes)},${record.rating || ''}\n`;
+          const subjectName =
+            subjectMap.get(record.subjectId)?.name || "Unknown";
+          csvContent += `${record.studyDate},${escapeCSV(subjectName)},${record.startTime},${record.endTime},${record.duration},${escapeCSV(record.notes)},${record.rating || ""}\n`;
         }
-        csvContent += '\n';
+        csvContent += "\n";
       }
 
       // Calendar CSV
       if (dataType === "all" || dataType === "calendar") {
-        csvContent += '=== 일정 (Calendar) ===\n';
-        csvContent += '날짜,시작시간,종료시간,제목,설명,카테고리\n';
+        csvContent += "=== 일정 (Calendar) ===\n";
+        csvContent += "날짜,시작시간,종료시간,제목,설명,카테고리\n";
         for (const task of calendarTasks) {
-          csvContent += `${task.dueDate},${task.startTime || ''},${task.endTime || ''},${escapeCSV(task.title)},${escapeCSV(task.description)},${escapeCSV(task.category)}\n`;
+          csvContent += `${task.dueDate},${task.startTime || ""},${task.endTime || ""},${escapeCSV(task.title)},${escapeCSV(task.description)},${escapeCSV(task.category)}\n`;
         }
       }
 
       // Set response headers
-      res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-      res.setHeader('Content-Disposition', `attachment; filename="planner_${now.toISOString().split('T')[0]}.csv"`);
-      
-      // Add BOM for proper Excel UTF-8 handling
-      res.send('\ufeff' + csvContent);
+      res.setHeader("Content-Type", "text/csv; charset=utf-8");
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="planner_${now.toISOString().split("T")[0]}.csv"`,
+      );
 
+      // Add BOM for proper Excel UTF-8 handling
+      res.send("\ufeff" + csvContent);
     } catch (error) {
       console.error("CSV export error:", error);
       res.status(500).json({ error: "CSV 내보내기에 실패했습니다." });
@@ -3553,65 +3419,71 @@ ${studySummary}
 
       // Fetch planner data
       const subjects = await storage.getSubjectsByUser(userId);
-      const subjectMap = new Map(subjects.map(s => [s.id, s]));
-      
+      const subjectMap = new Map(subjects.map((s) => [s.id, s]));
+
       const todos = await storage.getTodosByUser(userId);
       const timetable = await storage.getTimetableByUser(userId);
-      
+
       const now = new Date();
-      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
-      const nextMonth = now.getMonth() === 11 
-        ? `${now.getFullYear() + 1}-01` 
-        : `${now.getFullYear()}-${String(now.getMonth() + 2).padStart(2, '0')}`;
+      const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+      const nextMonth =
+        now.getMonth() === 11
+          ? `${now.getFullYear() + 1}-01`
+          : `${now.getFullYear()}-${String(now.getMonth() + 2).padStart(2, "0")}`;
       const calendarTasks = [
-        ...(await storage.getCalendarTasksByMonth(currentMonth)),
-        ...(await storage.getCalendarTasksByMonth(nextMonth))
-      ].filter(t => t.userId === userId);
+        ...(await storage.getCalendarTasksByUserAndMonth(userId, currentMonth)),
+        ...(await storage.getCalendarTasksByUserAndMonth(userId, nextMonth)),
+      ];
 
       // Helper to format date for ICS
       const formatICSDate = (dateStr: string) => {
-        return dateStr.replace(/-/g, '');
+        return dateStr.replace(/-/g, "");
       };
 
       const formatICSDateTime = (dateStr: string, timeStr: string) => {
-        return `${dateStr.replace(/-/g, '')}T${timeStr.replace(/:/g, '')}00`;
+        return `${dateStr.replace(/-/g, "")}T${timeStr.replace(/:/g, "")}00`;
       };
 
       const escapeICS = (str: string | null | undefined) => {
-        if (!str) return '';
-        return str.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n');
+        if (!str) return "";
+        return str
+          .replace(/\\/g, "\\\\")
+          .replace(/;/g, "\\;")
+          .replace(/,/g, "\\,")
+          .replace(/\n/g, "\\n");
       };
 
-      const generateUID = () => `${Date.now()}-${Math.random().toString(36).substr(2, 9)}@studyplanner`;
+      const generateUID = () =>
+        `${Date.now()}-${Math.random().toString(36).substr(2, 9)}@studyplanner`;
 
       // Build ICS content
-      let icsContent = 'BEGIN:VCALENDAR\r\n';
-      icsContent += 'VERSION:2.0\r\n';
-      icsContent += 'PRODID:-//Study Planner//EN\r\n';
-      icsContent += 'CALSCALE:GREGORIAN\r\n';
-      icsContent += 'METHOD:PUBLISH\r\n';
-      icsContent += 'X-WR-CALNAME:Study Planner\r\n';
-      icsContent += 'X-WR-TIMEZONE:Asia/Seoul\r\n';
+      let icsContent = "BEGIN:VCALENDAR\r\n";
+      icsContent += "VERSION:2.0\r\n";
+      icsContent += "PRODID:-//Study Planner//EN\r\n";
+      icsContent += "CALSCALE:GREGORIAN\r\n";
+      icsContent += "METHOD:PUBLISH\r\n";
+      icsContent += "X-WR-CALNAME:Study Planner\r\n";
+      icsContent += "X-WR-TIMEZONE:Asia/Seoul\r\n";
 
       // Add timezone definition
-      icsContent += 'BEGIN:VTIMEZONE\r\n';
-      icsContent += 'TZID:Asia/Seoul\r\n';
-      icsContent += 'X-LIC-LOCATION:Asia/Seoul\r\n';
-      icsContent += 'BEGIN:STANDARD\r\n';
-      icsContent += 'TZOFFSETFROM:+0900\r\n';
-      icsContent += 'TZOFFSETTO:+0900\r\n';
-      icsContent += 'TZNAME:KST\r\n';
-      icsContent += 'DTSTART:19700101T000000\r\n';
-      icsContent += 'END:STANDARD\r\n';
-      icsContent += 'END:VTIMEZONE\r\n';
+      icsContent += "BEGIN:VTIMEZONE\r\n";
+      icsContent += "TZID:Asia/Seoul\r\n";
+      icsContent += "X-LIC-LOCATION:Asia/Seoul\r\n";
+      icsContent += "BEGIN:STANDARD\r\n";
+      icsContent += "TZOFFSETFROM:+0900\r\n";
+      icsContent += "TZOFFSETTO:+0900\r\n";
+      icsContent += "TZNAME:KST\r\n";
+      icsContent += "DTSTART:19700101T000000\r\n";
+      icsContent += "END:STANDARD\r\n";
+      icsContent += "END:VTIMEZONE\r\n";
 
       // Add calendar tasks as events
       if (dataType === "all" || dataType === "calendar") {
         for (const task of calendarTasks) {
-          icsContent += 'BEGIN:VEVENT\r\n';
+          icsContent += "BEGIN:VEVENT\r\n";
           icsContent += `UID:${generateUID()}\r\n`;
-          icsContent += `DTSTAMP:${now.toISOString().replace(/[-:]/g, '').split('.')[0]}Z\r\n`;
-          
+          icsContent += `DTSTAMP:${now.toISOString().replace(/[-:]/g, "").split(".")[0]}Z\r\n`;
+
           if (task.isAllDay || !task.startTime) {
             icsContent += `DTSTART;VALUE=DATE:${formatICSDate(task.dueDate)}\r\n`;
             icsContent += `DTEND;VALUE=DATE:${formatICSDate(task.dueDate)}\r\n`;
@@ -3621,7 +3493,7 @@ ${studySummary}
               icsContent += `DTEND;TZID=Asia/Seoul:${formatICSDateTime(task.dueDate, task.endTime)}\r\n`;
             }
           }
-          
+
           icsContent += `SUMMARY:${escapeICS(task.title)}\r\n`;
           if (task.description) {
             icsContent += `DESCRIPTION:${escapeICS(task.description)}\r\n`;
@@ -3629,30 +3501,33 @@ ${studySummary}
           if (task.category) {
             icsContent += `CATEGORIES:${escapeICS(task.category)}\r\n`;
           }
-          icsContent += 'END:VEVENT\r\n';
+          icsContent += "END:VEVENT\r\n";
         }
       }
 
       // Add todos with due dates as events
       if (dataType === "all" || dataType === "todos") {
-        for (const todo of todos.filter(t => t.dueDate && !t.isCompleted)) {
-          const subjectName = todo.subjectId ? subjectMap.get(todo.subjectId)?.name : '';
-          
-          icsContent += 'BEGIN:VEVENT\r\n';
+        for (const todo of todos.filter((t) => t.dueDate && !t.isCompleted)) {
+          const subjectName = todo.subjectId
+            ? subjectMap.get(todo.subjectId)?.name
+            : "";
+
+          icsContent += "BEGIN:VEVENT\r\n";
           icsContent += `UID:${generateUID()}\r\n`;
-          icsContent += `DTSTAMP:${now.toISOString().replace(/[-:]/g, '').split('.')[0]}Z\r\n`;
+          icsContent += `DTSTAMP:${now.toISOString().replace(/[-:]/g, "").split(".")[0]}Z\r\n`;
           icsContent += `DTSTART;VALUE=DATE:${formatICSDate(todo.dueDate!)}\r\n`;
           icsContent += `DTEND;VALUE=DATE:${formatICSDate(todo.dueDate!)}\r\n`;
-          icsContent += `SUMMARY:${escapeICS(todo.title)}${subjectName ? ` [${subjectName}]` : ''}\r\n`;
+          icsContent += `SUMMARY:${escapeICS(todo.title)}${subjectName ? ` [${subjectName}]` : ""}\r\n`;
           if (todo.description) {
             icsContent += `DESCRIPTION:${escapeICS(todo.description)}\r\n`;
           }
           if (todo.priority) {
-            const priorityNum = todo.priority === 'high' ? 1 : todo.priority === 'medium' ? 5 : 9;
+            const priorityNum =
+              todo.priority === "high" ? 1 : todo.priority === "medium" ? 5 : 9;
             icsContent += `PRIORITY:${priorityNum}\r\n`;
           }
-          icsContent += 'CATEGORIES:Study Todo\r\n';
-          icsContent += 'END:VEVENT\r\n';
+          icsContent += "CATEGORIES:Study Todo\r\n";
+          icsContent += "END:VEVENT\r\n";
         }
       }
 
@@ -3663,36 +3538,39 @@ ${studySummary}
         startOfWeek.setDate(startOfWeek.getDate() - day + (day === 0 ? -6 : 1)); // Monday
 
         for (const entry of timetable) {
-          const subjectName = subjectMap.get(entry.subjectId)?.name || 'Unknown';
-          
+          const subjectName =
+            subjectMap.get(entry.subjectId)?.name || "Unknown";
+
           // Calculate the first occurrence date
           const eventDate = new Date(startOfWeek);
           eventDate.setDate(eventDate.getDate() + (entry.dayOfWeek - 1)); // dayOfWeek is 1-indexed (1=Monday)
-          const dateStr = eventDate.toISOString().split('T')[0];
+          const dateStr = eventDate.toISOString().split("T")[0];
 
-          icsContent += 'BEGIN:VEVENT\r\n';
+          icsContent += "BEGIN:VEVENT\r\n";
           icsContent += `UID:${generateUID()}\r\n`;
-          icsContent += `DTSTAMP:${now.toISOString().replace(/[-:]/g, '').split('.')[0]}Z\r\n`;
+          icsContent += `DTSTAMP:${now.toISOString().replace(/[-:]/g, "").split(".")[0]}Z\r\n`;
           icsContent += `DTSTART;TZID=Asia/Seoul:${formatICSDateTime(dateStr, entry.startTime)}\r\n`;
           icsContent += `DTEND;TZID=Asia/Seoul:${formatICSDateTime(dateStr, entry.endTime)}\r\n`;
           icsContent += `SUMMARY:${escapeICS(subjectName)}\r\n`;
           if (entry.room) {
             icsContent += `LOCATION:${escapeICS(entry.room)}\r\n`;
           }
-          icsContent += 'RRULE:FREQ=WEEKLY;COUNT=16\r\n'; // Repeat for 16 weeks (1 semester)
-          icsContent += 'CATEGORIES:Timetable\r\n';
-          icsContent += 'END:VEVENT\r\n';
+          icsContent += "RRULE:FREQ=WEEKLY;COUNT=16\r\n"; // Repeat for 16 weeks (1 semester)
+          icsContent += "CATEGORIES:Timetable\r\n";
+          icsContent += "END:VEVENT\r\n";
         }
       }
 
-      icsContent += 'END:VCALENDAR\r\n';
+      icsContent += "END:VCALENDAR\r\n";
 
       // Set response headers
-      res.setHeader('Content-Type', 'text/calendar; charset=utf-8');
-      res.setHeader('Content-Disposition', `attachment; filename="planner_${now.toISOString().split('T')[0]}.ics"`);
-      
-      res.send(icsContent);
+      res.setHeader("Content-Type", "text/calendar; charset=utf-8");
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="planner_${now.toISOString().split("T")[0]}.ics"`,
+      );
 
+      res.send(icsContent);
     } catch (error) {
       console.error("ICS export error:", error);
       res.status(500).json({ error: "ICS 내보내기에 실패했습니다." });
@@ -3723,7 +3601,7 @@ ${studySummary}
       for (const subject of existingSubjects) {
         await storage.deleteSubject(subject.id);
       }
-      
+
       const existingTodos = await storage.getTodosByUser(userId);
       for (const todo of existingTodos) {
         await storage.deleteTodo(todo.id);
@@ -3734,21 +3612,23 @@ ${studySummary}
         await storage.deleteRecord(record.id);
       }
 
-      const existingCalendarTasks = await storage.getAllCalendarTasks();
-      for (const task of existingCalendarTasks.filter(t => t.userId === userId)) {
+      const existingCalendarTasks = await storage.getCalendarTasksByUser(userId);
+      for (const task of existingCalendarTasks) {
         await storage.deleteCalendarTask(task.id);
       }
 
-      const existingAcademicEvents = await storage.getAcademicEventsByUser(userId);
+      const existingAcademicEvents =
+        await storage.getAcademicEventsByUser(userId);
       for (const event of existingAcademicEvents) {
         await storage.deleteAcademicEvent(event.id);
       }
 
-      const existingMetacognition = await storage.getMetacognitionChecksByUser(userId);
+      const existingMetacognition =
+        await storage.getMetacognitionChecksByUser(userId);
       for (const check of existingMetacognition) {
         await storage.deleteMetacognitionCheck(check.id);
       }
-      
+
       const existingTimetable = await storage.getTimetableByUser(userId);
       for (const entry of existingTimetable) {
         await storage.deleteTimetableEntry(entry.id);
@@ -3769,7 +3649,8 @@ ${studySummary}
         await storage.deleteReflection(reflection.id);
       }
 
-      const existingReviewSchedules = await storage.getReviewSchedulesByUser(userId);
+      const existingReviewSchedules =
+        await storage.getReviewSchedulesByUser(userId);
       for (const schedule of existingReviewSchedules) {
         await storage.deleteReviewSchedule(schedule.id);
       }
@@ -3798,11 +3679,15 @@ ${studySummary}
           color: subject.color,
           icon: subject.icon,
         });
-        createdSubjects.push({ id: created.id, name: subject.name, color: subject.color! });
+        createdSubjects.push({
+          id: created.id,
+          name: subject.name,
+          color: subject.color!,
+        });
       }
 
       // 과목 ID 매핑
-      const subjectMap = new Map(createdSubjects.map(s => [s.name, s.id]));
+      const subjectMap = new Map(createdSubjects.map((s) => [s.name, s.id]));
 
       // 4. 시간표 생성 (고등학교 템플릿 기반)
       const timetableData = [
@@ -3810,16 +3695,40 @@ ${studySummary}
         { day: 1, period: 1, subject: "국어", start: "09:00", end: "09:50" },
         { day: 1, period: 2, subject: "수학", start: "10:00", end: "10:50" },
         { day: 1, period: 3, subject: "영어", start: "11:00", end: "11:50" },
-        { day: 1, period: 4, subject: "통합사회", start: "12:40", end: "13:30" },
-        { day: 1, period: 5, subject: "통합과학", start: "13:40", end: "14:30" },
+        {
+          day: 1,
+          period: 4,
+          subject: "통합사회",
+          start: "12:40",
+          end: "13:30",
+        },
+        {
+          day: 1,
+          period: 5,
+          subject: "통합과학",
+          start: "13:40",
+          end: "14:30",
+        },
         { day: 1, period: 6, subject: "한국사", start: "14:40", end: "15:30" },
         { day: 1, period: 7, subject: "체육", start: "15:40", end: "16:30" },
         // 화요일 (dayOfWeek: 2)
         { day: 2, period: 1, subject: "수학", start: "09:00", end: "09:50" },
         { day: 2, period: 2, subject: "국어", start: "10:00", end: "10:50" },
-        { day: 2, period: 3, subject: "통합과학", start: "11:00", end: "11:50" },
+        {
+          day: 2,
+          period: 3,
+          subject: "통합과학",
+          start: "11:00",
+          end: "11:50",
+        },
         { day: 2, period: 4, subject: "영어", start: "12:40", end: "13:30" },
-        { day: 2, period: 5, subject: "통합사회", start: "13:40", end: "14:30" },
+        {
+          day: 2,
+          period: 5,
+          subject: "통합사회",
+          start: "13:40",
+          end: "14:30",
+        },
         { day: 2, period: 6, subject: "음악", start: "14:40", end: "15:30" },
         { day: 2, period: 7, subject: "정보", start: "15:40", end: "16:30" },
         // 수요일 (dayOfWeek: 3)
@@ -3827,11 +3736,29 @@ ${studySummary}
         { day: 3, period: 2, subject: "수학", start: "10:00", end: "10:50" },
         { day: 3, period: 3, subject: "국어", start: "11:00", end: "11:50" },
         { day: 3, period: 4, subject: "한국사", start: "12:40", end: "13:30" },
-        { day: 3, period: 5, subject: "통합과학", start: "13:40", end: "14:30" },
-        { day: 3, period: 6, subject: "통합사회", start: "14:40", end: "15:30" },
+        {
+          day: 3,
+          period: 5,
+          subject: "통합과학",
+          start: "13:40",
+          end: "14:30",
+        },
+        {
+          day: 3,
+          period: 6,
+          subject: "통합사회",
+          start: "14:40",
+          end: "15:30",
+        },
         { day: 3, period: 7, subject: "미술", start: "15:40", end: "16:30" },
         // 목요일 (dayOfWeek: 4)
-        { day: 4, period: 1, subject: "통합과학", start: "09:00", end: "09:50" },
+        {
+          day: 4,
+          period: 1,
+          subject: "통합과학",
+          start: "09:00",
+          end: "09:50",
+        },
         { day: 4, period: 2, subject: "영어", start: "10:00", end: "10:50" },
         { day: 4, period: 3, subject: "수학", start: "11:00", end: "11:50" },
         { day: 4, period: 4, subject: "국어", start: "12:40", end: "13:30" },
@@ -3842,8 +3769,20 @@ ${studySummary}
         { day: 5, period: 1, subject: "수학", start: "09:00", end: "09:50" },
         { day: 5, period: 2, subject: "국어", start: "10:00", end: "10:50" },
         { day: 5, period: 3, subject: "영어", start: "11:00", end: "11:50" },
-        { day: 5, period: 4, subject: "통합사회", start: "12:40", end: "13:30" },
-        { day: 5, period: 5, subject: "통합과학", start: "13:40", end: "14:30" },
+        {
+          day: 5,
+          period: 4,
+          subject: "통합사회",
+          start: "12:40",
+          end: "13:30",
+        },
+        {
+          day: 5,
+          period: 5,
+          subject: "통합과학",
+          start: "13:40",
+          end: "14:30",
+        },
         { day: 5, period: 6, subject: "음악", start: "14:40", end: "15:30" },
         { day: 5, period: 7, subject: "미술", start: "15:40", end: "16:30" },
       ];
@@ -3865,23 +3804,83 @@ ${studySummary}
 
       // 5. 할 일 (Todo) 생성
       const todoData = [
-        { subject: "국어", title: "문학 작품 감상문 작성", desc: "현진건 '운수 좋은 날' 감상문 A4 2장", due: 2, priority: "high" },
-        { subject: "수학", title: "수학 문제집 풀기", desc: "수학의 정석 p.45~60 예제 문제", due: 1, priority: "high" },
-        { subject: "영어", title: "영어 단어 암기", desc: "Unit 5 단어 50개 암기", due: 3, priority: "medium" },
-        { subject: "통합사회", title: "사회 탐구 보고서", desc: "지역사회 환경 문제 조사 보고서", due: 5, priority: "medium" },
-        { subject: "통합과학", title: "과학 실험 보고서", desc: "화학 반응 실험 결과 정리", due: 4, priority: "high" },
-        { subject: "한국사", title: "한국사 연표 정리", desc: "조선시대 주요 사건 연표", due: 7, priority: "low" },
-        { subject: "정보", title: "파이썬 코딩 과제", desc: "반복문을 활용한 프로그램 작성", due: 6, priority: "medium" },
-        { subject: "수학", title: "수학 익힘책 풀기", desc: "이차함수 단원 문제 풀이", due: 3, priority: "medium" },
-        { subject: "영어", title: "영어 에세이 작성", desc: "My Future Dream 주제 에세이", due: 8, priority: "medium" },
-        { subject: "국어", title: "고전문학 정리", desc: "시조와 가사 특징 정리 노트", due: 10, priority: "low" },
+        {
+          subject: "국어",
+          title: "문학 작품 감상문 작성",
+          desc: "현진건 '운수 좋은 날' 감상문 A4 2장",
+          due: 2,
+          priority: "high",
+        },
+        {
+          subject: "수학",
+          title: "수학 문제집 풀기",
+          desc: "수학의 정석 p.45~60 예제 문제",
+          due: 1,
+          priority: "high",
+        },
+        {
+          subject: "영어",
+          title: "영어 단어 암기",
+          desc: "Unit 5 단어 50개 암기",
+          due: 3,
+          priority: "medium",
+        },
+        {
+          subject: "통합사회",
+          title: "사회 탐구 보고서",
+          desc: "지역사회 환경 문제 조사 보고서",
+          due: 5,
+          priority: "medium",
+        },
+        {
+          subject: "통합과학",
+          title: "과학 실험 보고서",
+          desc: "화학 반응 실험 결과 정리",
+          due: 4,
+          priority: "high",
+        },
+        {
+          subject: "한국사",
+          title: "한국사 연표 정리",
+          desc: "조선시대 주요 사건 연표",
+          due: 7,
+          priority: "low",
+        },
+        {
+          subject: "정보",
+          title: "파이썬 코딩 과제",
+          desc: "반복문을 활용한 프로그램 작성",
+          due: 6,
+          priority: "medium",
+        },
+        {
+          subject: "수학",
+          title: "수학 익힘책 풀기",
+          desc: "이차함수 단원 문제 풀이",
+          due: 3,
+          priority: "medium",
+        },
+        {
+          subject: "영어",
+          title: "영어 에세이 작성",
+          desc: "My Future Dream 주제 에세이",
+          due: 8,
+          priority: "medium",
+        },
+        {
+          subject: "국어",
+          title: "고전문학 정리",
+          desc: "시조와 가사 특징 정리 노트",
+          due: 10,
+          priority: "low",
+        },
       ];
 
       for (const todo of todoData) {
         const subjectId = subjectMap.get(todo.subject);
         const dueDate = new Date(now);
         dueDate.setDate(dueDate.getDate() + todo.due);
-        
+
         await storage.createTodo({
           userId,
           subjectId: subjectId || null,
@@ -3896,29 +3895,54 @@ ${studySummary}
       // 6. 학습 기록 생성 (최근 7일간)
       const studyRecordData = [
         { subject: "국어", duration: 60, notes: "현대시 분석 학습", rating: 4 },
-        { subject: "수학", duration: 90, notes: "이차방정식 문제 풀이", rating: 5 },
-        { subject: "영어", duration: 45, notes: "문법 정리 및 독해", rating: 3 },
-        { subject: "통합과학", duration: 75, notes: "화학 반응식 학습", rating: 4 },
-        { subject: "통합사회", duration: 50, notes: "민주주의 발전 과정", rating: 4 },
+        {
+          subject: "수학",
+          duration: 90,
+          notes: "이차방정식 문제 풀이",
+          rating: 5,
+        },
+        {
+          subject: "영어",
+          duration: 45,
+          notes: "문법 정리 및 독해",
+          rating: 3,
+        },
+        {
+          subject: "통합과학",
+          duration: 75,
+          notes: "화학 반응식 학습",
+          rating: 4,
+        },
+        {
+          subject: "통합사회",
+          duration: 50,
+          notes: "민주주의 발전 과정",
+          rating: 4,
+        },
         { subject: "한국사", duration: 40, notes: "조선 후기 정치", rating: 3 },
-        { subject: "수학", duration: 120, notes: "함수 그래프 그리기", rating: 5 },
+        {
+          subject: "수학",
+          duration: 120,
+          notes: "함수 그래프 그리기",
+          rating: 5,
+        },
       ];
 
       for (let i = 0; i < 7; i++) {
         const recordDate = new Date(now);
         recordDate.setDate(recordDate.getDate() - i);
         const dateStr = recordDate.toISOString().split("T")[0];
-        
+
         const record = studyRecordData[i % studyRecordData.length];
         const subjectId = subjectMap.get(record.subject);
-        
+
         if (subjectId) {
           const startHour = 16 + Math.floor(Math.random() * 3);
           const startTime = `${startHour}:00`;
           const endHour = startHour + Math.floor(record.duration / 60);
           const endMinutes = record.duration % 60;
           const endTime = `${endHour}:${endMinutes.toString().padStart(2, "0")}`;
-          
+
           await storage.createRecord({
             userId,
             subjectId,
@@ -3935,40 +3959,161 @@ ${studySummary}
       // 7. 캘린더 일정 생성 - 현재 학기에 맞게 동적 생성
       const nowMonth = now.getMonth() + 1; // 1-12
       const isSemester2 = nowMonth >= 9 || nowMonth <= 2; // 9월~2월은 2학기
-      
-      const calendarEvents = isSemester2 ? [
-        { title: "겨울방학 시작", category: "행사", daysFromNow: 22, color: "#3b82f6", isAllDay: 1 },
-        { title: "영어 듣기평가", category: "시험", daysFromNow: 5, color: "#3b82f6", isAllDay: 1 },
-        { title: "진로 상담 주간", category: "행사", daysFromNow: 10, color: "#22c55e", isAllDay: 1 },
-        { title: "독서 감상문 제출 마감", category: "마감", daysFromNow: 8, color: "#8b5cf6", isAllDay: 1 },
-        { title: "수학 스터디 그룹", category: "스터디", daysFromNow: 3, color: "#6366f1", isAllDay: 0, startTime: "16:00", endTime: "18:00" },
-        { title: "영어 회화 수업", category: "수업", daysFromNow: 5, color: "#f97316", isAllDay: 0, startTime: "14:00", endTime: "15:30" },
-        { title: "방학 계획 세우기", category: "플래너", daysFromNow: 15, color: "#14b8a6", isAllDay: 1 },
-        { title: "학기말 성적 확인", category: "행사", daysFromNow: 18, color: "#ec4899", isAllDay: 1 },
-      ] : [
-        { title: "영어 듣기평가", category: "시험", daysFromNow: 7, color: "#3b82f6", isAllDay: 1 },
-        { title: "과학 탐구대회", category: "대회", daysFromNow: 21, color: "#22c55e", isAllDay: 1 },
-        { title: "학교 체육대회", category: "행사", daysFromNow: 30, color: "#f59e0b", isAllDay: 1 },
-        { title: "수학 경시대회 접수 마감", category: "마감", daysFromNow: 10, color: "#8b5cf6", isAllDay: 1 },
-        { title: "진로체험의 날", category: "행사", daysFromNow: 25, color: "#ec4899", isAllDay: 1 },
-        { title: "독서 토론 대회", category: "대회", daysFromNow: 18, color: "#14b8a6", isAllDay: 1 },
-        { title: "수학 스터디 그룹", category: "스터디", daysFromNow: 3, color: "#6366f1", isAllDay: 0, startTime: "16:00", endTime: "18:00" },
-        { title: "영어 회화 수업", category: "수업", daysFromNow: 5, color: "#f97316", isAllDay: 0, startTime: "14:00", endTime: "15:30" },
-      ];
-      
+
+      const calendarEvents = isSemester2
+        ? [
+            {
+              title: "겨울방학 시작",
+              category: "행사",
+              daysFromNow: 22,
+              color: "#3b82f6",
+              isAllDay: 1,
+            },
+            {
+              title: "영어 듣기평가",
+              category: "시험",
+              daysFromNow: 5,
+              color: "#3b82f6",
+              isAllDay: 1,
+            },
+            {
+              title: "진로 상담 주간",
+              category: "행사",
+              daysFromNow: 10,
+              color: "#22c55e",
+              isAllDay: 1,
+            },
+            {
+              title: "독서 감상문 제출 마감",
+              category: "마감",
+              daysFromNow: 8,
+              color: "#8b5cf6",
+              isAllDay: 1,
+            },
+            {
+              title: "수학 스터디 그룹",
+              category: "스터디",
+              daysFromNow: 3,
+              color: "#6366f1",
+              isAllDay: 0,
+              startTime: "16:00",
+              endTime: "18:00",
+            },
+            {
+              title: "영어 회화 수업",
+              category: "수업",
+              daysFromNow: 5,
+              color: "#f97316",
+              isAllDay: 0,
+              startTime: "14:00",
+              endTime: "15:30",
+            },
+            {
+              title: "방학 계획 세우기",
+              category: "플래너",
+              daysFromNow: 15,
+              color: "#14b8a6",
+              isAllDay: 1,
+            },
+            {
+              title: "학기말 성적 확인",
+              category: "행사",
+              daysFromNow: 18,
+              color: "#ec4899",
+              isAllDay: 1,
+            },
+          ]
+        : [
+            {
+              title: "영어 듣기평가",
+              category: "시험",
+              daysFromNow: 7,
+              color: "#3b82f6",
+              isAllDay: 1,
+            },
+            {
+              title: "과학 탐구대회",
+              category: "대회",
+              daysFromNow: 21,
+              color: "#22c55e",
+              isAllDay: 1,
+            },
+            {
+              title: "학교 체육대회",
+              category: "행사",
+              daysFromNow: 30,
+              color: "#f59e0b",
+              isAllDay: 1,
+            },
+            {
+              title: "수학 경시대회 접수 마감",
+              category: "마감",
+              daysFromNow: 10,
+              color: "#8b5cf6",
+              isAllDay: 1,
+            },
+            {
+              title: "진로체험의 날",
+              category: "행사",
+              daysFromNow: 25,
+              color: "#ec4899",
+              isAllDay: 1,
+            },
+            {
+              title: "독서 토론 대회",
+              category: "대회",
+              daysFromNow: 18,
+              color: "#14b8a6",
+              isAllDay: 1,
+            },
+            {
+              title: "수학 스터디 그룹",
+              category: "스터디",
+              daysFromNow: 3,
+              color: "#6366f1",
+              isAllDay: 0,
+              startTime: "16:00",
+              endTime: "18:00",
+            },
+            {
+              title: "영어 회화 수업",
+              category: "수업",
+              daysFromNow: 5,
+              color: "#f97316",
+              isAllDay: 0,
+              startTime: "14:00",
+              endTime: "15:30",
+            },
+          ];
+
       // 시험 기간을 캘린더에 추가 (각 날짜별로)
-      const examPeriods = isSemester2 ? [
-        { title: "2학기 기말고사", startDate: `${currentYear}-12-09`, endDate: `${currentYear}-12-13`, color: "#ef4444" },
-      ] : [
-        { title: "1학기 중간고사", startDate: `${currentYear}-04-22`, endDate: `${currentYear}-04-26`, color: "#ef4444" },
-      ];
-      
+      const examPeriods = isSemester2
+        ? [
+            {
+              title: "2학기 기말고사",
+              startDate: `${currentYear}-12-09`,
+              endDate: `${currentYear}-12-13`,
+              color: "#ef4444",
+            },
+          ]
+        : [
+            {
+              title: "1학기 중간고사",
+              startDate: `${currentYear}-04-22`,
+              endDate: `${currentYear}-04-26`,
+              color: "#ef4444",
+            },
+          ];
+
       for (const exam of examPeriods) {
         const start = new Date(exam.startDate);
         const end = new Date(exam.endDate);
         let dayNum = 1;
         for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-          const totalDays = Math.ceil((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+          const totalDays =
+            Math.ceil(
+              (end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24),
+            ) + 1;
           await storage.createCalendarTask({
             userId,
             title: `${exam.title} (${dayNum}/${totalDays}일차)`,
@@ -3990,7 +4135,7 @@ ${studySummary}
       for (const event of calendarEvents) {
         const eventDate = new Date(now);
         eventDate.setDate(eventDate.getDate() + event.daysFromNow);
-        
+
         await storage.createCalendarTask({
           userId,
           title: event.title,
@@ -4009,17 +4154,60 @@ ${studySummary}
 
       // 8. 학사일정 생성
       const academicEvents = [
-        { title: "1학기 개학", type: "semester", startDate: `${currentYear}-03-04` },
-        { title: "1학기 중간고사", type: "exam", startDate: `${currentYear}-04-22`, endDate: `${currentYear}-04-26` },
-        { title: "1학기 기말고사", type: "exam", startDate: `${currentYear}-07-08`, endDate: `${currentYear}-07-12` },
-        { title: "여름방학", type: "vacation", startDate: `${currentYear}-07-20`, endDate: `${currentYear}-08-20` },
-        { title: "2학기 개학", type: "semester", startDate: `${currentYear}-08-21` },
-        { title: "2학기 중간고사", type: "exam", startDate: `${currentYear}-10-14`, endDate: `${currentYear}-10-18` },
+        {
+          title: "1학기 개학",
+          type: "semester",
+          startDate: `${currentYear}-03-04`,
+        },
+        {
+          title: "1학기 중간고사",
+          type: "exam",
+          startDate: `${currentYear}-04-22`,
+          endDate: `${currentYear}-04-26`,
+        },
+        {
+          title: "1학기 기말고사",
+          type: "exam",
+          startDate: `${currentYear}-07-08`,
+          endDate: `${currentYear}-07-12`,
+        },
+        {
+          title: "여름방학",
+          type: "vacation",
+          startDate: `${currentYear}-07-20`,
+          endDate: `${currentYear}-08-20`,
+        },
+        {
+          title: "2학기 개학",
+          type: "semester",
+          startDate: `${currentYear}-08-21`,
+        },
+        {
+          title: "2학기 중간고사",
+          type: "exam",
+          startDate: `${currentYear}-10-14`,
+          endDate: `${currentYear}-10-18`,
+        },
         { title: "수능", type: "exam", startDate: `${currentYear}-11-14` },
-        { title: "2학기 기말고사", type: "exam", startDate: `${currentYear}-12-09`, endDate: `${currentYear}-12-13` },
-        { title: "겨울방학", type: "vacation", startDate: `${currentYear}-12-24`, endDate: `${currentYear + 1}-02-28` },
+        {
+          title: "2학기 기말고사",
+          type: "exam",
+          startDate: `${currentYear}-12-09`,
+          endDate: `${currentYear}-12-13`,
+        },
+        {
+          title: "겨울방학",
+          type: "vacation",
+          startDate: `${currentYear}-12-24`,
+          endDate: `${currentYear + 1}-02-28`,
+        },
         { title: "체육대회", type: "event", startDate: `${currentYear}-05-15` },
-        { title: "수학여행", type: "event", startDate: `${currentYear}-09-25`, endDate: `${currentYear}-09-27` },
+        {
+          title: "수학여행",
+          type: "event",
+          startDate: `${currentYear}-09-25`,
+          endDate: `${currentYear}-09-27`,
+        },
         { title: "축제", type: "event", startDate: `${currentYear}-10-25` },
       ];
 
@@ -4036,18 +4224,35 @@ ${studySummary}
 
       // 9. 메타인지 체크 생성
       const metacognitionData = [
-        { 
-          subject: "수학", 
-          concept: "이차함수의 그래프", 
-          chapter: "이차함수", 
-          predicted: 4, 
+        {
+          subject: "수학",
+          concept: "이차함수의 그래프",
+          chapter: "이차함수",
+          predicted: 4,
           actual: 3,
           checkType: "quiz",
           studyMethod: "문제풀이",
           questions: [
-            { difficulty: "하" as const, prompt: "이차함수 y = x^2의 꼭짓점은?", format: "short-answer" as const, answerKey: "(0, 0)", explanation: "y = x^2는 원점을 꼭짓점으로 하는 포물선입니다." },
-            { difficulty: "중" as const, prompt: "y = (x-2)^2 + 3의 꼭짓점은?", format: "short-answer" as const, answerKey: "(2, 3)" },
-            { difficulty: "상" as const, prompt: "y = -2x^2 + 8x - 5의 최댓값은?", format: "short-answer" as const, answerKey: "3", explanation: "완전제곱식으로 변환하여 풀이" },
+            {
+              difficulty: "하" as const,
+              prompt: "이차함수 y = x^2의 꼭짓점은?",
+              format: "short-answer" as const,
+              answerKey: "(0, 0)",
+              explanation: "y = x^2는 원점을 꼭짓점으로 하는 포물선입니다.",
+            },
+            {
+              difficulty: "중" as const,
+              prompt: "y = (x-2)^2 + 3의 꼭짓점은?",
+              format: "short-answer" as const,
+              answerKey: "(2, 3)",
+            },
+            {
+              difficulty: "상" as const,
+              prompt: "y = -2x^2 + 8x - 5의 최댓값은?",
+              format: "short-answer" as const,
+              answerKey: "3",
+              explanation: "완전제곱식으로 변환하여 풀이",
+            },
           ],
           isVerified: 1,
         },
@@ -4060,8 +4265,19 @@ ${studySummary}
           checkType: "self-check",
           studyMethod: "개념정리",
           questions: [
-            { difficulty: "하" as const, prompt: "This is the book ___ I bought.", format: "multiple-choice" as const, options: ["who", "which", "whom", "whose"], answerKey: "which" },
-            { difficulty: "중" as const, prompt: "관계대명사 that을 쓸 수 없는 경우는?", format: "short-answer" as const, answerKey: "콤마 뒤에서는 that 사용 불가" },
+            {
+              difficulty: "하" as const,
+              prompt: "This is the book ___ I bought.",
+              format: "multiple-choice" as const,
+              options: ["who", "which", "whom", "whose"],
+              answerKey: "which",
+            },
+            {
+              difficulty: "중" as const,
+              prompt: "관계대명사 that을 쓸 수 없는 경우는?",
+              format: "short-answer" as const,
+              answerKey: "콤마 뒤에서는 that 사용 불가",
+            },
           ],
           isVerified: 1,
         },
@@ -4074,8 +4290,19 @@ ${studySummary}
           checkType: "self-check",
           studyMethod: "강의듣기",
           questions: [
-            { difficulty: "하" as const, prompt: "'구름에 달 가듯이'에서 사용된 표현법은?", format: "short-answer" as const, answerKey: "직유법" },
-            { difficulty: "중" as const, prompt: "역설법과 반어법의 차이점을 설명하시오.", format: "short-answer" as const, answerKey: "역설법은 모순된 표현에 진리가 담김, 반어법은 의도와 반대로 표현" },
+            {
+              difficulty: "하" as const,
+              prompt: "'구름에 달 가듯이'에서 사용된 표현법은?",
+              format: "short-answer" as const,
+              answerKey: "직유법",
+            },
+            {
+              difficulty: "중" as const,
+              prompt: "역설법과 반어법의 차이점을 설명하시오.",
+              format: "short-answer" as const,
+              answerKey:
+                "역설법은 모순된 표현에 진리가 담김, 반어법은 의도와 반대로 표현",
+            },
           ],
           isVerified: 0,
         },
@@ -4088,8 +4315,18 @@ ${studySummary}
           checkType: "practice",
           studyMethod: "인출연습",
           questions: [
-            { difficulty: "하" as const, prompt: "물의 화학식은?", format: "short-answer" as const, answerKey: "H2O" },
-            { difficulty: "중" as const, prompt: "2H2 + O2 → 2H2O에서 계수가 의미하는 것은?", format: "short-answer" as const, answerKey: "분자 수의 비율" },
+            {
+              difficulty: "하" as const,
+              prompt: "물의 화학식은?",
+              format: "short-answer" as const,
+              answerKey: "H2O",
+            },
+            {
+              difficulty: "중" as const,
+              prompt: "2H2 + O2 → 2H2O에서 계수가 의미하는 것은?",
+              format: "short-answer" as const,
+              answerKey: "분자 수의 비율",
+            },
           ],
           isVerified: 1,
         },
@@ -4098,8 +4335,10 @@ ${studySummary}
       for (const check of metacognitionData) {
         const subjectId = subjectMap.get(check.subject);
         const createdDate = new Date(now);
-        createdDate.setDate(createdDate.getDate() - Math.floor(Math.random() * 7));
-        
+        createdDate.setDate(
+          createdDate.getDate() - Math.floor(Math.random() * 7),
+        );
+
         await storage.createMetacognitionCheck({
           userId,
           subjectId: subjectId || null,
@@ -4112,7 +4351,9 @@ ${studySummary}
           questions: check.questions,
           isVerified: check.isVerified,
           questionCount: check.questions.length,
-          correctCount: check.actual ? Math.round((check.actual / 5) * check.questions.length) : null,
+          correctCount: check.actual
+            ? Math.round((check.actual / 5) * check.questions.length)
+            : null,
           reflection: null,
           nextAction: null,
         });
@@ -4138,7 +4379,7 @@ ${studySummary}
         const planDate = new Date(now);
         planDate.setDate(planDate.getDate() - i);
         const dateStr = planDate.toISOString().split("T")[0];
-        
+
         const plan = await storage.createDailyPlan({
           userId,
           planDate: dateStr,
@@ -4156,11 +4397,41 @@ ${studySummary}
 
       // 12. 시간 블록 (Time Blocks) 생성 - 일일 학습 활동
       const timeBlockTemplates = [
-        { subject: "수학", title: "수학 문제 풀이", mission: "이차함수 예제 10문제 풀기", start: "16:00", end: "17:00" },
-        { subject: "영어", title: "영어 단어 암기", mission: "Unit 5 단어 25개 암기", start: "17:10", end: "17:50" },
-        { subject: "국어", title: "국어 독해 연습", mission: "비문학 지문 2개 풀이", start: "18:00", end: "18:50" },
-        { subject: "통합과학", title: "과학 개념 정리", mission: "화학 반응식 암기", start: "19:30", end: "20:20" },
-        { subject: "한국사", title: "한국사 연표 학습", mission: "조선 전기 주요 사건 정리", start: "20:30", end: "21:00" },
+        {
+          subject: "수학",
+          title: "수학 문제 풀이",
+          mission: "이차함수 예제 10문제 풀기",
+          start: "16:00",
+          end: "17:00",
+        },
+        {
+          subject: "영어",
+          title: "영어 단어 암기",
+          mission: "Unit 5 단어 25개 암기",
+          start: "17:10",
+          end: "17:50",
+        },
+        {
+          subject: "국어",
+          title: "국어 독해 연습",
+          mission: "비문학 지문 2개 풀이",
+          start: "18:00",
+          end: "18:50",
+        },
+        {
+          subject: "통합과학",
+          title: "과학 개념 정리",
+          mission: "화학 반응식 암기",
+          start: "19:30",
+          end: "20:20",
+        },
+        {
+          subject: "한국사",
+          title: "한국사 연표 학습",
+          mission: "조선 전기 주요 사건 정리",
+          start: "20:30",
+          end: "21:00",
+        },
       ];
 
       let timeBlockCount = 0;
@@ -4168,7 +4439,7 @@ ${studySummary}
         const blockDate = new Date(now);
         blockDate.setDate(blockDate.getDate() - i);
         const dateStr = blockDate.toISOString().split("T")[0];
-        
+
         for (const template of timeBlockTemplates) {
           const subjectId = subjectMap.get(template.subject);
           if (subjectId) {
@@ -4183,7 +4454,9 @@ ${studySummary}
               mission: template.mission,
               isBuffer: 0,
               isCompleted: i > 0 ? 1 : 0,
-              strategyType: ["분산학습", "인출연습", "정교화"][timeBlockCount % 3],
+              strategyType: ["분산학습", "인출연습", "정교화"][
+                timeBlockCount % 3
+              ],
               strategyLevel: Math.floor(Math.random() * 3) + 1,
               learningStyleType: "visual",
             });
@@ -4194,18 +4467,90 @@ ${studySummary}
 
       // 13. 주간 학습 내용 (Weekly Contents) 생성
       const weeklyContentData = [
-        { subject: "국어", week: 1, title: "현대시의 이해", content: "현대시 감상법과 주요 시인 분석", objectives: "현대시의 특징을 이해하고 감상할 수 있다" },
-        { subject: "국어", week: 2, title: "문학의 갈래", content: "서사, 서정, 극문학의 특징", objectives: "문학 갈래별 특성을 구분할 수 있다" },
-        { subject: "수학", week: 1, title: "이차함수의 그래프", content: "이차함수의 정의와 그래프 그리기", objectives: "이차함수의 그래프를 그릴 수 있다" },
-        { subject: "수학", week: 2, title: "이차함수의 최댓값과 최솟값", content: "완전제곱식을 이용한 최댓값/최솟값 구하기", objectives: "이차함수의 최대·최소를 구할 수 있다" },
-        { subject: "영어", week: 1, title: "관계대명사", content: "who, which, that의 용법", objectives: "관계대명사를 올바르게 사용할 수 있다" },
-        { subject: "영어", week: 2, title: "분사구문", content: "현재분사와 과거분사 구문", objectives: "분사구문을 해석하고 만들 수 있다" },
-        { subject: "통합과학", week: 1, title: "물질의 규칙성", content: "원소 주기율표와 화학 결합", objectives: "원소의 주기성을 이해할 수 있다" },
-        { subject: "통합과학", week: 2, title: "역학적 시스템", content: "힘과 운동의 법칙", objectives: "뉴턴의 운동 법칙을 적용할 수 있다" },
-        { subject: "통합사회", week: 1, title: "인권과 헌법", content: "기본권의 종류와 헌법의 의미", objectives: "기본권의 종류를 설명할 수 있다" },
-        { subject: "통합사회", week: 2, title: "시장경제와 금융", content: "시장의 원리와 금융상품", objectives: "시장경제의 원리를 이해할 수 있다" },
-        { subject: "한국사", week: 1, title: "조선의 건국", content: "조선 건국과 통치 체제", objectives: "조선의 건국 과정을 설명할 수 있다" },
-        { subject: "한국사", week: 2, title: "조선 전기 정치", content: "세종~성종 시대의 정치", objectives: "조선 전기 정치 발전을 이해할 수 있다" },
+        {
+          subject: "국어",
+          week: 1,
+          title: "현대시의 이해",
+          content: "현대시 감상법과 주요 시인 분석",
+          objectives: "현대시의 특징을 이해하고 감상할 수 있다",
+        },
+        {
+          subject: "국어",
+          week: 2,
+          title: "문학의 갈래",
+          content: "서사, 서정, 극문학의 특징",
+          objectives: "문학 갈래별 특성을 구분할 수 있다",
+        },
+        {
+          subject: "수학",
+          week: 1,
+          title: "이차함수의 그래프",
+          content: "이차함수의 정의와 그래프 그리기",
+          objectives: "이차함수의 그래프를 그릴 수 있다",
+        },
+        {
+          subject: "수학",
+          week: 2,
+          title: "이차함수의 최댓값과 최솟값",
+          content: "완전제곱식을 이용한 최댓값/최솟값 구하기",
+          objectives: "이차함수의 최대·최소를 구할 수 있다",
+        },
+        {
+          subject: "영어",
+          week: 1,
+          title: "관계대명사",
+          content: "who, which, that의 용법",
+          objectives: "관계대명사를 올바르게 사용할 수 있다",
+        },
+        {
+          subject: "영어",
+          week: 2,
+          title: "분사구문",
+          content: "현재분사와 과거분사 구문",
+          objectives: "분사구문을 해석하고 만들 수 있다",
+        },
+        {
+          subject: "통합과학",
+          week: 1,
+          title: "물질의 규칙성",
+          content: "원소 주기율표와 화학 결합",
+          objectives: "원소의 주기성을 이해할 수 있다",
+        },
+        {
+          subject: "통합과학",
+          week: 2,
+          title: "역학적 시스템",
+          content: "힘과 운동의 법칙",
+          objectives: "뉴턴의 운동 법칙을 적용할 수 있다",
+        },
+        {
+          subject: "통합사회",
+          week: 1,
+          title: "인권과 헌법",
+          content: "기본권의 종류와 헌법의 의미",
+          objectives: "기본권의 종류를 설명할 수 있다",
+        },
+        {
+          subject: "통합사회",
+          week: 2,
+          title: "시장경제와 금융",
+          content: "시장의 원리와 금융상품",
+          objectives: "시장경제의 원리를 이해할 수 있다",
+        },
+        {
+          subject: "한국사",
+          week: 1,
+          title: "조선의 건국",
+          content: "조선 건국과 통치 체제",
+          objectives: "조선의 건국 과정을 설명할 수 있다",
+        },
+        {
+          subject: "한국사",
+          week: 2,
+          title: "조선 전기 정치",
+          content: "세종~성종 시대의 정치",
+          objectives: "조선 전기 정치 발전을 이해할 수 있다",
+        },
       ];
 
       let weeklyContentCount = 0;
@@ -4229,11 +4574,43 @@ ${studySummary}
 
       // 14. 학습 회고 (Reflections) 생성 - 일일/주간
       const reflectionData = [
-        { type: "daily", daysAgo: 1, good: "수학 문제 풀이에 집중했다", improve: "영어 단어 암기 시간이 부족했다", tomorrow: "영어 학습 시간을 늘리자" },
-        { type: "daily", daysAgo: 2, good: "계획한 시간에 맞춰 공부했다", improve: "과학 개념 이해가 어려웠다", tomorrow: "과학 개념을 다시 정리하자" },
-        { type: "daily", daysAgo: 3, good: "국어 독해 실력이 늘었다", improve: "집중력이 떨어지는 시간이 있었다", tomorrow: "휴식 시간을 적절히 배분하자" },
-        { type: "weekly", daysAgo: 7, good: "전체적으로 계획을 잘 따랐다", improve: "주말 학습량이 부족했다", tomorrow: "주말 학습 계획을 세우자", weekNum: 1 },
-        { type: "weekly", daysAgo: 14, good: "과학 성적이 향상됐다", improve: "역사 암기가 부족했다", tomorrow: "역사 연표 정리를 시작하자", weekNum: 2 },
+        {
+          type: "daily",
+          daysAgo: 1,
+          good: "수학 문제 풀이에 집중했다",
+          improve: "영어 단어 암기 시간이 부족했다",
+          tomorrow: "영어 학습 시간을 늘리자",
+        },
+        {
+          type: "daily",
+          daysAgo: 2,
+          good: "계획한 시간에 맞춰 공부했다",
+          improve: "과학 개념 이해가 어려웠다",
+          tomorrow: "과학 개념을 다시 정리하자",
+        },
+        {
+          type: "daily",
+          daysAgo: 3,
+          good: "국어 독해 실력이 늘었다",
+          improve: "집중력이 떨어지는 시간이 있었다",
+          tomorrow: "휴식 시간을 적절히 배분하자",
+        },
+        {
+          type: "weekly",
+          daysAgo: 7,
+          good: "전체적으로 계획을 잘 따랐다",
+          improve: "주말 학습량이 부족했다",
+          tomorrow: "주말 학습 계획을 세우자",
+          weekNum: 1,
+        },
+        {
+          type: "weekly",
+          daysAgo: 14,
+          good: "과학 성적이 향상됐다",
+          improve: "역사 암기가 부족했다",
+          tomorrow: "역사 연표 정리를 시작하자",
+          weekNum: 2,
+        },
       ];
 
       let reflectionCount = 0;
@@ -4241,7 +4618,7 @@ ${studySummary}
         const refDate = new Date(now);
         refDate.setDate(refDate.getDate() - ref.daysAgo);
         const dateStr = refDate.toISOString().split("T")[0];
-        
+
         await storage.createReflection({
           userId,
           reflectionType: ref.type,
@@ -4252,25 +4629,98 @@ ${studySummary}
           tomorrowChanges: ref.tomorrow,
           bestMethod: ref.type === "weekly" ? "분산학습과 인출연습 병행" : null,
           timeWasters: ref.type === "weekly" ? "스마트폰 사용" : null,
-          insights: ref.type === "weekly" ? "규칙적인 학습 습관이 중요하다" : null,
+          insights:
+            ref.type === "weekly" ? "규칙적인 학습 습관이 중요하다" : null,
         });
         reflectionCount++;
       }
 
       // 15. 분산 복습 (Review Schedules) 생성 - 중간/기말고사 대비
       const reviewScheduleData = [
-        { subject: "수학", original: "이차함수", reviewType: "1일 후 복습", daysFromOriginal: 1, daysFromNow: 1 },
-        { subject: "수학", original: "이차함수", reviewType: "3일 후 복습", daysFromOriginal: 3, daysFromNow: 3 },
-        { subject: "수학", original: "이차함수", reviewType: "7일 후 복습", daysFromOriginal: 7, daysFromNow: 7 },
-        { subject: "영어", original: "관계대명사", reviewType: "1일 후 복습", daysFromOriginal: 1, daysFromNow: 2 },
-        { subject: "영어", original: "관계대명사", reviewType: "3일 후 복습", daysFromOriginal: 3, daysFromNow: 4 },
-        { subject: "국어", original: "현대시의 표현법", reviewType: "1일 후 복습", daysFromOriginal: 1, daysFromNow: 1 },
-        { subject: "국어", original: "현대시의 표현법", reviewType: "7일 후 복습", daysFromOriginal: 7, daysFromNow: 5 },
-        { subject: "통합과학", original: "화학 반응식", reviewType: "1일 후 복습", daysFromOriginal: 1, daysFromNow: 2 },
-        { subject: "통합과학", original: "화학 반응식", reviewType: "중간고사 대비", daysFromOriginal: 14, daysFromNow: 10 },
-        { subject: "한국사", original: "조선 건국", reviewType: "1일 후 복습", daysFromOriginal: 1, daysFromNow: 3 },
-        { subject: "한국사", original: "조선 건국", reviewType: "기말고사 대비", daysFromOriginal: 30, daysFromNow: 25 },
-        { subject: "통합사회", original: "인권과 헌법", reviewType: "중간고사 대비", daysFromOriginal: 14, daysFromNow: 12 },
+        {
+          subject: "수학",
+          original: "이차함수",
+          reviewType: "1일 후 복습",
+          daysFromOriginal: 1,
+          daysFromNow: 1,
+        },
+        {
+          subject: "수학",
+          original: "이차함수",
+          reviewType: "3일 후 복습",
+          daysFromOriginal: 3,
+          daysFromNow: 3,
+        },
+        {
+          subject: "수학",
+          original: "이차함수",
+          reviewType: "7일 후 복습",
+          daysFromOriginal: 7,
+          daysFromNow: 7,
+        },
+        {
+          subject: "영어",
+          original: "관계대명사",
+          reviewType: "1일 후 복습",
+          daysFromOriginal: 1,
+          daysFromNow: 2,
+        },
+        {
+          subject: "영어",
+          original: "관계대명사",
+          reviewType: "3일 후 복습",
+          daysFromOriginal: 3,
+          daysFromNow: 4,
+        },
+        {
+          subject: "국어",
+          original: "현대시의 표현법",
+          reviewType: "1일 후 복습",
+          daysFromOriginal: 1,
+          daysFromNow: 1,
+        },
+        {
+          subject: "국어",
+          original: "현대시의 표현법",
+          reviewType: "7일 후 복습",
+          daysFromOriginal: 7,
+          daysFromNow: 5,
+        },
+        {
+          subject: "통합과학",
+          original: "화학 반응식",
+          reviewType: "1일 후 복습",
+          daysFromOriginal: 1,
+          daysFromNow: 2,
+        },
+        {
+          subject: "통합과학",
+          original: "화학 반응식",
+          reviewType: "중간고사 대비",
+          daysFromOriginal: 14,
+          daysFromNow: 10,
+        },
+        {
+          subject: "한국사",
+          original: "조선 건국",
+          reviewType: "1일 후 복습",
+          daysFromOriginal: 1,
+          daysFromNow: 3,
+        },
+        {
+          subject: "한국사",
+          original: "조선 건국",
+          reviewType: "기말고사 대비",
+          daysFromOriginal: 30,
+          daysFromNow: 25,
+        },
+        {
+          subject: "통합사회",
+          original: "인권과 헌법",
+          reviewType: "중간고사 대비",
+          daysFromOriginal: 14,
+          daysFromNow: 12,
+        },
       ];
 
       let reviewScheduleCount = 0;
@@ -4280,7 +4730,7 @@ ${studySummary}
         originalDate.setDate(originalDate.getDate() - review.daysFromOriginal);
         const scheduledDate = new Date(now);
         scheduledDate.setDate(scheduledDate.getDate() + review.daysFromNow);
-        
+
         if (subjectId) {
           await storage.createReviewSchedule({
             userId,
@@ -4298,7 +4748,9 @@ ${studySummary}
 
       // 16. 월간 계획 (Monthly Plans) 생성 - 현재 월과 다음 월
       const planYearMonth = now.toISOString().slice(0, 7); // "2025-12" 형식
-      const planNextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1).toISOString().slice(0, 7);
+      const planNextMonth = new Date(now.getFullYear(), now.getMonth() + 1, 1)
+        .toISOString()
+        .slice(0, 7);
 
       const monthlyPlanData = [
         {
@@ -4314,8 +4766,16 @@ ${studySummary}
           ],
           weeklyFocus: [
             { week: 1, focus: "기초 개념 복습", subjects: ["수학", "영어"] },
-            { week: 2, focus: "문제 풀이 연습", subjects: ["국어", "통합과학"] },
-            { week: 3, focus: "시험 대비 정리", subjects: ["한국사", "통합사회"] },
+            {
+              week: 2,
+              focus: "문제 풀이 연습",
+              subjects: ["국어", "통합과학"],
+            },
+            {
+              week: 3,
+              focus: "시험 대비 정리",
+              subjects: ["한국사", "통합사회"],
+            },
             { week: 4, focus: "최종 점검", subjects: ["전 과목"] },
           ],
           notes: "이번 달은 중간고사 준비에 집중하자!",
@@ -4331,7 +4791,11 @@ ${studySummary}
           examSchedule: [],
           weeklyFocus: [
             { week: 1, focus: "지난 달 복습", subjects: ["수학", "영어"] },
-            { week: 2, focus: "새 단원 학습", subjects: ["통합과학", "통합사회"] },
+            {
+              week: 2,
+              focus: "새 단원 학습",
+              subjects: ["통합과학", "통합사회"],
+            },
             { week: 3, focus: "심화 학습", subjects: ["국어", "한국사"] },
             { week: 4, focus: "월말 정리", subjects: ["전 과목"] },
           ],
@@ -4372,7 +4836,6 @@ ${studySummary}
           monthlyPlans: monthlyPlanCount,
         },
       });
-
     } catch (error) {
       console.error("Demo data generation error:", error);
       res.status(500).json({ error: "가상 데이터 생성에 실패했습니다." });
