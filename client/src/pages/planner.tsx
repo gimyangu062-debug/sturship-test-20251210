@@ -153,6 +153,7 @@ export default function Planner() {
   const [timetableStartTime, setTimetableStartTime] = useState("");
   const [timetableEndTime, setTimetableEndTime] = useState("");
   const [timetableSelectedSubject, setTimetableSelectedSubject] = useState("");
+  const [timetableSubjectSearchQuery, setTimetableSubjectSearchQuery] = useState("");
 
   const todoForm = useForm<TodoFormData>({
     resolver: zodResolver(todoFormSchema),
@@ -432,8 +433,17 @@ export default function Planner() {
     setTimetableStartTime(entry?.startTime || defaultTime.start);
     setTimetableEndTime(entry?.endTime || defaultTime.end);
     setTimetableSelectedSubject(entry?.subjectId || "");
+    setTimetableSubjectSearchQuery("");
     setTimetableDialogOpen(true);
   };
+
+  const filteredSubjectsForTimetable = useMemo(() => {
+    if (!timetableSubjectSearchQuery.trim()) return subjects;
+    const query = timetableSubjectSearchQuery.toLowerCase();
+    return subjects.filter(subject => 
+      subject.name.toLowerCase().includes(query)
+    );
+  }, [subjects, timetableSubjectSearchQuery]);
 
   const handleSaveTimetableEntry = () => {
     if (!editingTimetableEntry || !timetableSelectedSubject) return;
@@ -1028,23 +1038,40 @@ export default function Planner() {
               </DialogHeader>
               <div className="space-y-4">
                 <div>
-                  <Label className="text-sm font-medium mb-2 block">과목 선택</Label>
+                  <Label className="text-sm font-medium mb-2 block">과목 검색</Label>
+                  <div className="relative mb-2">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      type="text"
+                      placeholder="과목명 검색..."
+                      value={timetableSubjectSearchQuery}
+                      onChange={(e) => setTimetableSubjectSearchQuery(e.target.value)}
+                      className="pl-9"
+                      data-testid="input-timetable-subject-search"
+                    />
+                  </div>
                   <div className="grid gap-2 max-h-48 overflow-y-auto">
-                    {subjects.map((subject) => (
-                      <Button
-                        key={subject.id}
-                        variant={timetableSelectedSubject === subject.id ? "default" : "outline"}
-                        className="justify-start"
-                        onClick={() => setTimetableSelectedSubject(subject.id)}
-                        data-testid={`button-select-subject-${subject.id}`}
-                      >
-                        <div
-                          className="w-3 h-3 rounded-full mr-2"
-                          style={{ backgroundColor: subject.color || undefined }}
-                        />
-                        {subject.name}
-                      </Button>
-                    ))}
+                    {filteredSubjectsForTimetable.length === 0 ? (
+                      <div className="text-sm text-muted-foreground text-center py-4">
+                        검색 결과가 없습니다
+                      </div>
+                    ) : (
+                      filteredSubjectsForTimetable.map((subject) => (
+                        <Button
+                          key={subject.id}
+                          variant={timetableSelectedSubject === subject.id ? "default" : "outline"}
+                          className="justify-start"
+                          onClick={() => setTimetableSelectedSubject(subject.id)}
+                          data-testid={`button-select-subject-${subject.id}`}
+                        >
+                          <div
+                            className="w-3 h-3 rounded-full mr-2"
+                            style={{ backgroundColor: subject.color || undefined }}
+                          />
+                          {subject.name}
+                        </Button>
+                      ))
+                    )}
                   </div>
                 </div>
                 <div className="grid grid-cols-2 gap-4">
@@ -1093,6 +1120,7 @@ export default function Planner() {
                         setTimetableStartTime("");
                         setTimetableEndTime("");
                         setTimetableSelectedSubject("");
+                        setTimetableSubjectSearchQuery("");
                       }
                     }}
                     data-testid="button-clear-timetable-entry"

@@ -1,15 +1,18 @@
-import { useState } from "react";
+import { useState, useMemo } from "react";
 import { Card, CardDescription, CardHeader, CardTitle, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ClipboardList, Lightbulb, Brain, LogIn, LogOut, Sparkles, Wand2, Calendar, Clock, CheckCircle2, Circle, AlertCircle, RefreshCw, Loader2 } from "lucide-react";
+import { ClipboardList, Lightbulb, Brain, LogIn, LogOut, Sparkles, Wand2, Calendar, Clock, CheckCircle2, Circle, AlertCircle, RefreshCw, Loader2, Edit3, X, Search } from "lucide-react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Link } from "wouter";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 
 type UserData = {
   loggedIn: boolean;
@@ -32,10 +35,13 @@ type TimetableEntry = {
   id: string;
   subjectId: string;
   dayOfWeek: number;
+  period?: number;
   startTime: string;
   endTime: string;
   room: string | null;
 };
+
+const DAYS = ["월", "화", "수", "목", "금"];
 
 type StudyTodo = {
   id: string;
@@ -61,8 +67,6 @@ type UserTestResult = {
   completedAt: string;
 };
 
-const dayNames = ["월", "화", "수", "목", "금", "토", "일"];
-
 const priorityColors: Record<string, string> = {
   high: "bg-red-500",
   medium: "bg-yellow-500",
@@ -81,6 +85,13 @@ export default function Home() {
   const [grade, setGrade] = useState(1);
   const [selectedSubjectIds, setSelectedSubjectIds] = useState<Set<string>>(new Set());
   const [resetPlannerDialogOpen, setResetPlannerDialogOpen] = useState(false);
+  const [timetableEditMode, setTimetableEditMode] = useState(false);
+  const [timetableDialogOpen, setTimetableDialogOpen] = useState(false);
+  const [editingTimetableEntry, setEditingTimetableEntry] = useState<{day: number; period: number; subject: string; startTime: string; endTime: string} | null>(null);
+  const [timetableStartTime, setTimetableStartTime] = useState("");
+  const [timetableEndTime, setTimetableEndTime] = useState("");
+  const [timetableSelectedSubject, setTimetableSelectedSubject] = useState("");
+  const [subjectSearchQuery, setSubjectSearchQuery] = useState("");
 
   const selectedSchoolOption = schoolLevelOptions.find(opt => opt.value === schoolLevel);
   const availableGrades = selectedSchoolOption?.grades || [1, 2, 3];
@@ -203,6 +214,119 @@ export default function Home() {
     },
   });
 
+  const createTimetableEntryMutation = useMutation({
+    mutationFn: async (data: { subjectId: string; dayOfWeek: number; period: number; startTime: string; endTime: string }) => {
+      return await apiRequest("POST", "/api/timetable", data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/timetable"] });
+      setTimetableDialogOpen(false);
+      setEditingTimetableEntry(null);
+      setTimetableStartTime("");
+      setTimetableEndTime("");
+      setTimetableSelectedSubject("");
+      setSubjectSearchQuery("");
+      toast({ title: "시간표가 업데이트되었습니다" });
+    },
+    onError: (error: Error) => {
+      toast({ 
+        title: "시간표 업데이트 실패", 
+        description: error.message,
+        variant: "destructive" 
+      });
+    },
+  });
+
+  const deleteTimetableEntryMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("DELETE", `/api/timetable/${id}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/timetable"] });
+      toast({ title: "시간표 항목이 삭제되었습니다" });
+    },
+    onError: (error: Error) => {
+      toast({ 
+        title: "삭제 실패", 
+        description: error.message,
+        variant: "destructive" 
+      });
+    },
+  });
+
+  const getDefaultTimeForPeriod = (period: number) => {
+    const times: Record<number, {start: string; end: string}> = {
+      1: { start: "09:00", end: "09:45" },
+      2: { start: "09:55", end: "10:40" },
+      3: { start: "10:50", end: "11:35" },
+      4: { start: "11:45", end: "12:30" },
+      5: { start: "13:30", end: "14:15" },
+      6: { start: "14:25", end: "15:10" },
+      7: { start: "15:20", end: "16:05" },
+      8: { start: "16:15", end: "17:00" },
+      9: { start: "17:10", end: "17:55" },
+    };
+    return times[period] || { start: "09:00", end: "09:45" };
+  };
+
+  const handleTimetableClick = (dayIndex: number, period: number) => {
+    if (!timetableEditMode) return;
+    const entry = timetable.find(t => t.dayOfWeek === dayIndex && t.period === period);
+    const defaultTime = getDefaultTimeForPeriod(period);
+    setEditingTimetableEntry({
+      day: dayIndex,
+      period: period,
+      subject: entry?.subjectId || "",
+      startTime: entry?.startTime || defaultTime.start,
+      endTime: entry?.endTime || defaultTime.end
+    });
+    setTimetableStartTime(entry?.startTime || defaultTime.start);
+    setTimetableEndTime(entry?.endTime || defaultTime.end);
+    setTimetableSelectedSubject(entry?.subjectId || "");
+    setSubjectSearchQuery("");
+    setTimetableDialogOpen(true);
+  };
+
+  const handleSaveTimetableEntry = () => {
+    if (!editingTimetableEntry || !timetableSelectedSubject) return;
+    if (!timetableStartTime || !timetableEndTime) {
+      toast({ title: "시작 시간과 종료 시간을 입력해주세요", variant: "destructive" });
+      return;
+    }
+    const existingEntry = timetable.find(
+      t => t.dayOfWeek === editingTimetableEntry.day && t.period === editingTimetableEntry.period
+    );
+    if (existingEntry) {
+      deleteTimetableEntryMutation.mutate(existingEntry.id, {
+        onSuccess: () => {
+          createTimetableEntryMutation.mutate({
+            subjectId: timetableSelectedSubject,
+            dayOfWeek: editingTimetableEntry.day,
+            period: editingTimetableEntry.period,
+            startTime: timetableStartTime,
+            endTime: timetableEndTime
+          });
+        }
+      });
+    } else {
+      createTimetableEntryMutation.mutate({
+        subjectId: timetableSelectedSubject,
+        dayOfWeek: editingTimetableEntry.day,
+        period: editingTimetableEntry.period,
+        startTime: timetableStartTime,
+        endTime: timetableEndTime
+      });
+    }
+  };
+
+  const filteredSubjects = useMemo(() => {
+    if (!subjectSearchQuery.trim()) return subjects;
+    const query = subjectSearchQuery.toLowerCase();
+    return subjects.filter(subject => 
+      subject.name.toLowerCase().includes(query)
+    );
+  }, [subjects, subjectSearchQuery]);
+
   const toggleSubjectSelection = (subjectId: string) => {
     const newSelection = new Set(selectedSubjectIds);
     if (newSelection.has(subjectId)) {
@@ -222,28 +346,6 @@ export default function Home() {
   };
 
   const hasTestResult = testResult && (testResult.animalType1 || testResult.animalType2 || testResult.learningStyle || testResult.mbtiType);
-
-  const today = new Date().getDay();
-  const todayIndex = today === 0 ? 7 : today;
-  
-  // 오늘의 시간표를 찾고, 없으면 다음 평일(월요일) 시간표를 보여줌
-  let displayTimetable = timetable
-    .filter(entry => entry.dayOfWeek === todayIndex)
-    .sort((a, b) => a.startTime.localeCompare(b.startTime));
-  
-  let displayDay = todayIndex;
-  let isNextWeek = false;
-  
-  // 주말이거나 오늘 시간표가 없으면 다음 월요일 시간표 표시
-  if (displayTimetable.length === 0 && timetable.length > 0) {
-    displayDay = 1; // 월요일
-    isNextWeek = todayIndex > 5; // 토요일이나 일요일이면 다음주
-    displayTimetable = timetable
-      .filter(entry => entry.dayOfWeek === 1)
-      .sort((a, b) => a.startTime.localeCompare(b.startTime));
-  }
-  
-  const todaysTimetable = displayTimetable;
 
   const incompleteTodos = todos
     .filter(todo => !todo.isCompleted)
@@ -586,97 +688,240 @@ export default function Home() {
         </div>
       </div>
 
-      {(todaysTimetable.length > 0 || incompleteTodos.length > 0) && (
-        <>
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-            {/* 오늘의 시간표 */}
-            {todaysTimetable.length > 0 && (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-2xl font-semibold flex items-center gap-2">
-                    <Calendar className="h-6 w-6" />
-                    {displayDay === todayIndex ? "오늘의 시간표" : isNextWeek ? "다음 주 시간표" : "내일의 시간표"}
-                  </h2>
-                  <Link href="/my-page">
-                    <Button variant="ghost" size="sm" data-testid="button-view-all-timetable">
-                      전체 보기 →
-                    </Button>
-                  </Link>
-                </div>
-                <Card>
-                  <CardHeader className="pb-3">
-                    <CardTitle className="text-lg">{dayNames[displayDay - 1]}요일</CardTitle>
-                  </CardHeader>
-                  <CardContent className="space-y-2">
-                    {todaysTimetable.map(entry => {
-                      const subject = subjects.find(s => s.id === entry.subjectId);
-                      return (
-                        <div 
-                          key={entry.id} 
-                          className="p-3 rounded-md text-sm"
-                          style={{ 
-                            backgroundColor: subject?.color ? `${subject.color}20` : '#f3f4f6',
-                            borderLeft: `3px solid ${subject?.color || '#9ca3af'}`
-                          }}
-                          data-testid={`home-timetable-entry-${entry.id}`}
-                        >
-                          <div className="font-medium">{subject?.name || "알 수 없음"}</div>
-                          <div className="text-xs text-muted-foreground flex items-center gap-1 mt-1">
-                            <Clock className="h-3 w-3" />
-                            {entry.startTime} - {entry.endTime}
-                          </div>
-                          {entry.room && (
-                            <div className="text-xs text-muted-foreground mt-1">{entry.room}</div>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </CardContent>
-                </Card>
-              </div>
-            )}
-
-            {/* 할일 목록 */}
-            {incompleteTodos.length > 0 && (
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-2xl font-semibold flex items-center gap-2">
-                    <ClipboardList className="h-6 w-6" />
-                    할일 목록
-                  </h2>
-                  <Link href="/my-page">
-                    <Button variant="ghost" size="sm" data-testid="button-view-all-todos">
-                      전체 보기 →
-                    </Button>
-                  </Link>
-                </div>
-                <Card>
-                  <CardContent className="p-6 space-y-3">
-                    {incompleteTodos.map(todo => (
-                      <div 
-                        key={todo.id} 
-                        className="flex items-start gap-3 p-3 rounded-md hover-elevate"
-                        data-testid={`home-todo-item-${todo.id}`}
-                      >
-                        <Circle className="h-5 w-5 text-muted-foreground flex-shrink-0 mt-0.5" />
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span className="font-medium">{todo.title}</span>
-                            <div className={`w-2 h-2 rounded-full ${priorityColors[todo.priority] || priorityColors.medium}`} />
-                          </div>
-                          <div className="text-sm text-muted-foreground">
-                            {getSubjectName(todo.subjectId)}
-                            {todo.dueDate && ` · ${new Date(todo.dueDate).toLocaleDateString('ko-KR')}`}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </CardContent>
-                </Card>
-              </div>
-            )}
+      <Card>
+        <CardHeader>
+          <div className="flex items-center justify-between flex-wrap gap-2">
+            <div className="flex items-center gap-2">
+              <Calendar className="h-5 w-5 text-primary" />
+              <CardTitle>주간 시간표</CardTitle>
+            </div>
+            <Button
+              variant={timetableEditMode ? "default" : "outline"}
+              size="sm"
+              onClick={() => setTimetableEditMode(!timetableEditMode)}
+              data-testid="button-toggle-timetable-edit-home"
+            >
+              <Edit3 className="h-4 w-4 mr-2" />
+              {timetableEditMode ? "편집 완료" : "편집 모드"}
+            </Button>
           </div>
-        </>
+          <CardDescription>주간 시간표를 직접 편집하세요</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {subjects.length === 0 ? (
+            <div className="text-muted-foreground text-center py-8">
+              <Link href="/settings" className="underline">설정</Link>에서 먼저 과목을 추가해주세요
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse min-w-[600px]">
+                <thead>
+                  <tr>
+                    <th className="border p-2 bg-muted/50 w-16">교시</th>
+                    {DAYS.map((day) => (
+                      <th key={day} className="border p-2 bg-muted/50">
+                        {day}
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9].map((period) => (
+                    <tr key={period}>
+                      <td className="border p-2 text-center font-medium bg-muted/30">
+                        {period}교시
+                      </td>
+                      {DAYS.map((_, dayIndex) => {
+                        const entry = timetable.find(
+                          (t) => t.dayOfWeek === dayIndex && t.period === period
+                        );
+                        const subject = entry
+                          ? subjects.find((s) => s.id === entry.subjectId)
+                          : null;
+                        return (
+                          <td
+                            key={dayIndex}
+                            className={`border p-2 text-center ${
+                              timetableEditMode
+                                ? "cursor-pointer hover-elevate"
+                                : ""
+                            }`}
+                            onClick={() => handleTimetableClick(dayIndex, period)}
+                            style={{
+                              backgroundColor: subject?.color
+                                ? `${subject.color}20`
+                                : undefined,
+                            }}
+                            data-testid={`home-timetable-cell-${dayIndex}-${period}`}
+                          >
+                            {subject ? (
+                              <span
+                                className="text-sm font-medium"
+                                style={{ color: subject.color || undefined }}
+                              >
+                                {subject.name}
+                              </span>
+                            ) : timetableEditMode ? (
+                              <span className="text-muted-foreground text-xs">
+                                클릭하여 추가
+                              </span>
+                            ) : null}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Dialog open={timetableDialogOpen} onOpenChange={setTimetableDialogOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {editingTimetableEntry
+                ? `${DAYS[editingTimetableEntry.day]}요일 ${editingTimetableEntry.period}교시`
+                : "시간표 편집"}
+            </DialogTitle>
+            <DialogDescription>과목과 시간을 설정하세요</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label className="text-sm font-medium mb-2 block">과목 검색</Label>
+              <div className="relative mb-2">
+                <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  type="text"
+                  placeholder="과목명 검색..."
+                  value={subjectSearchQuery}
+                  onChange={(e) => setSubjectSearchQuery(e.target.value)}
+                  className="pl-9"
+                  data-testid="input-subject-search"
+                />
+              </div>
+              <div className="grid gap-2 max-h-48 overflow-y-auto">
+                {filteredSubjects.length === 0 ? (
+                  <div className="text-sm text-muted-foreground text-center py-4">
+                    검색 결과가 없습니다
+                  </div>
+                ) : (
+                  filteredSubjects.map((subject) => (
+                    <Button
+                      key={subject.id}
+                      variant={timetableSelectedSubject === subject.id ? "default" : "outline"}
+                      className="justify-start"
+                      onClick={() => setTimetableSelectedSubject(subject.id)}
+                      data-testid={`button-select-subject-${subject.id}`}
+                    >
+                      <div
+                        className="w-3 h-3 rounded-full mr-2"
+                        style={{ backgroundColor: subject.color || undefined }}
+                      />
+                      {subject.name}
+                    </Button>
+                  ))
+                )}
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div>
+                <Label className="text-sm font-medium mb-2 block">시작 시간</Label>
+                <Input
+                  type="time"
+                  value={timetableStartTime}
+                  onChange={(e) => setTimetableStartTime(e.target.value)}
+                  data-testid="input-timetable-start-time-home"
+                />
+              </div>
+              <div>
+                <Label className="text-sm font-medium mb-2 block">종료 시간</Label>
+                <Input
+                  type="time"
+                  value={timetableEndTime}
+                  onChange={(e) => setTimetableEndTime(e.target.value)}
+                  data-testid="input-timetable-end-time-home"
+                />
+              </div>
+            </div>
+            <div className="flex gap-2 pt-2">
+              <Button
+                onClick={handleSaveTimetableEntry}
+                disabled={!timetableSelectedSubject || createTimetableEntryMutation.isPending}
+                className="flex-1"
+                data-testid="button-save-timetable-entry-home"
+              >
+                {createTimetableEntryMutation.isPending ? "저장 중..." : "저장"}
+              </Button>
+              <Button
+                variant="outline"
+                onClick={() => {
+                  if (editingTimetableEntry) {
+                    const existingEntry = timetable.find(
+                      (t) =>
+                        t.dayOfWeek === editingTimetableEntry.day &&
+                        t.period === editingTimetableEntry.period
+                    );
+                    if (existingEntry) {
+                      deleteTimetableEntryMutation.mutate(existingEntry.id);
+                    }
+                    setTimetableDialogOpen(false);
+                    setEditingTimetableEntry(null);
+                    setTimetableStartTime("");
+                    setTimetableEndTime("");
+                    setTimetableSelectedSubject("");
+                    setSubjectSearchQuery("");
+                  }
+                }}
+                data-testid="button-clear-timetable-entry-home"
+              >
+                <X className="h-4 w-4 mr-2" />
+                비우기
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {incompleteTodos.length > 0 && (
+        <div className="space-y-4">
+          <div className="flex items-center justify-between">
+            <h2 className="text-2xl font-semibold flex items-center gap-2">
+              <ClipboardList className="h-6 w-6" />
+              할일 목록
+            </h2>
+            <Link href="/my-page">
+              <Button variant="ghost" size="sm" data-testid="button-view-all-todos">
+                전체 보기 →
+              </Button>
+            </Link>
+          </div>
+          <Card>
+            <CardContent className="p-6 space-y-3">
+              {incompleteTodos.map(todo => (
+                <div 
+                  key={todo.id} 
+                  className="flex items-start gap-3 p-3 rounded-md hover-elevate"
+                  data-testid={`home-todo-item-${todo.id}`}
+                >
+                  <Circle className="h-5 w-5 text-muted-foreground flex-shrink-0 mt-0.5" />
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-medium">{todo.title}</span>
+                      <div className={`w-2 h-2 rounded-full ${priorityColors[todo.priority] || priorityColors.medium}`} />
+                    </div>
+                    <div className="text-sm text-muted-foreground">
+                      {getSubjectName(todo.subjectId)}
+                      {todo.dueDate && ` · ${new Date(todo.dueDate).toLocaleDateString('ko-KR')}`}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </CardContent>
+          </Card>
+        </div>
       )}
 
     </div>
