@@ -531,6 +531,37 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+  // Toggle D-day status for calendar task
+  app.patch("/api/calendar-tasks/:id/dday", async (req, res) => {
+    try {
+      const { id } = req.params;
+      const { isDday } = req.body;
+      
+      if (typeof isDday !== "number" && typeof isDday !== "boolean") {
+        return res.status(400).json({ error: "isDday must be a number or boolean" });
+      }
+      
+      const isDdayValue = typeof isDday === "boolean" ? (isDday ? 1 : 0) : isDday;
+      const task = await storage.updateCalendarTaskDday(id, isDdayValue);
+      res.json(task);
+    } catch (error) {
+      console.error("Error updating D-day status:", error);
+      res.status(500).json({ error: "Failed to update D-day status" });
+    }
+  });
+
+  // Get all D-day tasks
+  app.get("/api/calendar-tasks/dday", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const tasks = await storage.getDdayTasksByUser(userId);
+      res.json(tasks);
+    } catch (error) {
+      console.error("Error fetching D-day tasks:", error);
+      res.status(500).json({ error: "Failed to fetch D-day tasks" });
+    }
+  });
+
   // User API Routes
   app.get("/api/user/me", async (req, res) => {
     try {

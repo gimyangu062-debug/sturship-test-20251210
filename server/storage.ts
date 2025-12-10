@@ -183,6 +183,8 @@ export interface IStorage {
   getCalendarTaskByGoogleEventId(googleEventId: string): Promise<CalendarTask | undefined>;
   updateCalendarTask(id: string, data: Partial<CalendarTask>): Promise<CalendarTask | undefined>;
   updateCalendarTaskGoogleEventId(id: string, googleEventId: string): Promise<void>;
+  updateCalendarTaskDday(id: string, isDday: number): Promise<CalendarTask | undefined>;
+  getDdayTasksByUser(userId: string): Promise<CalendarTask[]>;
   deleteCalendarTask(id: string): Promise<boolean>;
   
   // Google Tokens
@@ -726,6 +728,19 @@ export class MemStorage implements IStorage {
       task.googleEventId = googleEventId;
       this.calendarTasks.set(id, task);
     }
+  }
+
+  async updateCalendarTaskDday(id: string, isDday: number): Promise<CalendarTask | undefined> {
+    const task = this.calendarTasks.get(id);
+    if (!task) return undefined;
+    const updated = { ...task, isDday };
+    this.calendarTasks.set(id, updated);
+    return updated;
+  }
+
+  async getDdayTasksByUser(userId: string): Promise<CalendarTask[]> {
+    const tasks = Array.from(this.calendarTasks.values());
+    return tasks.filter(t => t.userId === userId && t.isDday === 1);
   }
 
   async deleteCalendarTask(id: string): Promise<boolean> {
@@ -1489,6 +1504,16 @@ export class DbStorage implements IStorage {
 
   async updateCalendarTaskGoogleEventId(id: string, googleEventId: string): Promise<void> {
     await db.update(calendarTasks).set({ googleEventId }).where(eq(calendarTasks.id, id));
+  }
+
+  async updateCalendarTaskDday(id: string, isDday: number): Promise<CalendarTask | undefined> {
+    await db.update(calendarTasks).set({ isDday }).where(eq(calendarTasks.id, id));
+    const result = await db.select().from(calendarTasks).where(eq(calendarTasks.id, id));
+    return result[0];
+  }
+
+  async getDdayTasksByUser(userId: string): Promise<CalendarTask[]> {
+    return await db.select().from(calendarTasks).where(and(eq(calendarTasks.userId, userId), eq(calendarTasks.isDday, 1)));
   }
 
   async deleteCalendarTask(id: string): Promise<boolean> {

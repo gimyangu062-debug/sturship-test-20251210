@@ -115,6 +115,7 @@ export const calendarTasks = pgTable("calendar_tasks", {
   createdAt: text("created_at").notNull(),
   source: text("source").default("manual"),
   googleEventId: text("google_event_id"),
+  isDday: integer("is_dday").default(0),
 });
 
 // Google 연동 토큰
