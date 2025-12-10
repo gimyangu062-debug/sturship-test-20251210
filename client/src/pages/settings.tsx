@@ -9,7 +9,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
+import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from "@/components/ui/form";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
@@ -69,6 +69,7 @@ const academicEventFormSchema = z.object({
   startDate: z.string().min(1, "시작일을 입력하세요"),
   endDate: z.string().optional(),
   description: z.string().optional(),
+  scope: z.enum(["personal", "shared"]).default("personal"),
 });
 type AcademicEventFormData = z.infer<typeof academicEventFormSchema>;
 
@@ -115,13 +116,19 @@ export default function Settings() {
   });
 
   const { data: academicEvents = [] } = useQuery<AcademicEvent[]>({
-    queryKey: ["/api/academic-events"],
+    queryKey: ["/api/academic-events", { includeShared: true }],
+    queryFn: async () => {
+      const response = await fetch("/api/academic-events?includeShared=true");
+      if (!response.ok) throw new Error("Failed to fetch academic events");
+      return response.json();
+    },
   });
 
   const [schoolLevel, setSchoolLevel] = useState("high");
   const [grade, setGrade] = useState(1);
   const [schoolRegion, setSchoolRegion] = useState("");
   const [schoolName, setSchoolName] = useState("");
+  const [className, setClassName] = useState("");
   const [schoolSearch, setSchoolSearch] = useState("");
   const [schoolSearchResults, setSchoolSearchResults] = useState<Array<{code: string; name: string; address: string; region: string; regionName: string; schoolLevel: string}>>([]);
   const [isSearching, setIsSearching] = useState(false);
@@ -133,6 +140,7 @@ export default function Settings() {
       setGrade(settings.grade || 1);
       setSchoolRegion(settings.schoolRegion || "");
       setSchoolName(settings.schoolName || "");
+      setClassName(settings.className || "");
       setSchoolSearch(settings.schoolName || "");
     }
   }, [settings]);
@@ -175,7 +183,7 @@ export default function Settings() {
 
   const eventForm = useForm<AcademicEventFormData>({
     resolver: zodResolver(academicEventFormSchema),
-    defaultValues: { title: "", eventType: "", startDate: "", endDate: "", description: "" },
+    defaultValues: { title: "", eventType: "", startDate: "", endDate: "", description: "", scope: "personal" },
   });
 
   const updateSettingsMutation = useMutation({
@@ -450,7 +458,7 @@ export default function Settings() {
       return await apiRequest("POST", "/api/academic-events", data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/academic-events"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/academic-events", { includeShared: true }] });
       eventForm.reset();
       setEventDialogOpen(false);
       toast({ title: "학사일정이 추가되었습니다" });
@@ -462,7 +470,7 @@ export default function Settings() {
       return await apiRequest("DELETE", `/api/academic-events/${id}`, {});
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/academic-events"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/academic-events", { includeShared: true }] });
       setDeleteEventId(null);
       toast({ title: "학사일정이 삭제되었습니다" });
     },
@@ -474,6 +482,7 @@ export default function Settings() {
       grade,
       schoolRegion: schoolRegion || null,
       schoolName: schoolName || null,
+      className: className || null,
     });
   };
 
@@ -546,7 +555,7 @@ export default function Settings() {
       const result = await response.json();
       
       if (response.ok && result.success) {
-        queryClient.invalidateQueries({ queryKey: ["/api/academic-events"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/academic-events", { includeShared: true }] });
         toast({ 
           title: "학사력 업로드 완료", 
           description: result.message
@@ -718,6 +727,20 @@ export default function Settings() {
                     </div>
                   )}
                 </div>
+
+                <div className="space-y-2">
+                  <Label htmlFor="className">반</Label>
+                  <Input
+                    id="className"
+                    placeholder="예: 1반, 2반, A반..."
+                    value={className}
+                    onChange={(e) => setClassName(e.target.value)}
+                    data-testid="input-class-name"
+                  />
+                  <p className="text-xs text-muted-foreground">
+                    같은 학교/학년/반 학생과 학사일정을 공유할 수 있습니다
+                  </p>
+                </div>
               </div>
 
               <Button 
@@ -859,6 +882,32 @@ export default function Settings() {
                             </FormItem>
                           )}
                         />
+                        <FormField
+                          control={eventForm.control}
+                          name="scope"
+                          render={({ field }) => (
+                            <FormItem>
+                              <FormLabel>공유 범위</FormLabel>
+                              <Select onValueChange={field.onChange} value={field.value}>
+                                <FormControl>
+                                  <SelectTrigger data-testid="select-event-scope">
+                                    <SelectValue placeholder="공유 범위 선택" />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  <SelectItem value="personal">개인 일정</SelectItem>
+                                  <SelectItem value="shared">반 공유 일정</SelectItem>
+                                </SelectContent>
+                              </Select>
+                              <FormDescription className="text-xs">
+                                {field.value === "shared" 
+                                  ? "같은 학교/학년/반 학생과 공유됩니다" 
+                                  : "나만 볼 수 있는 개인 일정입니다"}
+                              </FormDescription>
+                              <FormMessage />
+                            </FormItem>
+                          )}
+                        />
                         <Button type="submit" className="w-full" disabled={createEventMutation.isPending} data-testid="button-submit-event">
                           {createEventMutation.isPending ? "추가 중..." : "일정 추가"}
                         </Button>
@@ -888,7 +937,14 @@ export default function Settings() {
                           <div className="flex items-center gap-3">
                             <Calendar className="h-5 w-5 text-muted-foreground" />
                             <div>
-                              <div className="font-medium">{event.title}</div>
+                              <div className="flex items-center gap-2">
+                                <span className="font-medium">{event.title}</span>
+                                {event.scope === "shared" ? (
+                                  <Badge variant="outline" className="text-xs">반 공유</Badge>
+                                ) : (
+                                  <Badge variant="secondary" className="text-xs">개인</Badge>
+                                )}
+                              </div>
                               <div className="text-sm text-muted-foreground">
                                 <Badge variant="secondary" className="mr-2">{eventType?.label || event.eventType}</Badge>
                                 {event.startDate}
