@@ -760,8 +760,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/academic-events", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";
-      const events = await storage.getAcademicEventsByUser(userId);
-      res.json(events);
+      const includeShared = req.query.includeShared === "true";
+      
+      if (includeShared) {
+        const userSettings = await storage.getUserSettings(userId);
+        let groupId: string | null = null;
+        
+        if (userSettings?.schoolName && userSettings?.grade && userSettings?.className) {
+          groupId = `${userSettings.schoolName}-${userSettings.grade}-${userSettings.className}`;
+        }
+        
+        const events = await storage.getAcademicEventsByUserAndGroup(userId, groupId);
+        res.json(events);
+      } else {
+        const events = await storage.getAcademicEventsByUser(userId);
+        res.json(events);
+      }
     } catch (error) {
       res.status(500).json({ error: "Failed to fetch academic events" });
     }
@@ -770,9 +784,21 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/academic-events", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";
+      const { scope = "personal" } = req.body;
+      
+      let groupId: string | null = null;
+      if (scope === "shared") {
+        const userSettings = await storage.getUserSettings(userId);
+        if (userSettings?.schoolName && userSettings?.grade && userSettings?.className) {
+          groupId = `${userSettings.schoolName}-${userSettings.grade}-${userSettings.className}`;
+        }
+      }
+      
       const validated = insertAcademicEventSchema.parse({
         ...req.body,
         userId,
+        scope,
+        groupId,
       });
       const event = await storage.createAcademicEvent(validated);
       res.status(201).json(event);
