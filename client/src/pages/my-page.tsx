@@ -281,6 +281,14 @@ export default function MyPage() {
       bgColor: "bg-blue-50 dark:bg-blue-950",
     },
     {
+      title: "학습 유형 가이드",
+      description: "VARK 학습 유형별 맞춤 학습 방법을 알아보세요",
+      icon: Eye,
+      href: "/learning-style-guide",
+      color: "text-cyan-600",
+      bgColor: "bg-cyan-50 dark:bg-cyan-950",
+    },
+    {
       title: "MBTI 학습법",
       description: "MBTI 유형별 맞춤 학습 방법을 확인하세요",
       icon: Brain,

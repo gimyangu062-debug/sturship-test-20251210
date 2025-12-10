@@ -35,6 +35,7 @@ import AnimalTest2 from "@/pages/animal-test2";
 import LearningTest from "@/pages/learning-test";
 import MbtiTest from "@/pages/mbti-test";
 import LearningStrategies from "@/pages/learning-strategies";
+import LearningStyleGuide from "@/pages/learning-style-guide";
 import MbtiRecommendations from "@/pages/mbti-recommendations";
 import AnimalTypeGuide from "@/pages/animal-type-guide";
 import IntegratedTest from "@/pages/integrated-test";
@@ -117,6 +118,7 @@ function Router() {
       <Route path="/integrated-test" component={IntegratedTest} />
       <Route path="/test-result" component={TestResult} />
       <Route path="/learning-strategies" component={LearningStrategies} />
+      <Route path="/learning-style-guide" component={LearningStyleGuide} />
       <Route path="/mbti-recommendations" component={MbtiRecommendations} />
       <Route path="/animal-type-guide" component={AnimalTypeGuide} />
       <Route path="/guide" component={Guide} />
