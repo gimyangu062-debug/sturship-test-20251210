@@ -176,6 +176,25 @@ const MIDDLE_1_CONTENT: SubjectCurriculumContent[] = [
           { week: 13, title: "독서 활동", content: "자유 독서 및 독서 토론을 진행합니다.", objectives: "독서 습관 형성", resources: "권장 도서 목록" },
           { week: 14, title: "1학기 마무리", content: "학습 성찰 및 포트폴리오 정리를 합니다.", objectives: "학습 성찰", resources: "포트폴리오 양식" }
         ]
+      },
+      {
+        semester: "2025-2",
+        weeks: [
+          { week: 1, title: "품사의 종류", content: "국어의 9품사를 이해하고 분류합니다.", objectives: "품사 분류 능력", resources: "교과서 7단원, 품사 정리표" },
+          { week: 2, title: "단어의 의미 관계", content: "유의어, 반의어, 상하위어를 학습합니다.", objectives: "어휘력 향상", resources: "교과서 7단원, 어휘 활동" },
+          { week: 3, title: "설득하는 글쓰기", content: "주장과 근거를 갖춘 글을 작성합니다.", objectives: "논증적 글쓰기", resources: "교과서 8단원, 예시문" },
+          { week: 4, title: "매체 읽기", content: "광고, 뉴스 등 매체 자료를 비판적으로 읽습니다.", objectives: "매체 비평 능력", resources: "교과서 8단원, 매체 자료" },
+          { week: 5, title: "극 읽기와 감상", content: "희곡과 시나리오의 특성을 이해합니다.", objectives: "극문학 이해", resources: "교과서 9단원, 희곡 작품" },
+          { week: 6, title: "수필 읽기와 감상", content: "수필의 특성과 감상법을 익힙니다.", objectives: "수필 감상 능력", resources: "교과서 9단원, 수필 작품" },
+          { week: 7, title: "중간고사 대비", content: "1~6주차 내용을 종합 정리합니다.", objectives: "학습 내용 점검", resources: "요점 정리, 기출문제" },
+          { week: 8, title: "면담과 인터뷰", content: "면담의 방법과 유의점을 익힙니다.", objectives: "면담 능력", resources: "교과서 10단원, 면담 활동" },
+          { week: 9, title: "요약하기", content: "글을 요약하는 방법을 연습합니다.", objectives: "요약 능력", resources: "교과서 10단원, 요약 연습" },
+          { week: 10, title: "고전 문학 감상", content: "고전 소설과 시조를 읽고 감상합니다.", objectives: "고전문학 이해", resources: "교과서 11단원, 고전 작품" },
+          { week: 11, title: "한글의 창제 원리", content: "한글의 우수성과 창제 원리를 학습합니다.", objectives: "한글 이해", resources: "교과서 11단원, 훈민정음 자료" },
+          { week: 12, title: "기말고사 대비", content: "8~11주차 내용을 종합 정리합니다.", objectives: "학습 내용 종합", resources: "요점 정리, 기출문제" },
+          { week: 13, title: "창작 활동", content: "시, 이야기 등 창작 활동을 수행합니다.", objectives: "창작 경험", resources: "창작 가이드" },
+          { week: 14, title: "2학기 마무리", content: "2학기 학습을 성찰하고 정리합니다.", objectives: "학습 성찰", resources: "포트폴리오 정리" }
+        ]
       }
     ]
   },
@@ -201,6 +220,25 @@ const MIDDLE_1_CONTENT: SubjectCurriculumContent[] = [
           { week: 13, title: "심화 문제 풀이", content: "응용 문제와 심화 문제를 풀어봅니다.", objectives: "문제 해결력 강화", resources: "심화 문제집" },
           { week: 14, title: "1학기 마무리", content: "오답 정리 및 개념 재정리를 합니다.", objectives: "학습 성찰", resources: "오답 노트" }
         ]
+      },
+      {
+        semester: "2025-2",
+        weeks: [
+          { week: 1, title: "기본 도형", content: "점, 선, 면의 개념과 관계를 학습합니다.", objectives: "도형 기초 개념", resources: "교과서 6단원, 도형 자료" },
+          { week: 2, title: "작도와 합동", content: "삼각형의 작도와 합동 조건을 학습합니다.", objectives: "작도 능력", resources: "교과서 6단원, 컴퍼스, 자" },
+          { week: 3, title: "다각형의 성질", content: "다각형의 내각과 외각을 학습합니다.", objectives: "다각형 이해", resources: "교과서 7단원, 도형 카드" },
+          { week: 4, title: "원과 부채꼴", content: "원과 부채꼴의 성질을 학습합니다.", objectives: "원의 기본 성질", resources: "교과서 7단원, 컴퍼스" },
+          { week: 5, title: "다면체", content: "다면체의 종류와 성질을 탐구합니다.", objectives: "입체도형 이해", resources: "교과서 8단원, 입체 모형" },
+          { week: 6, title: "회전체", content: "원기둥, 원뿔, 구의 성질을 학습합니다.", objectives: "회전체 이해", resources: "교과서 8단원, 회전체 모형" },
+          { week: 7, title: "중간고사 대비", content: "1~6주차 내용을 종합 정리합니다.", objectives: "학습 내용 점검", resources: "요점 정리, 기출문제" },
+          { week: 8, title: "입체도형의 겉넓이", content: "다면체와 회전체의 겉넓이를 구합니다.", objectives: "겉넓이 계산", resources: "교과서 9단원, 연습문제" },
+          { week: 9, title: "입체도형의 부피", content: "다면체와 회전체의 부피를 구합니다.", objectives: "부피 계산", resources: "교과서 9단원, 문제집" },
+          { week: 10, title: "자료의 정리", content: "도수분포표와 히스토그램을 학습합니다.", objectives: "자료 정리 능력", resources: "교과서 10단원, 통계 자료" },
+          { week: 11, title: "대푯값과 산포도", content: "평균, 중앙값, 최빈값, 분산을 학습합니다.", objectives: "통계적 분석", resources: "교과서 10단원, 연습문제" },
+          { week: 12, title: "기말고사 대비", content: "8~11주차 내용을 종합 정리합니다.", objectives: "학습 내용 종합", resources: "요점 정리, 기출문제" },
+          { week: 13, title: "수학 프로젝트", content: "실생활 문제를 수학적으로 해결합니다.", objectives: "수학적 탐구", resources: "프로젝트 가이드" },
+          { week: 14, title: "2학기 마무리", content: "2학기 학습을 정리하고 성찰합니다.", objectives: "학습 성찰", resources: "오답 노트 정리" }
+        ]
       }
     ]
   },
@@ -225,6 +263,25 @@ const MIDDLE_1_CONTENT: SubjectCurriculumContent[] = [
           { week: 12, title: "기말고사 대비", content: "7~11과 내용을 복습합니다.", objectives: "학습 내용 종합", resources: "복습 자료, 기출문제" },
           { week: 13, title: "영어 프로젝트", content: "영어로 발표 프로젝트를 수행합니다.", objectives: "영어 발표 경험", resources: "프로젝트 가이드" },
           { week: 14, title: "1학기 마무리", content: "1학기 영어 학습을 정리합니다.", objectives: "학습 성찰", resources: "단어장, 문법 정리" }
+        ]
+      },
+      {
+        semester: "2025-2",
+        weeks: [
+          { week: 1, title: "여행과 교통", content: "여행과 교통수단 관련 표현을 배웁니다.", objectives: "여행 관련 어휘", resources: "교과서 11과, 여행 자료" },
+          { week: 2, title: "날씨와 계절", content: "날씨와 계절을 표현하는 어휘를 익힙니다.", objectives: "날씨 표현", resources: "교과서 12과, 어휘 카드" },
+          { week: 3, title: "문화와 축제", content: "다양한 문화와 축제에 대해 학습합니다.", objectives: "문화 이해", resources: "교과서 13과, 문화 자료" },
+          { week: 4, title: "환경과 자연", content: "환경 보호와 자연에 관한 표현을 배웁니다.", objectives: "환경 관련 어휘", resources: "교과서 14과, 환경 기사" },
+          { week: 5, title: "비교급과 최상급", content: "형용사와 부사의 비교급, 최상급을 학습합니다.", objectives: "비교 표현", resources: "교과서 문법, 연습문제" },
+          { week: 6, title: "접속사와 전치사", content: "기본 접속사와 전치사의 용법을 익힙니다.", objectives: "문법 강화", resources: "교과서 문법, 문법 정리" },
+          { week: 7, title: "중간고사 대비", content: "1~6과 내용을 복습합니다.", objectives: "학습 내용 점검", resources: "복습 자료, 기출문제" },
+          { week: 8, title: "꿈과 진로", content: "미래 직업과 꿈에 대해 이야기합니다.", objectives: "진로 관련 어휘", resources: "교과서 15과, 진로 탐색" },
+          { week: 9, title: "과학과 기술", content: "과학 기술에 관한 글을 읽습니다.", objectives: "과학 관련 어휘", resources: "교과서 16과, 과학 기사" },
+          { week: 10, title: "조동사", content: "can, must, should 등 조동사를 학습합니다.", objectives: "조동사 활용", resources: "교과서 문법, 연습문제" },
+          { week: 11, title: "의문사와 간접의문문", content: "의문사를 활용한 문장을 연습합니다.", objectives: "의문문 활용", resources: "교과서 문법, 대화 연습" },
+          { week: 12, title: "기말고사 대비", content: "7~11과 내용을 복습합니다.", objectives: "학습 내용 종합", resources: "복습 자료, 기출문제" },
+          { week: 13, title: "영어 스피킹", content: "다양한 주제로 영어 말하기를 연습합니다.", objectives: "말하기 실력 향상", resources: "스피킹 주제 카드" },
+          { week: 14, title: "2학기 마무리", content: "2학기 영어 학습을 정리합니다.", objectives: "학습 성찰", resources: "단어장, 총정리" }
         ]
       }
     ]
