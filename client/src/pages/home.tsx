@@ -154,15 +154,38 @@ export default function Home() {
   const [timetableEndTime, setTimetableEndTime] = useState("");
   const [timetableSelectedSubject, setTimetableSelectedSubject] = useState("");
   const [subjectSearchQuery, setSubjectSearchQuery] = useState("");
+  const [pastQuotesDialogOpen, setPastQuotesDialogOpen] = useState(false);
 
   const selectedSchoolOption = schoolLevelOptions.find(opt => opt.value === schoolLevel);
   const availableGrades = selectedSchoolOption?.grades || [1, 2, 3];
 
-  const todayQuote = useMemo(() => {
-    const todayDate = new Date().toISOString().split('T')[0];
-    const seed = todayDate.split('-').reduce((a, b) => a + parseInt(b), 0);
+  const getQuoteForDate = (dateStr: string) => {
+    const seed = dateStr.split('-').reduce((a, b) => a + parseInt(b), 0);
     const index = seed % studyQuotes.length;
     return studyQuotes[index];
+  };
+
+  const todayQuote = useMemo(() => {
+    const todayDate = new Date().toISOString().split('T')[0];
+    return getQuoteForDate(todayDate);
+  }, []);
+
+  const pastQuotes = useMemo(() => {
+    const quotes: { date: string; formattedDate: string; quote: string; author: string }[] = [];
+    const today = new Date();
+    for (let i = 1; i <= 30; i++) {
+      const pastDate = new Date(today);
+      pastDate.setDate(today.getDate() - i);
+      const dateStr = pastDate.toISOString().split('T')[0];
+      const q = getQuoteForDate(dateStr);
+      quotes.push({
+        date: dateStr,
+        formattedDate: `${pastDate.getMonth() + 1}월 ${pastDate.getDate()}일`,
+        quote: q.quote,
+        author: q.author,
+      });
+    }
+    return quotes;
   }, []);
 
   const { data: userData } = useQuery<UserData>({
@@ -592,9 +615,20 @@ export default function Home() {
 
       <Card className="bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950 dark:to-orange-950 border-amber-200 dark:border-amber-800" data-testid="card-daily-quote">
         <CardHeader className="pb-2">
-          <div className="flex items-center gap-2">
-            <Quote className="h-5 w-5 text-amber-600 dark:text-amber-400" />
-            <CardTitle className="text-lg text-amber-900 dark:text-amber-100">오늘의 명언</CardTitle>
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Quote className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+              <CardTitle className="text-lg text-amber-900 dark:text-amber-100">오늘의 명언</CardTitle>
+            </div>
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={() => setPastQuotesDialogOpen(true)}
+              className="text-amber-700 dark:text-amber-300 hover:text-amber-900 dark:hover:text-amber-100"
+              data-testid="button-past-quotes"
+            >
+              지난 명언 보기
+            </Button>
           </div>
         </CardHeader>
         <CardContent className="pt-2">
@@ -606,6 +640,28 @@ export default function Home() {
           </p>
         </CardContent>
       </Card>
+
+      <Dialog open={pastQuotesDialogOpen} onOpenChange={setPastQuotesDialogOpen}>
+        <DialogContent className="max-w-lg max-h-[80vh] overflow-hidden flex flex-col">
+          <DialogHeader>
+            <DialogTitle>지난 명언</DialogTitle>
+            <DialogDescription>최근 30일간의 명언입니다</DialogDescription>
+          </DialogHeader>
+          <div className="overflow-y-auto flex-1 space-y-3 pr-2">
+            {pastQuotes.map((item) => (
+              <div
+                key={item.date}
+                className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950 border border-amber-200 dark:border-amber-800"
+                data-testid={`past-quote-${item.date}`}
+              >
+                <p className="text-xs text-amber-600 dark:text-amber-400 mb-1">{item.formattedDate}</p>
+                <p className="text-sm font-medium text-amber-900 dark:text-amber-100 italic">"{item.quote}"</p>
+                <p className="text-xs text-amber-700 dark:text-amber-300 text-right mt-1">- {item.author}</p>
+              </div>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
 
       <Card data-testid="card-daily-plan">
         <CardHeader>
