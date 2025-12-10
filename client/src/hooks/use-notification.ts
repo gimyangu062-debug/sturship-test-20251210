@@ -14,9 +14,14 @@ type NotificationSettings = {
   enabled: boolean;
   leadTime: number;
   soundEnabled: boolean;
+  isLoading?: boolean;
 };
 
 const NOTIFICATION_SOUND_URL = "https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3";
+
+function isNotificationSupported(): boolean {
+  return typeof window !== "undefined" && "Notification" in window;
+}
 
 export function useNotification(
   timeBlocks: TimeBlock[],
@@ -29,7 +34,7 @@ export function useNotification(
   const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
   useEffect(() => {
-    if (typeof window !== "undefined" && "Notification" in window) {
+    if (isNotificationSupported()) {
       setPermissionStatus(Notification.permission);
     }
   }, []);
@@ -46,7 +51,7 @@ export function useNotification(
   }, []);
 
   const requestPermission = useCallback(async () => {
-    if (!("Notification" in window)) {
+    if (!isNotificationSupported()) {
       toast({
         title: "알림 미지원",
         description: "이 브라우저는 알림 기능을 지원하지 않습니다.",
@@ -55,19 +60,28 @@ export function useNotification(
       return false;
     }
 
-    const permission = await Notification.requestPermission();
-    setPermissionStatus(permission);
-    
-    if (permission === "granted") {
+    try {
+      const permission = await Notification.requestPermission();
+      setPermissionStatus(permission);
+      
+      if (permission === "granted") {
+        toast({
+          title: "알림 허용됨",
+          description: "이제 플래너 알림을 받을 수 있습니다.",
+        });
+        return true;
+      } else {
+        toast({
+          title: "알림 거부됨",
+          description: "브라우저 설정에서 알림을 허용해주세요.",
+          variant: "destructive",
+        });
+        return false;
+      }
+    } catch (error) {
       toast({
-        title: "알림 허용됨",
-        description: "이제 플래너 알림을 받을 수 있습니다.",
-      });
-      return true;
-    } else {
-      toast({
-        title: "알림 거부됨",
-        description: "브라우저 설정에서 알림을 허용해주세요.",
+        title: "알림 요청 실패",
+        description: "알림 권한 요청 중 오류가 발생했습니다.",
         variant: "destructive",
       });
       return false;
@@ -77,8 +91,7 @@ export function useNotification(
   const playNotificationSound = useCallback(() => {
     if (settings.soundEnabled && audioRef.current) {
       audioRef.current.currentTime = 0;
-      audioRef.current.play().catch(() => {
-      });
+      audioRef.current.play().catch(() => {});
     }
   }, [settings.soundEnabled]);
 
@@ -103,7 +116,7 @@ export function useNotification(
       duration: 10000,
     });
 
-    if (permissionStatus === "granted") {
+    if (isNotificationSupported() && permissionStatus === "granted") {
       try {
         new Notification(title, {
           body,
@@ -111,13 +124,12 @@ export function useNotification(
           tag: notificationKey,
           requireInteraction: true,
         });
-      } catch (error) {
-      }
+      } catch (error) {}
     }
   }, [permissionStatus, playNotificationSound, toast]);
 
   const checkUpcomingBlocks = useCallback(() => {
-    if (!settings.enabled || !timeBlocks.length) return;
+    if (settings.isLoading || !settings.enabled || !timeBlocks.length) return;
 
     const now = new Date();
     const today = now.toISOString().split("T")[0];
@@ -139,10 +151,10 @@ export function useNotification(
         }
       }
     });
-  }, [settings.enabled, settings.leadTime, timeBlocks, showNotification]);
+  }, [settings.isLoading, settings.enabled, settings.leadTime, timeBlocks, showNotification]);
 
   useEffect(() => {
-    if (!settings.enabled) {
+    if (settings.isLoading || !settings.enabled) {
       if (intervalRef.current) {
         clearInterval(intervalRef.current);
         intervalRef.current = null;
@@ -160,11 +172,11 @@ export function useNotification(
         intervalRef.current = null;
       }
     };
-  }, [settings.enabled, checkUpcomingBlocks]);
+  }, [settings.isLoading, settings.enabled, checkUpcomingBlocks]);
 
   useEffect(() => {
     const handleVisibilityChange = () => {
-      if (document.visibilityState === "visible" && settings.enabled) {
+      if (document.visibilityState === "visible" && settings.enabled && !settings.isLoading) {
         checkUpcomingBlocks();
       }
     };
@@ -173,7 +185,7 @@ export function useNotification(
     return () => {
       document.removeEventListener("visibilitychange", handleVisibilityChange);
     };
-  }, [settings.enabled, checkUpcomingBlocks]);
+  }, [settings.enabled, settings.isLoading, checkUpcomingBlocks]);
 
   useEffect(() => {
     const today = new Date().toISOString().split("T")[0];
@@ -197,14 +209,13 @@ export function useNotification(
       duration: 5000,
     });
 
-    if (permissionStatus === "granted") {
+    if (isNotificationSupported() && permissionStatus === "granted") {
       try {
         new Notification("테스트 알림", {
           body: "플래너 알림이 정상적으로 작동합니다!",
           icon: "/favicon.png",
         });
-      } catch (error) {
-      }
+      } catch (error) {}
     }
   }, [permissionStatus, playNotificationSound, toast]);
 
@@ -212,5 +223,6 @@ export function useNotification(
     permissionStatus,
     requestPermission,
     testNotification,
+    isSupported: isNotificationSupported(),
   };
 }

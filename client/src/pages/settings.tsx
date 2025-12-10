@@ -36,7 +36,10 @@ import {
   Pencil,
   User,
   LogOut,
-  RefreshCw
+  RefreshCw,
+  Bell,
+  Volume2,
+  Clock
 } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { Subject, UserSettings, AcademicEvent } from "@shared/schema";
@@ -625,7 +628,7 @@ export default function Settings() {
       </div>
 
       <Tabs defaultValue="school" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="school" data-testid="tab-school">
             <School className="h-4 w-4 mr-2" />
             학교 정보
@@ -638,9 +641,13 @@ export default function Settings() {
             <BookOpen className="h-4 w-4 mr-2" />
             과목 관리
           </TabsTrigger>
+          <TabsTrigger value="notification" data-testid="tab-notification">
+            <Bell className="h-4 w-4 mr-2" />
+            알림
+          </TabsTrigger>
           <TabsTrigger value="account" data-testid="tab-account">
             <User className="h-4 w-4 mr-2" />
-            계정 관리
+            계정
           </TabsTrigger>
         </TabsList>
 
@@ -1674,6 +1681,107 @@ export default function Settings() {
                   ))}
                 </div>
               )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="notification">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Bell className="h-5 w-5" />
+                플래너 알림 설정
+              </CardTitle>
+              <CardDescription>
+                시간 블록 시작 전 알림을 받아 학습 일정을 놓치지 마세요
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              <div className="space-y-4">
+                <div className="flex items-center justify-between p-4 border rounded-lg">
+                  <div className="flex items-center gap-3">
+                    <Bell className="h-5 w-5 text-muted-foreground" />
+                    <div>
+                      <div className="font-medium">알림 활성화</div>
+                      <div className="text-sm text-muted-foreground">
+                        시간 블록 시작 전에 알림을 받습니다
+                      </div>
+                    </div>
+                  </div>
+                  <Switch
+                    checked={settings?.notificationEnabled === 1}
+                    onCheckedChange={(checked) => {
+                      updateSettingsMutation.mutate({
+                        notificationEnabled: checked ? 1 : 0,
+                      });
+                    }}
+                    data-testid="switch-notification-enabled"
+                  />
+                </div>
+
+                <div className="flex items-center justify-between p-4 border rounded-lg">
+                  <div className="flex items-center gap-3">
+                    <Clock className="h-5 w-5 text-muted-foreground" />
+                    <div>
+                      <div className="font-medium">알림 시간</div>
+                      <div className="text-sm text-muted-foreground">
+                        시간 블록 시작 몇 분 전에 알림을 받을지 설정합니다
+                      </div>
+                    </div>
+                  </div>
+                  <Select 
+                    value={String(settings?.notificationLeadTime ?? 10)}
+                    onValueChange={(value) => {
+                      updateSettingsMutation.mutate({
+                        notificationLeadTime: parseInt(value),
+                      });
+                    }}
+                    disabled={settings?.notificationEnabled !== 1}
+                  >
+                    <SelectTrigger className="w-32" data-testid="select-notification-lead-time">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="5">5분 전</SelectItem>
+                      <SelectItem value="10">10분 전</SelectItem>
+                      <SelectItem value="15">15분 전</SelectItem>
+                      <SelectItem value="30">30분 전</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+
+                <div className="flex items-center justify-between p-4 border rounded-lg">
+                  <div className="flex items-center gap-3">
+                    <Volume2 className="h-5 w-5 text-muted-foreground" />
+                    <div>
+                      <div className="font-medium">알림음</div>
+                      <div className="text-sm text-muted-foreground">
+                        알림 시 소리로 알려줍니다
+                      </div>
+                    </div>
+                  </div>
+                  <Switch
+                    checked={settings?.notificationSound === 1}
+                    onCheckedChange={(checked) => {
+                      updateSettingsMutation.mutate({
+                        notificationSound: checked ? 1 : 0,
+                      });
+                    }}
+                    disabled={settings?.notificationEnabled !== 1}
+                    data-testid="switch-notification-sound"
+                  />
+                </div>
+              </div>
+
+              <div className="p-4 border rounded-lg bg-muted/30 space-y-2">
+                <div className="font-medium text-sm">알림 사용 안내</div>
+                <ul className="text-sm text-muted-foreground space-y-1 list-disc list-inside">
+                  <li>브라우저 알림 권한이 필요합니다. 플래너 페이지에서 "알림 허용" 버튼을 눌러주세요.</li>
+                  <li>알림은 오늘의 시간 블록에 대해서만 작동합니다.</li>
+                  <li>브라우저 탭이 열려 있어야 알림을 받을 수 있습니다.</li>
+                  <li>설정한 시간 전에 한 번 알림이 표시됩니다.</li>
+                </ul>
+              </div>
             </CardContent>
           </Card>
         </TabsContent>

@@ -2737,7 +2737,7 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
   const [deleteBlockDialogOpen, setDeleteBlockDialogOpen] = useState(false);
   const [blockToDelete, setBlockToDelete] = useState<string | null>(null);
 
-  const { data: userSettings } = useQuery<UserSettings>({
+  const { data: userSettings, isLoading: settingsLoading } = useQuery<UserSettings>({
     queryKey: ["/api/settings"],
   });
 
@@ -2753,9 +2753,10 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
     enabled: userSettings?.notificationEnabled === 1,
     leadTime: userSettings?.notificationLeadTime ?? 10,
     soundEnabled: userSettings?.notificationSound === 1,
-  }), [userSettings]);
+    isLoading: settingsLoading,
+  }), [userSettings, settingsLoading]);
 
-  const { permissionStatus, requestPermission, testNotification } = useNotification(
+  const { permissionStatus, requestPermission, testNotification, isSupported } = useNotification(
     timeBlocks.map(block => ({
       id: block.id,
       title: block.title,
@@ -2973,7 +2974,7 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
           </Button>
         </div>
         <div className="flex gap-2 flex-wrap">
-          {notificationSettings.enabled && (
+          {notificationSettings.enabled && !settingsLoading && (
             <Button
               variant={permissionStatus === "granted" ? "outline" : "secondary"}
               size="sm"
@@ -2991,10 +2992,15 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
                   <Bell className="h-4 w-4 mr-2" />
                   알림 테스트
                 </>
-              ) : (
+              ) : isSupported ? (
                 <>
                   <BellOff className="h-4 w-4 mr-2" />
                   알림 허용
+                </>
+              ) : (
+                <>
+                  <BellOff className="h-4 w-4 mr-2" />
+                  알림 미지원
                 </>
               )}
             </Button>

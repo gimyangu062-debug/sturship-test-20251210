@@ -125,6 +125,18 @@ Preferred communication style: Simple, everyday language.
     - Study method recommendations based on learning strategies
 - **Seed Data**: Comprehensive curriculum concepts from Korean, Math, English, and Korean History with verification questions
 
+## Recent Changes (December 10, 2025)
+- Added comprehensive VARK learning style guide page (`/learning-style-guide`) with detailed breakdowns for Visual, Auditory, Reading/Writing, and Kinesthetic learners
+- Implemented planner notification system with:
+    - Browser notifications (Notification API) with permission management
+    - In-app toast notifications as fallback
+    - Notification sound alerts
+    - Configurable lead times (5, 10, 15, 30 minutes before)
+    - Settings page UI for notification preferences
+- Added notification settings fields to userSettings schema: `notificationEnabled`, `notificationLeadTime`, `notificationSound`
+- Created `useNotification` hook for client-side notification scheduling and management
+- Added notification tab to settings page with enable/disable toggles and lead time selection
+
 ## Recent Changes (December 1, 2025)
 - Implemented "플래너 자동 생성" (Planner Auto-generation) feature replacing sample data generation
 - Added subject selection UI with checkboxes for choosing which subjects to include in auto-generated planner
