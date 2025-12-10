@@ -146,6 +146,7 @@ export const userSettings = pgTable("user_settings", {
   grade: integer("grade").default(1),
   schoolRegion: text("school_region"),
   schoolName: text("school_name"),
+  className: text("class_name"),
   updatedAt: text("updated_at").notNull(),
 });
 
@@ -162,6 +163,8 @@ export const academicEvents = pgTable("academic_events", {
   startDate: text("start_date").notNull(),
   endDate: text("end_date"),
   description: text("description"),
+  scope: text("scope").default("personal"),
+  groupId: text("group_id"),
   createdAt: text("created_at").notNull(),
 });
 
