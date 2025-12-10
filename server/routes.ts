@@ -4896,9 +4896,15 @@ ${studySummary}
       const userTestResult = await storage.getUserTestResult(userId);
       const strategyProgress = await storage.getStrategyProgressByUser(userId);
       const allSubjects = await storage.getSubjectsByUser(userId);
+      
+      console.log("allSubjects:", allSubjects.map(s => ({ id: s.id, name: s.name })));
+      console.log("subjectIds from request:", subjectIds);
+      
       const subjects = subjectIds.length > 0 
         ? allSubjects.filter(s => subjectIds.includes(s.id))
         : allSubjects;
+      
+      console.log("filtered subjects:", subjects.map(s => ({ id: s.id, name: s.name })));
       
       const validSubjects = subjects.filter(Boolean);
       
