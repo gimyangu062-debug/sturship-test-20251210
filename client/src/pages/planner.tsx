@@ -1,7 +1,8 @@
-import { useState, useMemo } from "react";
+import { useState, useMemo, useEffect } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useLocation } from "wouter";
+import { useNotification } from "@/hooks/use-notification";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
@@ -53,7 +54,11 @@ import {
   Loader2,
   Download,
   FileSpreadsheet,
-  CalendarPlus
+  CalendarPlus,
+  Bell,
+  BellOff,
+  Volume2,
+  VolumeX
 } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
@@ -72,7 +77,7 @@ import {
   type StrategyType,
   type StrategyLevel,
 } from "@/data/learning-strategies";
-import type { Subject, Timetable, StudyTodo, StudyRecord, TimeBlock, DailyPlan, Reflection, ReviewSchedule, StrategyProgress, UserTestResult, MetacognitionCheck, WeeklyContent } from "@shared/schema";
+import type { Subject, Timetable, StudyTodo, StudyRecord, TimeBlock, DailyPlan, Reflection, ReviewSchedule, StrategyProgress, UserTestResult, MetacognitionCheck, WeeklyContent, UserSettings } from "@shared/schema";
 import { Slider } from "@/components/ui/slider";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
@@ -2732,6 +2737,10 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
   const [deleteBlockDialogOpen, setDeleteBlockDialogOpen] = useState(false);
   const [blockToDelete, setBlockToDelete] = useState<string | null>(null);
 
+  const { data: userSettings } = useQuery<UserSettings>({
+    queryKey: ["/api/settings"],
+  });
+
   const { data: timeBlocks = [], isLoading: blocksLoading } = useQuery<TimeBlock[]>({
     queryKey: ["/api/time-blocks", selectedDate],
     queryFn: async () => {
@@ -2739,6 +2748,24 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
       return res.json();
     },
   });
+
+  const notificationSettings = useMemo(() => ({
+    enabled: userSettings?.notificationEnabled === 1,
+    leadTime: userSettings?.notificationLeadTime ?? 10,
+    soundEnabled: userSettings?.notificationSound === 1,
+  }), [userSettings]);
+
+  const { permissionStatus, requestPermission, testNotification } = useNotification(
+    timeBlocks.map(block => ({
+      id: block.id,
+      title: block.title,
+      startTime: block.startTime,
+      endTime: block.endTime,
+      blockDate: block.blockDate,
+      mission: block.mission || undefined,
+    })),
+    notificationSettings
+  );
 
   const { data: dailyPlan } = useQuery<DailyPlan | null>({
     queryKey: ["/api/daily-plans", selectedDate],
@@ -2946,6 +2973,32 @@ function DailyPlanTab({ subjects }: { subjects: Subject[] }) {
           </Button>
         </div>
         <div className="flex gap-2 flex-wrap">
+          {notificationSettings.enabled && (
+            <Button
+              variant={permissionStatus === "granted" ? "outline" : "secondary"}
+              size="sm"
+              onClick={() => {
+                if (permissionStatus === "granted") {
+                  testNotification();
+                } else {
+                  requestPermission();
+                }
+              }}
+              data-testid="button-notification-toggle"
+            >
+              {permissionStatus === "granted" ? (
+                <>
+                  <Bell className="h-4 w-4 mr-2" />
+                  알림 테스트
+                </>
+              ) : (
+                <>
+                  <BellOff className="h-4 w-4 mr-2" />
+                  알림 허용
+                </>
+              )}
+            </Button>
+          )}
           <Dialog open={timeBlockDialogOpen} onOpenChange={setTimeBlockDialogOpen}>
             <DialogTrigger asChild>
               <Button data-testid="button-add-timeblock">
