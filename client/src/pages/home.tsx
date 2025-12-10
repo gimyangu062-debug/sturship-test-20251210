@@ -179,20 +179,22 @@ export default function Home() {
     },
   });
 
-  const sortedDdayTasks = useMemo(() => {
-    return [...ddayTasks].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
-  }, [ddayTasks]);
-
   const calculateDday = (dueDate: string) => {
-    const due = new Date(dueDate);
+    const dateStr = dueDate.slice(0, 10);
+    const due = new Date(dateStr + "T00:00:00");
     const now = new Date();
-    due.setHours(0, 0, 0, 0);
     now.setHours(0, 0, 0, 0);
     const diff = Math.ceil((due.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
-    if (diff === 0) return "D-Day";
-    if (diff > 0) return `D-${diff}`;
-    return `D+${Math.abs(diff)}`;
+    if (diff === 0) return { text: "D-Day", diff };
+    if (diff > 0) return { text: `D-${diff}`, diff };
+    return { text: `D+${Math.abs(diff)}`, diff };
   };
+
+  const sortedDdayTasks = useMemo(() => {
+    return [...ddayTasks]
+      .map(task => ({ ...task, ddayInfo: calculateDday(task.dueDate) }))
+      .sort((a, b) => a.ddayInfo.diff - b.ddayInfo.diff);
+  }, [ddayTasks]);
 
   const deleteTimeBlockMutation = useMutation({
     mutationFn: async (id: string) => {
@@ -657,9 +659,9 @@ export default function Home() {
           ) : (
             <div className="space-y-2">
               {sortedDdayTasks.map((task) => {
-                const dday = calculateDday(task.dueDate);
-                const isPast = dday.startsWith("D+");
-                const isToday = dday === "D-Day";
+                const isPast = task.ddayInfo.diff < 0;
+                const isToday = task.ddayInfo.diff === 0;
+                const displayDate = task.dueDate.slice(0, 10);
                 return (
                   <div
                     key={task.id}
@@ -668,11 +670,11 @@ export default function Home() {
                   >
                     <div className="flex items-center gap-4">
                       <div className={`text-lg font-bold ${isToday ? "text-red-600 dark:text-red-400" : isPast ? "text-gray-500" : "text-primary"}`}>
-                        {dday}
+                        {task.ddayInfo.text}
                       </div>
                       <div>
                         <p className="font-medium">{task.title}</p>
-                        <p className="text-sm text-muted-foreground">{task.dueDate}</p>
+                        <p className="text-sm text-muted-foreground">{displayDate}</p>
                       </div>
                       {task.category && (
                         <Badge variant="secondary">{task.category}</Badge>

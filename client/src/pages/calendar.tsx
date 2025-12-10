@@ -13,7 +13,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { insertCalendarTaskSchema, type CalendarTask, type DailyPlan, type StudyTodo } from "@shared/schema";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Plus, ChevronLeft, ChevronRight, RefreshCw, Link as LinkIcon, Unlink, AlertCircle } from "lucide-react";
+import { Plus, ChevronLeft, ChevronRight, RefreshCw, Link as LinkIcon, Unlink, AlertCircle, Star } from "lucide-react";
 import { format, startOfMonth, endOfMonth, eachDayOfInterval, startOfWeek, endOfWeek, addMonths, subMonths, isSameMonth, isSameDay } from "date-fns";
 import { ko } from "date-fns/locale";
 import type { z } from "zod";
@@ -174,6 +174,26 @@ export default function CalendarPage() {
   const onSubmit = (data: InsertCalendarTask) => {
     createMutation.mutate(data);
   };
+
+  const toggleDdayMutation = useMutation({
+    mutationFn: async ({ id, isDday }: { id: string; isDday: number }) => {
+      return await apiRequest("PATCH", `/api/calendar-tasks/${id}/dday`, { isDday });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/calendar-tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/calendar-tasks/dday"] });
+      toast({
+        title: "D-day 설정이 변경되었습니다",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "오류가 발생했습니다",
+        description: "D-day 설정 변경에 실패했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
 
   // Google Calendar 동기화
   const syncMutation = useMutation({
@@ -563,13 +583,32 @@ export default function CalendarPage() {
                     {selectedDateData.tasks.map((task) => (
                       <Card key={task.id} className="mb-2" data-testid={`task-detail-${task.id}`}>
                         <CardContent className="pt-4">
-                          <h3 className="font-semibold text-base mb-1">{task.title}</h3>
-                          {task.description && (
-                            <p className="text-sm text-muted-foreground">{task.description}</p>
-                          )}
-                          {task.category && (
-                            <Badge variant="secondary" className="mt-2">{task.category}</Badge>
-                          )}
+                          <div className="flex items-start justify-between">
+                            <div className="flex-1">
+                              <h3 className="font-semibold text-base mb-1">{task.title}</h3>
+                              {task.description && (
+                                <p className="text-sm text-muted-foreground">{task.description}</p>
+                              )}
+                              <div className="flex items-center gap-2 mt-2">
+                                {task.category && (
+                                  <Badge variant="secondary">{task.category}</Badge>
+                                )}
+                                {task.isDday === 1 && (
+                                  <Badge variant="default" className="bg-amber-500">D-day</Badge>
+                                )}
+                              </div>
+                            </div>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => toggleDdayMutation.mutate({ id: task.id, isDday: task.isDday === 1 ? 0 : 1 })}
+                              disabled={toggleDdayMutation.isPending}
+                              data-testid={`button-toggle-dday-${task.id}`}
+                              title={task.isDday === 1 ? "D-day 해제" : "D-day 설정"}
+                            >
+                              <Star className={`h-4 w-4 ${task.isDday === 1 ? "fill-amber-500 text-amber-500" : "text-muted-foreground"}`} />
+                            </Button>
+                          </div>
                         </CardContent>
                       </Card>
                     ))}
