@@ -142,6 +142,7 @@ export default function CalendarPage() {
       title: "",
       description: "",
       dueDate: selectedDate ? format(selectedDate, "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd"),
+      isDday: 0,
     },
   });
 
@@ -383,6 +384,33 @@ export default function CalendarPage() {
                           {...field}
                           data-testid="input-dueDate"
                         />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name="isDday"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>중요도 (선택)</FormLabel>
+                      <FormControl>
+                        <div className="flex items-center gap-2">
+                          {[0, 1, 2, 3].map((level) => (
+                            <Button
+                              key={level}
+                              type="button"
+                              variant={field.value === level ? "default" : "outline"}
+                              size="sm"
+                              onClick={() => field.onChange(level)}
+                              data-testid={`button-importance-${level}`}
+                            >
+                              {level === 0 ? "없음" : "★".repeat(level)}
+                            </Button>
+                          ))}
+                        </div>
                       </FormControl>
                       <FormMessage />
                     </FormItem>
