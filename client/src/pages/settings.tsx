@@ -32,7 +32,8 @@ import {
   Sparkles,
   Upload,
   FileText,
-  Loader2
+  Loader2,
+  Pencil
 } from "lucide-react";
 import type { Subject, UserSettings, AcademicEvent } from "@shared/schema";
 import { insertSubjectSchema } from "@shared/schema";
@@ -96,6 +97,10 @@ export default function Settings() {
   const [selectedReplaceSubjectId, setSelectedReplaceSubjectId] = useState<string | null>(null);
   const [textbookSearch, setTextbookSearch] = useState("");
   const [selectedTextbook, setSelectedTextbook] = useState<Textbook | null>(null);
+  const [editSubjectDialogOpen, setEditSubjectDialogOpen] = useState(false);
+  const [editingSubject, setEditingSubject] = useState<Subject | null>(null);
+  const [editTextbookSearch, setEditTextbookSearch] = useState("");
+  const [editSelectedTextbook, setEditSelectedTextbook] = useState<Textbook | null>(null);
 
   const filteredCurriculum = curriculumSearch 
     ? searchCurriculum(curriculumSearch)
@@ -332,6 +337,20 @@ export default function Settings() {
       queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
       setDeleteSubjectId(null);
       toast({ title: "과목이 삭제되었습니다" });
+    },
+  });
+
+  const updateSubjectMutation = useMutation({
+    mutationFn: async ({ id, data }: { id: string; data: Partial<SubjectFormData> }) => {
+      return await apiRequest("PATCH", `/api/subjects/${id}`, data);
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
+      setEditSubjectDialogOpen(false);
+      setEditingSubject(null);
+      setEditTextbookSearch("");
+      setEditSelectedTextbook(null);
+      toast({ title: "과목 정보가 수정되었습니다" });
     },
   });
 
@@ -1520,20 +1539,44 @@ export default function Settings() {
                   {subjects.map((subject) => (
                     <div 
                       key={subject.id} 
-                      className="flex items-center justify-between p-4 border rounded-lg"
+                      className="flex items-center justify-between p-4 border rounded-lg hover-elevate cursor-pointer"
+                      onClick={() => {
+                        setEditingSubject(subject);
+                        setEditSubjectDialogOpen(true);
+                        if (subject.publisher || subject.author) {
+                          setEditSelectedTextbook({
+                            id: "custom",
+                            subject: subject.name,
+                            publisher: subject.publisher || "",
+                            author: subject.author || "",
+                            textbookName: subject.textbookName || subject.name,
+                            schoolLevel: schoolLevel as "elementary" | "middle" | "high"
+                          });
+                        }
+                      }}
                       data-testid={`subject-item-${subject.id}`}
                     >
-                      <div className="flex items-center gap-3">
-                        <div 
-                          className="w-4 h-4 rounded-full" 
-                          style={{ backgroundColor: subject.color || "#3b82f6" }} 
-                        />
-                        <span className="font-medium">{subject.name}</span>
+                      <div className="flex-1">
+                        <div className="flex items-center gap-3">
+                          <div 
+                            className="w-4 h-4 rounded-full" 
+                            style={{ backgroundColor: subject.color || "#3b82f6" }} 
+                          />
+                          <span className="font-medium">{subject.name}</span>
+                        </div>
+                        {(subject.publisher || subject.author) && (
+                          <div className="text-xs text-muted-foreground mt-1 ml-7">
+                            {subject.publisher}{subject.author ? ` | ${subject.author}` : ""}
+                          </div>
+                        )}
                       </div>
                       <Button 
                         variant="ghost" 
                         size="icon"
-                        onClick={() => setDeleteSubjectId(subject.id)}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setDeleteSubjectId(subject.id);
+                        }}
                         data-testid={`button-delete-subject-${subject.id}`}
                       >
                         <Trash2 className="h-4 w-4 text-destructive" />
@@ -1684,6 +1727,167 @@ export default function Settings() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      <Dialog open={editSubjectDialogOpen} onOpenChange={(open) => {
+        setEditSubjectDialogOpen(open);
+        if (!open) {
+          setEditingSubject(null);
+          setEditTextbookSearch("");
+          setEditSelectedTextbook(null);
+        }
+      }}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <Pencil className="h-5 w-5" />
+              과목 정보 수정
+            </DialogTitle>
+            <DialogDescription>
+              "{editingSubject?.name}" 과목의 교과서 정보를 수정합니다.
+            </DialogDescription>
+          </DialogHeader>
+          
+          <div className="space-y-4">
+            <div className="space-y-3 p-3 border rounded-lg bg-muted/50">
+              <div className="flex items-center gap-2">
+                <BookOpen className="h-4 w-4 text-primary" />
+                <Label className="text-sm font-medium">교과서 선택</Label>
+              </div>
+              
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                <Input
+                  placeholder="출판사, 저자, 교과서명 검색..."
+                  value={editTextbookSearch}
+                  onChange={(e) => setEditTextbookSearch(e.target.value)}
+                  className="pl-9"
+                  data-testid="input-edit-textbook-search"
+                />
+              </div>
+              
+              {editTextbookSearch && (
+                <ScrollArea className="h-32 border rounded-md bg-background">
+                  <div className="p-2 space-y-1">
+                    {searchTextbooks(editTextbookSearch, schoolLevel as "elementary" | "middle" | "high").slice(0, 10).map((textbook) => (
+                      <div
+                        key={textbook.id}
+                        className={`p-2 rounded cursor-pointer hover-elevate ${editSelectedTextbook?.id === textbook.id ? "bg-primary/10 border border-primary" : ""}`}
+                        onClick={() => {
+                          setEditSelectedTextbook(textbook);
+                          setEditTextbookSearch("");
+                        }}
+                        data-testid={`edit-textbook-option-${textbook.id}`}
+                      >
+                        <div className="font-medium text-sm">{textbook.textbookName}</div>
+                        <div className="text-xs text-muted-foreground">
+                          {textbook.publisher} | {textbook.author}
+                        </div>
+                      </div>
+                    ))}
+                    {searchTextbooks(editTextbookSearch, schoolLevel as "elementary" | "middle" | "high").length === 0 && (
+                      <div className="text-sm text-muted-foreground text-center py-2">
+                        검색 결과가 없습니다
+                      </div>
+                    )}
+                  </div>
+                </ScrollArea>
+              )}
+              
+              {editSelectedTextbook && (
+                <div className="flex items-center justify-between p-2 bg-primary/5 rounded border">
+                  <div>
+                    <div className="font-medium text-sm">{editSelectedTextbook.textbookName}</div>
+                    <div className="text-xs text-muted-foreground">
+                      {editSelectedTextbook.publisher} | {editSelectedTextbook.author}
+                    </div>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setEditSelectedTextbook(null)}
+                    data-testid="button-edit-clear-textbook"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </div>
+              )}
+              
+              {!editSelectedTextbook && (
+                <div className="grid grid-cols-2 gap-2">
+                  <div>
+                    <Label className="text-xs">출판사</Label>
+                    <Input
+                      value={editingSubject?.publisher || ""}
+                      onChange={(e) => {
+                        if (editingSubject) {
+                          setEditingSubject({ ...editingSubject, publisher: e.target.value });
+                        }
+                      }}
+                      placeholder="직접 입력"
+                      className="h-8 text-sm mt-1"
+                      data-testid="input-edit-publisher"
+                    />
+                  </div>
+                  <div>
+                    <Label className="text-xs">저자</Label>
+                    <Input
+                      value={editingSubject?.author || ""}
+                      onChange={(e) => {
+                        if (editingSubject) {
+                          setEditingSubject({ ...editingSubject, author: e.target.value });
+                        }
+                      }}
+                      placeholder="직접 입력"
+                      className="h-8 text-sm mt-1"
+                      data-testid="input-edit-author"
+                    />
+                  </div>
+                </div>
+              )}
+            </div>
+            
+            <div className="flex gap-2">
+              <Button
+                variant="outline"
+                className="flex-1"
+                onClick={() => {
+                  setEditSubjectDialogOpen(false);
+                  setEditingSubject(null);
+                  setEditTextbookSearch("");
+                  setEditSelectedTextbook(null);
+                }}
+                data-testid="button-cancel-edit-subject"
+              >
+                취소
+              </Button>
+              <Button
+                className="flex-1"
+                onClick={() => {
+                  if (editingSubject) {
+                    const updateData = editSelectedTextbook 
+                      ? {
+                          publisher: editSelectedTextbook.publisher,
+                          author: editSelectedTextbook.author,
+                          textbookName: editSelectedTextbook.textbookName,
+                        }
+                      : {
+                          publisher: editingSubject.publisher || null,
+                          author: editingSubject.author || null,
+                          textbookName: editingSubject.textbookName || null,
+                        };
+                    updateSubjectMutation.mutate({ id: editingSubject.id, data: updateData });
+                  }
+                }}
+                disabled={updateSubjectMutation.isPending}
+                data-testid="button-save-edit-subject"
+              >
+                {updateSubjectMutation.isPending ? "저장 중..." : "저장"}
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

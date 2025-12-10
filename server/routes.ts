@@ -1527,6 +1527,15 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`,
     }
   });
 
+  app.patch("/api/subjects/:id", async (req, res) => {
+    try {
+      const subject = await storage.updateSubject(req.params.id, req.body);
+      res.json(subject);
+    } catch (error) {
+      res.status(400).json({ error: "Failed to update subject" });
+    }
+  });
+
   app.delete("/api/subjects/:id", async (req, res) => {
     try {
       await storage.deleteSubject(req.params.id);
