@@ -591,18 +591,19 @@ export default function Home() {
       </div>
 
       <Card className="bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950 dark:to-orange-950 border-amber-200 dark:border-amber-800" data-testid="card-daily-quote">
-        <CardContent className="py-6">
-          <div className="flex items-start gap-4">
-            <Quote className="h-8 w-8 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-1" />
-            <div className="flex-1">
-              <p className="text-lg font-medium text-amber-900 dark:text-amber-100 mb-2" data-testid="text-quote">
-                "{todayQuote.quote}"
-              </p>
-              <p className="text-sm text-amber-700 dark:text-amber-300" data-testid="text-quote-author">
-                - {todayQuote.author}
-              </p>
-            </div>
+        <CardHeader className="pb-2">
+          <div className="flex items-center gap-2">
+            <Quote className="h-5 w-5 text-amber-600 dark:text-amber-400" />
+            <CardTitle className="text-lg text-amber-900 dark:text-amber-100">오늘의 명언</CardTitle>
           </div>
+        </CardHeader>
+        <CardContent className="pt-2">
+          <p className="text-lg font-medium text-amber-900 dark:text-amber-100 mb-2 italic" data-testid="text-quote">
+            "{todayQuote.quote}"
+          </p>
+          <p className="text-sm text-amber-700 dark:text-amber-300 text-right" data-testid="text-quote-author">
+            - {todayQuote.author}
+          </p>
         </CardContent>
       </Card>
 
