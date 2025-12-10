@@ -1435,7 +1435,7 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`,
   app.post("/api/subjects/bulk", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";
-      const { subjects, schoolLevel, grade, autoFillWeeklyContent } = req.body;
+      const { subjects, schoolLevel, grade, autoFillWeeklyContent, semesterOption } = req.body;
 
       if (!Array.isArray(subjects) || subjects.length === 0) {
         return res.status(400).json({ error: "subjects array is required" });
@@ -1467,7 +1467,11 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`,
 
             if (curriculumContent) {
               let contentCount = 0;
-              for (const semester of curriculumContent.semesters) {
+              const semestersToAdd = semesterOption === "semester1-only" 
+                ? curriculumContent.semesters.filter(s => s.semester.endsWith("-1"))
+                : curriculumContent.semesters;
+              
+              for (const semester of semestersToAdd) {
                 for (const week of semester.weeks) {
                   try {
                     const weeklyContentData = insertWeeklyContentSchema.parse({
