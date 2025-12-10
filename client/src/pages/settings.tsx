@@ -84,8 +84,8 @@ export default function Settings() {
   const [selectedSubjectIds, setSelectedSubjectIds] = useState<Set<string>>(new Set());
   const [addSubjectMode, setAddSubjectMode] = useState<"curriculum" | "manual">("curriculum");
   const [autoFillWeeklyContent, setAutoFillWeeklyContent] = useState(true);
-  const [semesterOption, setSemesterOption] = useState<"semester1-only" | "both-semesters">("both-semesters");
-  const [bulkSemesterOption, setBulkSemesterOption] = useState<"semester1-only" | "both-semesters">("both-semesters");
+  const [semesterOption, setSemesterOption] = useState<"semester1-only" | "semester2-only" | "both-semesters">("both-semesters");
+  const [bulkSemesterOption, setBulkSemesterOption] = useState<"semester1-only" | "semester2-only" | "both-semesters">("both-semesters");
   const [duplicateDialogOpen, setDuplicateDialogOpen] = useState(false);
   const [pendingSubjectData, setPendingSubjectData] = useState<SubjectFormData | null>(null);
   const [existingSubjectId, setExistingSubjectId] = useState<string | null>(null);
@@ -202,6 +202,8 @@ export default function Settings() {
       if (autoFillWeeklyContent && selectedCurriculum) {
         const semestersToAdd = semesterOption === "semester1-only" 
           ? selectedCurriculum.semesters.filter(s => s.semester.endsWith("-1"))
+          : semesterOption === "semester2-only"
+          ? selectedCurriculum.semesters.filter(s => s.semester.endsWith("-2"))
           : selectedCurriculum.semesters;
         
         for (const semesterData of semestersToAdd) {
@@ -228,7 +230,7 @@ export default function Settings() {
       toast({ 
         title: "과목이 추가되었습니다",
         description: autoFillWeeklyContent && selectedCurriculum 
-          ? (semesterOption === "semester1-only" ? "1학기 주차별 학습 내용이 추가되었습니다." : "1학기와 2학기 주차별 학습 내용이 모두 추가되었습니다.")
+          ? (semesterOption === "semester1-only" ? "1학기 주차별 학습 내용이 추가되었습니다." : semesterOption === "semester2-only" ? "2학기 주차별 학습 내용이 추가되었습니다." : "1학기와 2학기 주차별 학습 내용이 모두 추가되었습니다.")
           : undefined
       });
       // Ask about adding to timetable
@@ -249,6 +251,8 @@ export default function Settings() {
       if (autoFillWeeklyContent && selectedCurriculum) {
         const semestersToAdd = semesterOption === "semester1-only" 
           ? selectedCurriculum.semesters.filter(s => s.semester.endsWith("-1"))
+          : semesterOption === "semester2-only"
+          ? selectedCurriculum.semesters.filter(s => s.semester.endsWith("-2"))
           : selectedCurriculum.semesters;
         
         for (const semesterData of semestersToAdd) {
@@ -1157,7 +1161,7 @@ export default function Settings() {
                             <Calendar className="h-4 w-4 text-primary" />
                             <Label className="text-sm font-medium">학기 선택</Label>
                           </div>
-                          <div className="flex gap-3">
+                          <div className="flex gap-3 flex-wrap">
                             <label className="flex items-center gap-2 cursor-pointer">
                               <input
                                 type="radio"
@@ -1169,6 +1173,18 @@ export default function Settings() {
                                 data-testid="radio-semester1-only"
                               />
                               <span className="text-sm">1학기만</span>
+                            </label>
+                            <label className="flex items-center gap-2 cursor-pointer">
+                              <input
+                                type="radio"
+                                name="bulkSemesterOption"
+                                value="semester2-only"
+                                checked={bulkSemesterOption === "semester2-only"}
+                                onChange={() => setBulkSemesterOption("semester2-only")}
+                                className="w-4 h-4"
+                                data-testid="radio-semester2-only"
+                              />
+                              <span className="text-sm">2학기만</span>
                             </label>
                             <label className="flex items-center gap-2 cursor-pointer">
                               <input
@@ -1186,6 +1202,8 @@ export default function Settings() {
                           <p className="text-xs text-muted-foreground">
                             {bulkSemesterOption === "semester1-only" 
                               ? "1학기 내용만 추가됩니다" 
+                              : bulkSemesterOption === "semester2-only"
+                              ? "2학기 내용만 추가됩니다"
                               : "1학기와 2학기 내용이 모두 추가됩니다"}
                           </p>
                         </div>
@@ -1287,7 +1305,7 @@ export default function Settings() {
                                   <Calendar className="h-4 w-4 text-muted-foreground" />
                                   <Label className="text-sm">학기 선택</Label>
                                 </div>
-                                <div className="flex gap-3">
+                                <div className="flex gap-3 flex-wrap">
                                   <label className="flex items-center gap-2 cursor-pointer">
                                     <input
                                       type="radio"
@@ -1299,6 +1317,18 @@ export default function Settings() {
                                       data-testid="radio-manual-semester1-only"
                                     />
                                     <span className="text-sm">1학기만</span>
+                                  </label>
+                                  <label className="flex items-center gap-2 cursor-pointer">
+                                    <input
+                                      type="radio"
+                                      name="semesterOption"
+                                      value="semester2-only"
+                                      checked={semesterOption === "semester2-only"}
+                                      onChange={() => setSemesterOption("semester2-only")}
+                                      className="w-4 h-4"
+                                      data-testid="radio-manual-semester2-only"
+                                    />
+                                    <span className="text-sm">2학기만</span>
                                   </label>
                                   <label className="flex items-center gap-2 cursor-pointer">
                                     <input

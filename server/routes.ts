@@ -1469,6 +1469,8 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`,
               let contentCount = 0;
               const semestersToAdd = semesterOption === "semester1-only" 
                 ? curriculumContent.semesters.filter(s => s.semester.endsWith("-1"))
+                : semesterOption === "semester2-only"
+                ? curriculumContent.semesters.filter(s => s.semester.endsWith("-2"))
                 : curriculumContent.semesters;
               
               for (const semester of semestersToAdd) {
