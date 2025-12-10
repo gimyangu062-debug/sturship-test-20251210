@@ -81,7 +81,7 @@ import {
 } from "@shared/schema";
 import { randomUUID } from "crypto";
 import { db } from "./db";
-import { eq, and, gte, lte, lt, inArray } from "drizzle-orm";
+import { eq, and, or, gte, lte, lt, inArray } from "drizzle-orm";
 
 export type BulkCreateResult = {
   inserted: Student[];
@@ -205,6 +205,8 @@ export interface IStorage {
 
   // Academic Events
   getAcademicEventsByUser(userId: string): Promise<AcademicEvent[]>;
+  getAcademicEventsByUserAndGroup(userId: string, groupId: string | null): Promise<AcademicEvent[]>;
+  getAcademicEventsByGroup(groupId: string): Promise<AcademicEvent[]>;
   createAcademicEvent(event: InsertAcademicEvent): Promise<AcademicEvent>;
   updateAcademicEvent(id: string, data: Partial<AcademicEvent>): Promise<AcademicEvent | undefined>;
   deleteAcademicEvent(id: string): Promise<boolean>;
@@ -829,10 +831,12 @@ export class MemStorage implements IStorage {
 
   // Academic Events (stub implementations)
   async getAcademicEventsByUser(userId: string): Promise<AcademicEvent[]> { return []; }
+  async getAcademicEventsByUserAndGroup(userId: string, groupId: string | null): Promise<AcademicEvent[]> { return []; }
+  async getAcademicEventsByGroup(groupId: string): Promise<AcademicEvent[]> { return []; }
   async createAcademicEvent(event: InsertAcademicEvent): Promise<AcademicEvent> {
     const id = randomUUID();
     const createdAt = new Date().toISOString();
-    return { ...event, id, createdAt, endDate: event.endDate ?? null, description: event.description ?? null };
+    return { ...event, id, createdAt, endDate: event.endDate ?? null, description: event.description ?? null, scope: event.scope ?? "personal", groupId: event.groupId ?? null };
   }
   async updateAcademicEvent(id: string, data: Partial<AcademicEvent>): Promise<AcademicEvent | undefined> { return undefined; }
   async deleteAcademicEvent(id: string): Promise<boolean> { return true; }
@@ -1624,6 +1628,30 @@ export class DbStorage implements IStorage {
   // Academic Events
   async getAcademicEventsByUser(userId: string): Promise<AcademicEvent[]> {
     return await db.select().from(academicEvents).where(eq(academicEvents.userId, userId));
+  }
+
+  async getAcademicEventsByUserAndGroup(userId: string, groupId: string | null): Promise<AcademicEvent[]> {
+    if (!groupId) {
+      return await db.select().from(academicEvents).where(eq(academicEvents.userId, userId));
+    }
+    return await db.select().from(academicEvents).where(
+      or(
+        eq(academicEvents.userId, userId),
+        and(
+          eq(academicEvents.scope, "shared"),
+          eq(academicEvents.groupId, groupId)
+        )
+      )
+    );
+  }
+
+  async getAcademicEventsByGroup(groupId: string): Promise<AcademicEvent[]> {
+    return await db.select().from(academicEvents).where(
+      and(
+        eq(academicEvents.scope, "shared"),
+        eq(academicEvents.groupId, groupId)
+      )
+    );
   }
 
   async createAcademicEvent(event: InsertAcademicEvent): Promise<AcademicEvent> {
