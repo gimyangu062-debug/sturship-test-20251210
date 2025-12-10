@@ -38,6 +38,7 @@ import type { Subject, UserSettings, AcademicEvent } from "@shared/schema";
 import { insertSubjectSchema } from "@shared/schema";
 import { HIGH_SCHOOL_CURRICULUM, searchCurriculum, type CurriculumSubject as HighSchoolCurriculumSubject } from "@/data/high-school-curriculum";
 import { getCurriculumSubjects, searchCurriculumSubjects, type CurriculumSubject, type SchoolLevel } from "@shared/curriculum";
+import { hasWeeklyContent, getAvailableSubjectsWithContent } from "@shared/curriculum-content";
 import { Checkbox } from "@/components/ui/checkbox";
 
 const schoolLevelOptions = [
@@ -313,33 +314,43 @@ export default function Settings() {
     },
   });
 
+  const [bulkAutoFillWeekly, setBulkAutoFillWeekly] = useState(true);
+
   const bulkCreateSubjectsMutation = useMutation({
     mutationFn: async (subjectsToAdd: CurriculumSubject[]) => {
-      const results = [];
-      for (const subject of subjectsToAdd) {
-        const response = await apiRequest("POST", "/api/subjects", {
-          name: subject.name,
-          color: subject.color,
-        });
-        const result = await response.json() as { id: string };
-        results.push(result);
-      }
-      return results;
+      const response = await apiRequest("POST", "/api/subjects/bulk", {
+        subjects: subjectsToAdd.map(s => ({ name: s.name, color: s.color })),
+        schoolLevel,
+        grade,
+        autoFillWeeklyContent: bulkAutoFillWeekly,
+      });
+      return await response.json() as { 
+        subjects: Array<{ id: string }>; 
+        weeklyContentsCreated: Array<{ subjectId: string; count: number }>;
+        message: string;
+      };
     },
-    onSuccess: (results) => {
+    onSuccess: (result) => {
       queryClient.invalidateQueries({ queryKey: ["/api/subjects"] });
       setSubjectDialogOpen(false);
       setSelectedSubjectIds(new Set());
       setCurriculumSearch("");
+      
+      const weeklyCount = result.weeklyContentsCreated.reduce((sum, w) => sum + w.count, 0);
       toast({ 
         title: "과목이 추가되었습니다",
-        description: `${results.length}개의 과목이 추가되었습니다.`
+        description: weeklyCount > 0 
+          ? `${result.subjects.length}개의 과목과 ${weeklyCount}개의 주차별 내용이 추가되었습니다.`
+          : `${result.subjects.length}개의 과목이 추가되었습니다.`
       });
     },
     onError: () => {
       toast({ title: "과목 추가 실패", variant: "destructive" });
     },
   });
+
+  const availableSubjectsWithContent = getAvailableSubjectsWithContent(schoolLevel as SchoolLevel, grade);
+  const hasAnySubjectWithContent = availableSubjectsWithContent.length > 0;
 
   const handleBulkAddSubjects = () => {
     const subjectsToAdd = filteredGradeSubjects.filter(s => 
@@ -1063,9 +1074,17 @@ export default function Settings() {
                                       style={{ backgroundColor: subject.color }} 
                                     />
                                     <span className="font-medium">{subject.name}</span>
-                                    {isExisting && (
-                                      <Badge variant="secondary" className="ml-auto text-xs">추가됨</Badge>
-                                    )}
+                                    <div className="flex gap-1 ml-auto">
+                                      {hasWeeklyContent(schoolLevel as SchoolLevel, grade, subject.name) && (
+                                        <Badge variant="outline" className="text-xs text-primary border-primary">
+                                          <Sparkles className="h-3 w-3 mr-1" />
+                                          주차별 내용
+                                        </Badge>
+                                      )}
+                                      {isExisting && (
+                                        <Badge variant="secondary" className="text-xs">추가됨</Badge>
+                                      )}
+                                    </div>
                                   </div>
                                 );
                               })}
@@ -1096,9 +1115,17 @@ export default function Settings() {
                                           style={{ backgroundColor: subject.color }} 
                                         />
                                         <span className="font-medium">{subject.name}</span>
-                                        {isExisting && (
-                                          <Badge variant="secondary" className="ml-auto text-xs">추가됨</Badge>
-                                        )}
+                                        <div className="flex gap-1 ml-auto">
+                                          {hasWeeklyContent(schoolLevel as SchoolLevel, grade, subject.name) && (
+                                            <Badge variant="outline" className="text-xs text-primary border-primary">
+                                              <Sparkles className="h-3 w-3 mr-1" />
+                                              주차별 내용
+                                            </Badge>
+                                          )}
+                                          {isExisting && (
+                                            <Badge variant="secondary" className="text-xs">추가됨</Badge>
+                                          )}
+                                        </div>
                                       </div>
                                     );
                                   })}
@@ -1113,6 +1140,25 @@ export default function Settings() {
                             )}
                           </ScrollArea>
                         </div>
+
+                        {hasAnySubjectWithContent && (
+                          <div className="p-3 border rounded-lg bg-muted/50">
+                            <div className="flex items-center justify-between">
+                              <div className="flex items-center gap-2">
+                                <Sparkles className="h-4 w-4 text-primary" />
+                                <Label className="text-sm">주차별 학습 내용 자동 채우기</Label>
+                              </div>
+                              <Switch
+                                checked={bulkAutoFillWeekly}
+                                onCheckedChange={setBulkAutoFillWeekly}
+                                data-testid="switch-bulk-auto-fill"
+                              />
+                            </div>
+                            <p className="text-xs text-muted-foreground mt-1">
+                              {availableSubjectsWithContent.length}개 과목에 주차별 내용이 준비되어 있습니다: {availableSubjectsWithContent.slice(0, 3).join(", ")}{availableSubjectsWithContent.length > 3 ? ` 외 ${availableSubjectsWithContent.length - 3}개` : ""}
+                            </p>
+                          </div>
+                        )}
 
                         <Button 
                           onClick={handleBulkAddSubjects} 
@@ -1129,6 +1175,7 @@ export default function Settings() {
                             <>
                               <Plus className="h-4 w-4 mr-2" />
                               {selectedSubjectIds.size}개 과목 추가
+                              {bulkAutoFillWeekly && hasAnySubjectWithContent && " (주차별 내용 포함)"}
                             </>
                           )}
                         </Button>

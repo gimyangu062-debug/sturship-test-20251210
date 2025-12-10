@@ -19,6 +19,7 @@ import {
   insertAcademicEventSchema,
 } from "@shared/schema";
 import { getTimetableTemplate, dayNames } from "./data/timetableTemplates";
+import { getSubjectCurriculumContent, type SchoolLevel } from "@shared/curriculum-content";
 import { google } from "googleapis";
 import { randomBytes } from "crypto";
 import OpenAI from "openai";
@@ -1428,6 +1429,86 @@ JSON 배열만 반환하고 다른 텍스트는 포함하지 마세요.`,
       res.status(201).json(subject);
     } catch (error) {
       res.status(400).json({ error: "Invalid request data" });
+    }
+  });
+
+  app.post("/api/subjects/bulk", async (req, res) => {
+    try {
+      const userId = req.session.userId || "guest-user";
+      const { subjects, schoolLevel, grade, autoFillWeeklyContent } = req.body;
+
+      if (!Array.isArray(subjects) || subjects.length === 0) {
+        return res.status(400).json({ error: "subjects array is required" });
+      }
+
+      const createdSubjects: Array<{ id: string; name: string; color: string }> = [];
+      const weeklyContentsCreated: { subjectId: string; count: number }[] = [];
+      const errors: { subjectName: string; error: string }[] = [];
+
+      for (const subjectData of subjects) {
+        try {
+          const validated = insertSubjectSchema.parse({
+            ...subjectData,
+            userId: userId,
+          });
+          const subject = await storage.createSubject(validated);
+          createdSubjects.push({
+            id: subject.id,
+            name: subject.name,
+            color: subject.color || "#3b82f6",
+          });
+
+          if (autoFillWeeklyContent && schoolLevel && grade) {
+            const curriculumContent = getSubjectCurriculumContent(
+              schoolLevel as SchoolLevel,
+              grade,
+              subject.name
+            );
+
+            if (curriculumContent) {
+              let contentCount = 0;
+              for (const semester of curriculumContent.semesters) {
+                for (const week of semester.weeks) {
+                  try {
+                    const weeklyContentData = insertWeeklyContentSchema.parse({
+                      subjectId: subject.id,
+                      semester: semester.semester,
+                      week: week.week,
+                      title: week.title,
+                      content: week.content,
+                      objectives: week.objectives,
+                      resources: week.resources,
+                    });
+                    await storage.createWeeklyContent(weeklyContentData);
+                    contentCount++;
+                  } catch (weekError) {
+                    console.error(`Error creating weekly content for ${subject.name} week ${week.week}:`, weekError);
+                  }
+                }
+              }
+              if (contentCount > 0) {
+                weeklyContentsCreated.push({ subjectId: subject.id, count: contentCount });
+              }
+            }
+          }
+        } catch (subjectError) {
+          console.error(`Error creating subject ${subjectData.name}:`, subjectError);
+          errors.push({ 
+            subjectName: subjectData.name || "unknown", 
+            error: subjectError instanceof Error ? subjectError.message : "Unknown error" 
+          });
+        }
+      }
+
+      res.status(201).json({
+        subjects: createdSubjects,
+        weeklyContentsCreated,
+        errors,
+        message: `${createdSubjects.length}개 과목 생성 완료${errors.length > 0 ? `, ${errors.length}개 실패` : ""}`,
+      });
+    } catch (error) {
+      console.error("Error in bulk create subjects:", error);
+      res.status(400).json({ error: "Failed to create subjects" });
     }
   });
 
