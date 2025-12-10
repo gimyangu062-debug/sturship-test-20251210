@@ -3,7 +3,8 @@ import { Card, CardDescription, CardHeader, CardTitle, CardContent } from "@/com
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ClipboardList, Lightbulb, Brain, LogIn, LogOut, Sparkles, Wand2, Calendar, Clock, CheckCircle2, Circle, AlertCircle, RefreshCw, Loader2, Edit3, X, Search } from "lucide-react";
+import { ClipboardList, Lightbulb, Brain, LogIn, LogOut, Sparkles, Wand2, Calendar, Clock, CheckCircle2, Circle, AlertCircle, RefreshCw, Loader2, Edit3, X, Search, Timer, Trash2 } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
@@ -51,6 +52,24 @@ type StudyTodo = {
   dueDate: string | null;
   priority: string;
   isCompleted: number;
+};
+
+type TimeBlock = {
+  id: string;
+  blockDate: string;
+  startTime: string;
+  endTime: string;
+  title: string;
+  subjectId: string | null;
+  mission: string | null;
+  isCompleted: number;
+  isBuffer: number;
+  completedAmount: string | null;
+  focusLevel: number | null;
+  nextSteps: string | null;
+  strategyType: string | null;
+  strategyLevel: number | null;
+  learningStyleType: string | null;
 };
 
 type UserTestResult = {
@@ -114,6 +133,38 @@ export default function Home() {
 
   const { data: todos = [] } = useQuery<StudyTodo[]>({
     queryKey: ["/api/study-todos"],
+  });
+
+  const today = new Date().toISOString().split('T')[0];
+  
+  const { data: timeBlocks = [], isLoading: blocksLoading } = useQuery<TimeBlock[]>({
+    queryKey: ["/api/time-blocks", today],
+    queryFn: async () => {
+      const res = await fetch(`/api/time-blocks/${today}`);
+      if (!res.ok) return [];
+      return res.json();
+    },
+  });
+
+  const sortedBlocks = useMemo(() => {
+    return [...timeBlocks].sort((a, b) => a.startTime.localeCompare(b.startTime));
+  }, [timeBlocks]);
+
+  const deleteTimeBlockMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("DELETE", `/api/time-blocks/${id}`, {});
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/time-blocks", today] });
+      toast({ title: "시간 블록이 삭제되었습니다" });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "삭제 실패",
+        description: error.message || "시간 블록 삭제에 실패했습니다",
+        variant: "destructive",
+      });
+    },
   });
 
   const logoutMutation = useMutation({
@@ -445,6 +496,84 @@ export default function Home() {
           )}
         </div>
       </div>
+
+      <Card data-testid="card-daily-plan">
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <Timer className="h-5 w-5 text-primary" />
+            <CardTitle className="text-lg">일일 계획</CardTitle>
+          </div>
+          <CardDescription>오늘의 시간 블록 (예: 20:00-21:00 수학: 내신 프린트 p.10~15)</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {blocksLoading ? (
+            <p className="text-muted-foreground text-center py-4">로딩 중...</p>
+          ) : sortedBlocks.length === 0 ? (
+            <div className="text-center py-8">
+              <p className="text-muted-foreground">등록된 시간 블록이 없습니다</p>
+              <Link href="/planner">
+                <Button variant="outline" className="mt-4" data-testid="button-go-to-planner">
+                  플래너에서 시간 블록 추가하기
+                </Button>
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {sortedBlocks.map((block) => {
+                const subject = subjects.find(s => s.id === block.subjectId);
+                return (
+                  <div
+                    key={block.id}
+                    className={`p-4 border rounded-lg ${block.isCompleted ? "bg-green-50 dark:bg-green-900/20 border-green-200 dark:border-green-800" : ""} ${block.isBuffer ? "bg-amber-50 dark:bg-amber-900/20 border-amber-200 dark:border-amber-800" : ""}`}
+                    data-testid={`timeblock-home-${block.id}`}
+                  >
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-sm text-muted-foreground">
+                            {block.startTime} - {block.endTime}
+                          </span>
+                          {subject && subject.color && (
+                            <Badge variant="secondary" style={{ backgroundColor: subject.color + "20", color: subject.color }}>
+                              {subject.name}
+                            </Badge>
+                          )}
+                          {block.isBuffer ? (
+                            <Badge variant="outline" className="text-amber-600 border-amber-400">버퍼</Badge>
+                          ) : null}
+                          {block.isCompleted ? (
+                            <CheckCircle2 className="h-4 w-4 text-green-500" />
+                          ) : null}
+                        </div>
+                        <p className="font-medium mt-1">{block.title}</p>
+                        {block.mission && (
+                          <p className="text-sm text-muted-foreground mt-1">미션: {block.mission}</p>
+                        )}
+                        {block.isCompleted && block.completedAmount && (
+                          <div className="mt-2 text-sm space-y-1">
+                            <p className="text-green-600 dark:text-green-400">실제 분량: {block.completedAmount}</p>
+                            {block.focusLevel && <p>집중도: {"⭐".repeat(block.focusLevel)}</p>}
+                            {block.nextSteps && <p className="text-muted-foreground">다음 할 일: {block.nextSteps}</p>}
+                          </div>
+                        )}
+                      </div>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        onClick={() => deleteTimeBlockMutation.mutate(block.id)}
+                        disabled={deleteTimeBlockMutation.isPending}
+                        data-testid={`button-delete-block-home-${block.id}`}
+                      >
+                        <Trash2 className="h-4 w-4 text-destructive" />
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <Link href="/integrated-test">
         <Card className="bg-gradient-to-r from-blue-50 to-purple-50 dark:from-blue-950 dark:to-purple-950 border-primary hover-elevate" data-testid="card-integrated-test">
