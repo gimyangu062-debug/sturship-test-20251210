@@ -311,10 +311,18 @@ export default function MyPage() {
 
       {/* 테스트 결과 섹션 */}
       <div className="space-y-4">
-        <h2 className="text-2xl font-semibold flex items-center gap-2">
-          <Brain className="h-6 w-6" />
-          테스트 결과
-        </h2>
+        <div className="flex items-center justify-between">
+          <h2 className="text-2xl font-semibold flex items-center gap-2">
+            <Brain className="h-6 w-6" />
+            테스트 결과
+          </h2>
+          <Link href="/integrated-test">
+            <Button data-testid="button-retake-all">
+              <RotateCcw className="h-4 w-4 mr-2" />
+              전체 다시 테스트
+            </Button>
+          </Link>
+        </div>
         {testResultLoading ? (
           <Card>
             <CardContent className="p-6">
