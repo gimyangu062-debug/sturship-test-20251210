@@ -1,10 +1,12 @@
 import { useQuery } from "@tanstack/react-query";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
-import { BookOpen, Brain, Sparkles, Calendar, ClipboardList, Clock, GraduationCap, CheckCircle2, Circle, TrendingUp, Lightbulb, Heart, Target, Flame, Eye, Ear, Hand, BookMarked } from "lucide-react";
+import { BookOpen, Brain, Sparkles, Calendar, ClipboardList, Clock, GraduationCap, CheckCircle2, Circle, TrendingUp, Lightbulb, Heart, Target, Flame, Eye, Ear, Hand, BookMarked, RotateCcw } from "lucide-react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Link } from "wouter";
 import { animalTypes, animalTypes2 } from "@shared/schema";
 import { 
   STRATEGY_LEVELS, 
@@ -327,12 +329,20 @@ export default function MyPage() {
               return animalInfo ? (
                 <Card data-testid="card-test-result-animal1">
                   <CardHeader>
-                    <div className="flex items-center gap-3">
-                      <span className="text-4xl">{animalInfo.emoji}</span>
-                      <div>
-                        <CardTitle className="text-xl">동물 유형 테스트 1</CardTitle>
-                        <CardDescription className="mt-1">{animalInfo.description}</CardDescription>
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-3">
+                        <span className="text-4xl">{animalInfo.emoji}</span>
+                        <div>
+                          <CardTitle className="text-xl">동물 유형 테스트 1</CardTitle>
+                          <CardDescription className="mt-1">{animalInfo.description}</CardDescription>
+                        </div>
                       </div>
+                      <Link href="/test1">
+                        <Button variant="outline" size="sm" data-testid="button-retake-animal1">
+                          <RotateCcw className="h-4 w-4 mr-1" />
+                          다시 테스트
+                        </Button>
+                      </Link>
                     </div>
                   </CardHeader>
                   <CardContent>
@@ -375,16 +385,24 @@ export default function MyPage() {
               return animalInfo ? (
                 <Card data-testid="card-test-result-animal2">
                   <CardHeader>
-                    <div className="flex items-start gap-4">
-                      <span className="text-5xl">{animalInfo.emoji}</span>
-                      <div className="flex-1">
-                        <div className="flex items-center gap-3 flex-wrap mb-2">
-                          <CardTitle className="text-xl">동물 유형 테스트 2</CardTitle>
-                          <Badge variant="default" data-testid="badge-animal2-type">{animalInfo.type}</Badge>
-                          <Badge variant="secondary" data-testid="badge-animal2-profession">{animalInfo.profession}</Badge>
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="flex items-start gap-4">
+                        <span className="text-5xl">{animalInfo.emoji}</span>
+                        <div className="flex-1">
+                          <div className="flex items-center gap-3 flex-wrap mb-2">
+                            <CardTitle className="text-xl">동물 유형 테스트 2</CardTitle>
+                            <Badge variant="default" data-testid="badge-animal2-type">{animalInfo.type}</Badge>
+                            <Badge variant="secondary" data-testid="badge-animal2-profession">{animalInfo.profession}</Badge>
+                          </div>
+                          <CardDescription className="text-base">{animalInfo.description}</CardDescription>
                         </div>
-                        <CardDescription className="text-base">{animalInfo.description}</CardDescription>
                       </div>
+                      <Link href="/test2">
+                        <Button variant="outline" size="sm" data-testid="button-retake-animal2">
+                          <RotateCcw className="h-4 w-4 mr-1" />
+                          다시 테스트
+                        </Button>
+                      </Link>
                     </div>
                   </CardHeader>
                   <CardContent>
@@ -448,8 +466,18 @@ export default function MyPage() {
               return styleInfo ? (
                 <Card data-testid="card-test-result-learning">
                   <CardHeader>
-                    <CardTitle className="text-xl">{styleInfo.name}</CardTitle>
-                    <CardDescription className="text-base">{styleInfo.description}</CardDescription>
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <CardTitle className="text-xl">{styleInfo.name}</CardTitle>
+                        <CardDescription className="text-base">{styleInfo.description}</CardDescription>
+                      </div>
+                      <Link href="/learning-test">
+                        <Button variant="outline" size="sm" data-testid="button-retake-learning">
+                          <RotateCcw className="h-4 w-4 mr-1" />
+                          다시 테스트
+                        </Button>
+                      </Link>
+                    </div>
                   </CardHeader>
                   <CardContent className="space-y-4">
                     {(testResult.visualScore !== null || testResult.auditoryScore !== null || 
@@ -500,8 +528,18 @@ export default function MyPage() {
             {testResult.mbtiType && (
               <Card data-testid="card-test-result-mbti">
                 <CardHeader>
-                  <CardTitle className="text-xl">MBTI: {testResult.mbtiType}</CardTitle>
-                  <CardDescription>나의 성격 유형별 학습 전략</CardDescription>
+                  <div className="flex items-start justify-between">
+                    <div>
+                      <CardTitle className="text-xl">MBTI: {testResult.mbtiType}</CardTitle>
+                      <CardDescription>나의 성격 유형별 학습 전략</CardDescription>
+                    </div>
+                    <Link href="/mbti-test">
+                      <Button variant="outline" size="sm" data-testid="button-retake-mbti">
+                        <RotateCcw className="h-4 w-4 mr-1" />
+                        다시 테스트
+                      </Button>
+                    </Link>
+                  </div>
                 </CardHeader>
                 <CardContent>
                   <Accordion type="single" collapsible className="w-full">
