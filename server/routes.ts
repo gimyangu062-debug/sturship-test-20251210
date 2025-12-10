@@ -433,7 +433,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.get("/api/calendar-tasks", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";
-      const { date, month } = req.query;
+      const { date, month, includeShared } = req.query;
+      
+      // Calculate groupId if includeShared is requested
+      let groupId: string | null = null;
+      if (includeShared === "true") {
+        const settings = await storage.getUserSettings(userId);
+        if (settings?.schoolName && settings?.grade && settings?.className) {
+          groupId = `${settings.schoolName}-${settings.grade}-${settings.className}`;
+        }
+      }
 
       if (date && typeof date === "string") {
         // Validate date format (YYYY-MM-DD)
@@ -453,6 +462,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
             .status(400)
             .json({ error: "Invalid month format. Expected YYYY-MM" });
         }
+        if (includeShared === "true") {
+          const tasks = await storage.getCalendarTasksByUserAndMonthWithGroup(
+            userId,
+            month,
+            groupId,
+          );
+          return res.json(tasks);
+        }
         const tasks = await storage.getCalendarTasksByUserAndMonth(
           userId,
           month,
@@ -460,6 +477,11 @@ export async function registerRoutes(app: Express): Promise<Server> {
         return res.json(tasks);
       }
 
+      if (includeShared === "true") {
+        const tasks = await storage.getCalendarTasksByUserAndGroup(userId, groupId);
+        return res.json(tasks);
+      }
+      
       const tasks = await storage.getCalendarTasksByUser(userId);
       res.json(tasks);
     } catch (error) {
@@ -470,9 +492,22 @@ export async function registerRoutes(app: Express): Promise<Server> {
   app.post("/api/calendar-tasks", async (req, res) => {
     try {
       const userId = req.session.userId || "guest-user";
+      const { scope } = req.body;
+      
+      // Calculate groupId if scope is shared
+      let groupId: string | null = null;
+      if (scope === "shared") {
+        const settings = await storage.getUserSettings(userId);
+        if (settings?.schoolName && settings?.grade && settings?.className) {
+          groupId = `${settings.schoolName}-${settings.grade}-${settings.className}`;
+        }
+      }
+      
       const validated = insertCalendarTaskSchema.parse({
         ...req.body,
         userId: userId,
+        scope: scope || "personal",
+        groupId: groupId,
       });
       const task = await storage.createCalendarTask(validated);
 
