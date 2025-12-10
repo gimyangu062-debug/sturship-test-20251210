@@ -706,7 +706,12 @@ export function getSubjectCurriculumContent(level: SchoolLevel, grade: number, s
 }
 
 export function hasWeeklyContent(level: SchoolLevel, grade: number, subjectName: string): boolean {
-  return true;
+  try {
+    const content = getSubjectCurriculumContent(level, grade, subjectName);
+    return !!content && content.semesters.length > 0 && content.semesters[0].weeks.length > 0;
+  } catch {
+    return false;
+  }
 }
 
 export function getAvailableSubjectsWithContent(level: SchoolLevel, grade: number): string[] {
