@@ -351,34 +351,6 @@ export default function LearningStrategies() {
                             </ul>
                           </AccordionContent>
                         </AccordionItem>
-
-                        <AccordionItem value="teacher">
-                          <AccordionTrigger data-testid={`accordion-teacher-${strategy.id}-${level.level}`}>
-                            <div className="flex items-center gap-2">
-                              <span className="font-semibold">교사용 가이드</span>
-                              <Badge variant="outline" className="text-xs">
-                                {level.teacherGuide.length}개 항목
-                              </Badge>
-                            </div>
-                          </AccordionTrigger>
-                          <AccordionContent>
-                            <ul className="space-y-2 mt-2">
-                              {level.teacherGuide.map((item, itemIdx) => (
-                                <li
-                                  key={itemIdx}
-                                  className={`text-sm leading-relaxed ${
-                                    item.startsWith("·") || item.startsWith("  -")
-                                      ? "ml-4 text-muted-foreground"
-                                      : "font-medium"
-                                  }`}
-                                  data-testid={`teacher-guide-${strategy.id}-${level.level}-${itemIdx}`}
-                                >
-                                  {item}
-                                </li>
-                              ))}
-                            </ul>
-                          </AccordionContent>
-                        </AccordionItem>
                       </Accordion>
                     </CardContent>
                   </Card>
