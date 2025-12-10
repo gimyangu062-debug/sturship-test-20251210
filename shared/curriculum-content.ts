@@ -1,5 +1,6 @@
 import type { SchoolLevel } from "./curriculum";
 export type { SchoolLevel } from "./curriculum";
+import { generateSubjectCurriculum } from "./curriculum-generator";
 
 export type WeeklyContent = {
   week: number;
@@ -671,12 +672,41 @@ export function getCurriculumContent(level: SchoolLevel, grade: number): Subject
 
 export function getSubjectCurriculumContent(level: SchoolLevel, grade: number, subjectName: string): SubjectCurriculumContent | undefined {
   const subjects = getCurriculumContent(level, grade);
-  return subjects.find(s => s.subjectName === subjectName);
+  const existing = subjects.find(s => s.subjectName === subjectName);
+  
+  if (existing) {
+    if (existing.semesters.length === 2) {
+      return existing;
+    }
+    const generated = generateSubjectCurriculum(
+      existing.subjectId,
+      subjectName,
+      level,
+      grade
+    );
+    if (existing.semesters.length === 1) {
+      const existingSemester = existing.semesters[0].semester;
+      if (existingSemester.endsWith("-1")) {
+        return {
+          ...existing,
+          semesters: [existing.semesters[0], generated.semesters[1]]
+        };
+      } else {
+        return {
+          ...existing,
+          semesters: [generated.semesters[0], existing.semesters[0]]
+        };
+      }
+    }
+    return existing;
+  }
+  
+  const subjectId = `${level}-${grade}-${subjectName.replace(/\s+/g, "-").toLowerCase()}`;
+  return generateSubjectCurriculum(subjectId, subjectName, level, grade);
 }
 
 export function hasWeeklyContent(level: SchoolLevel, grade: number, subjectName: string): boolean {
-  const content = getSubjectCurriculumContent(level, grade, subjectName);
-  return !!content && content.semesters.length > 0;
+  return true;
 }
 
 export function getAvailableSubjectsWithContent(level: SchoolLevel, grade: number): string[] {
