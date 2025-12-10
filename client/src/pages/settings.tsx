@@ -461,7 +461,7 @@ export default function Settings() {
       queryClient.invalidateQueries({ queryKey: ["/api/academic-events", { includeShared: true }] });
       eventForm.reset();
       setEventDialogOpen(false);
-      toast({ title: "학사일정이 추가되었습니다" });
+      toast({ title: "정보가 추가되었습니다" });
     },
   });
 
@@ -472,7 +472,7 @@ export default function Settings() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["/api/academic-events", { includeShared: true }] });
       setDeleteEventId(null);
-      toast({ title: "학사일정이 삭제되었습니다" });
+      toast({ title: "정보가 삭제되었습니다" });
     },
   });
 
@@ -603,7 +603,7 @@ export default function Settings() {
           </TabsTrigger>
           <TabsTrigger value="calendar" data-testid="tab-calendar">
             <CalendarDays className="h-4 w-4 mr-2" />
-            학사일정
+            정보 공유
           </TabsTrigger>
           <TabsTrigger value="subjects" data-testid="tab-subjects">
             <BookOpen className="h-4 w-4 mr-2" />
@@ -738,7 +738,7 @@ export default function Settings() {
                     data-testid="input-class-name"
                   />
                   <p className="text-xs text-muted-foreground">
-                    같은 학교/학년/반 학생과 학사일정을 공유할 수 있습니다
+                    같은 학교/학년/반 학생과 정보를 공유할 수 있습니다
                   </p>
                 </div>
               </div>
@@ -762,10 +762,10 @@ export default function Settings() {
                 <div>
                   <CardTitle className="flex items-center gap-2">
                     <Calendar className="h-5 w-5" />
-                    학사일정 관리
+                    정보 공유
                   </CardTitle>
                   <CardDescription>
-                    중요한 학사일정을 등록하여 학습 계획에 반영하세요
+                    학사일정, 시험, 수행평가, 과제 등을 같은 반 학생과 공유하세요
                   </CardDescription>
                 </div>
                 <div className="flex items-center gap-2">
@@ -801,8 +801,8 @@ export default function Settings() {
                     </DialogTrigger>
                   <DialogContent>
                     <DialogHeader>
-                      <DialogTitle>학사일정 추가</DialogTitle>
-                      <DialogDescription>새로운 학사일정을 등록하세요</DialogDescription>
+                      <DialogTitle>정보 추가</DialogTitle>
+                      <DialogDescription>학사일정, 시험, 수행평가, 과제 등을 등록하세요</DialogDescription>
                     </DialogHeader>
                     <Form {...eventForm}>
                       <form onSubmit={eventForm.handleSubmit((data) => createEventMutation.mutate(data))} className="space-y-4">
@@ -921,7 +921,7 @@ export default function Settings() {
             <CardContent>
               {academicEvents.length === 0 ? (
                 <div className="text-center py-8 text-muted-foreground">
-                  등록된 학사일정이 없습니다
+                  등록된 정보가 없습니다
                 </div>
               ) : (
                 <ScrollArea className="h-[400px]">
@@ -1669,9 +1669,9 @@ export default function Settings() {
       <AlertDialog open={!!deleteEventId} onOpenChange={() => setDeleteEventId(null)}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>학사일정 삭제</AlertDialogTitle>
+            <AlertDialogTitle>정보 삭제</AlertDialogTitle>
             <AlertDialogDescription>
-              이 학사일정을 삭제하시겠습니까?
+              이 정보를 삭제하시겠습니까?
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

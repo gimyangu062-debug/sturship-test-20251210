@@ -75,11 +75,11 @@ export default function CalendarPage() {
     },
   });
 
-  // 월별 태스크 가져오기
+  // 월별 태스크 가져오기 (공유된 일정 포함)
   const { data: monthTasks = [], isLoading } = useQuery<CalendarTask[]>({
-    queryKey: ["/api/calendar-tasks", yearMonth],
+    queryKey: ["/api/calendar-tasks", yearMonth, { includeShared: true }],
     queryFn: async () => {
-      const res = await fetch(`/api/calendar-tasks?month=${yearMonth}`, {
+      const res = await fetch(`/api/calendar-tasks?month=${yearMonth}&includeShared=true`, {
         credentials: "include",
       });
       if (!res.ok) {
@@ -143,6 +143,7 @@ export default function CalendarPage() {
       description: "",
       dueDate: selectedDate ? format(selectedDate, "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd"),
       isDday: 0,
+      scope: "personal",
     },
   });
 
@@ -151,9 +152,9 @@ export default function CalendarPage() {
       return await apiRequest("POST", "/api/calendar-tasks", data);
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/calendar-tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/calendar-tasks", yearMonth, { includeShared: true }] });
       toast({
-        title: "기한이 추가되었습니다",
+        title: "일정이 추가되었습니다",
         description: "새로운 일정이 성공적으로 추가되었습니다.",
       });
       setIsAddDialogOpen(false);
@@ -161,6 +162,7 @@ export default function CalendarPage() {
         title: "",
         description: "",
         dueDate: selectedDate ? format(selectedDate, "yyyy-MM-dd") : format(new Date(), "yyyy-MM-dd"),
+        scope: "personal",
       });
     },
     onError: () => {
@@ -417,6 +419,33 @@ export default function CalendarPage() {
                   )}
                 />
 
+                <FormField
+                  control={form.control}
+                  name="scope"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>공유 설정</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value || "personal"}>
+                        <FormControl>
+                          <SelectTrigger data-testid="select-scope">
+                            <SelectValue placeholder="공유 범위 선택" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="personal">개인 일정</SelectItem>
+                          <SelectItem value="shared">반 공유 일정</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-muted-foreground">
+                        {field.value === "shared" 
+                          ? "같은 학교/학년/반 학생과 공유됩니다" 
+                          : "나만 볼 수 있는 개인 일정입니다"}
+                      </p>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
                 <div className="flex justify-end gap-2">
                   <Button
                     type="button"
@@ -613,7 +642,14 @@ export default function CalendarPage() {
                         <CardContent className="pt-4">
                           <div className="flex items-start justify-between">
                             <div className="flex-1">
-                              <h3 className="font-semibold text-base mb-1">{task.title}</h3>
+                              <div className="flex items-center gap-2 mb-1">
+                                <h3 className="font-semibold text-base">{task.title}</h3>
+                                {task.scope === "shared" ? (
+                                  <Badge variant="outline" className="text-xs">반 공유</Badge>
+                                ) : (
+                                  <Badge variant="secondary" className="text-xs">개인</Badge>
+                                )}
+                              </div>
                               {task.description && (
                                 <p className="text-sm text-muted-foreground">{task.description}</p>
                               )}
