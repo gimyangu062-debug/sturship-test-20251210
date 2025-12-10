@@ -3,7 +3,7 @@ import { Card, CardDescription, CardHeader, CardTitle, CardContent } from "@/com
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Checkbox } from "@/components/ui/checkbox";
-import { ClipboardList, Lightbulb, Brain, LogIn, LogOut, Sparkles, Wand2, Calendar, Clock, CheckCircle2, Circle, AlertCircle, RefreshCw, Loader2, Edit3, X, Search, Timer, Trash2 } from "lucide-react";
+import { ClipboardList, Lightbulb, Brain, LogIn, LogOut, Sparkles, Wand2, Calendar, Clock, CheckCircle2, Circle, AlertCircle, RefreshCw, Loader2, Edit3, X, Search, Timer, Trash2, Quote } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { queryClient, apiRequest } from "@/lib/queryClient";
@@ -118,6 +118,29 @@ const schoolLevelOptions = [
   { value: "high", label: "고등학교", grades: [1, 2, 3] },
 ];
 
+const studyQuotes = [
+  { quote: "배움에는 왕도가 없다.", author: "유클리드" },
+  { quote: "천 리 길도 한 걸음부터.", author: "노자" },
+  { quote: "오늘 걷지 않으면 내일은 뛰어야 한다.", author: "한국 속담" },
+  { quote: "공부의 끝은 인격의 완성이다.", author: "정약용" },
+  { quote: "나는 배우는 것을 멈추지 않을 것이다.", author: "미켈란젤로" },
+  { quote: "지식은 힘이다.", author: "프랜시스 베이컨" },
+  { quote: "교육은 미래를 위한 가장 강력한 무기이다.", author: "넬슨 만델라" },
+  { quote: "배움은 끝이 없다.", author: "공자" },
+  { quote: "실패는 성공의 어머니다.", author: "토마스 에디슨" },
+  { quote: "노력 없이 얻어지는 것은 없다.", author: "벤저민 프랭클린" },
+  { quote: "오늘 할 수 있는 일을 내일로 미루지 마라.", author: "벤저민 프랭클린" },
+  { quote: "반복 학습은 기억의 어머니다.", author: "토마스 풀러" },
+  { quote: "스스로 할 수 있다고 믿는 자만이 해낼 수 있다.", author: "버질" },
+  { quote: "꿈을 가지되, 꿈만 꾸지는 말아라.", author: "앤드류 카네기" },
+  { quote: "작은 걸음도 꾸준하면 멀리 간다.", author: "한국 속담" },
+  { quote: "포기하지 않으면 실패는 없다.", author: "닐 암스트롱" },
+  { quote: "지금 자는 사람은 꿈을 꾸지만, 지금 공부하는 사람은 꿈을 이룬다.", author: "하버드 도서관 명언" },
+  { quote: "매일 조금씩 나아지면 결국 큰 변화가 일어난다.", author: "존 우든" },
+  { quote: "독서는 마음의 양식이다.", author: "키케로" },
+  { quote: "아는 것이 힘이다. 그러나 실천이 더 큰 힘이다.", author: "괴테" },
+];
+
 export default function Home() {
   const { toast } = useToast();
   const [schoolLevel, setSchoolLevel] = useState("high");
@@ -134,6 +157,13 @@ export default function Home() {
 
   const selectedSchoolOption = schoolLevelOptions.find(opt => opt.value === schoolLevel);
   const availableGrades = selectedSchoolOption?.grades || [1, 2, 3];
+
+  const todayQuote = useMemo(() => {
+    const todayDate = new Date().toISOString().split('T')[0];
+    const seed = todayDate.split('-').reduce((a, b) => a + parseInt(b), 0);
+    const index = seed % studyQuotes.length;
+    return studyQuotes[index];
+  }, []);
 
   const { data: userData } = useQuery<UserData>({
     queryKey: ["/api/user/me"],
@@ -559,6 +589,22 @@ export default function Home() {
           )}
         </div>
       </div>
+
+      <Card className="bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-950 dark:to-orange-950 border-amber-200 dark:border-amber-800" data-testid="card-daily-quote">
+        <CardContent className="py-6">
+          <div className="flex items-start gap-4">
+            <Quote className="h-8 w-8 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-1" />
+            <div className="flex-1">
+              <p className="text-lg font-medium text-amber-900 dark:text-amber-100 mb-2" data-testid="text-quote">
+                "{todayQuote.quote}"
+              </p>
+              <p className="text-sm text-amber-700 dark:text-amber-300" data-testid="text-quote-author">
+                - {todayQuote.author}
+              </p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card data-testid="card-daily-plan">
         <CardHeader>
