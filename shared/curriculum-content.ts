@@ -434,8 +434,175 @@ const HIGH_1_CONTENT: SubjectCurriculumContent[] = [
   }
 ];
 
+const ELEMENTARY_4_CONTENT: SubjectCurriculumContent[] = [
+  {
+    subjectId: "elem-4-korean",
+    subjectName: "국어",
+    semesters: [
+      {
+        semester: "2025-1",
+        weeks: [
+          { week: 1, title: "생각과 느낌을 나누어요", content: "시나 이야기를 읽고 생각과 느낌을 나눕니다.", objectives: "문학 감상 능력", resources: "교과서 1단원, 시 자료" },
+          { week: 2, title: "내용을 간추려요", content: "글의 중심 내용을 간추리는 방법을 익힙니다.", objectives: "요약 능력 향상", resources: "교과서 1단원, 활동지" },
+          { week: 3, title: "회의를 해요", content: "회의의 절차와 방법을 익힙니다.", objectives: "의사소통 능력", resources: "교과서 2단원, 회의 자료" },
+          { week: 4, title: "짜임새 있게 말해요", content: "조리 있게 말하는 방법을 연습합니다.", objectives: "발표 능력", resources: "교과서 2단원, 발표 평가표" },
+          { week: 5, title: "내 생각을 펼쳐요", content: "자신의 의견을 글로 표현합니다.", objectives: "의견 글쓰기", resources: "교과서 3단원, 예시문" },
+          { week: 6, title: "낱말의 뜻을 알아요", content: "낱말의 뜻과 관계를 파악합니다.", objectives: "어휘력 향상", resources: "교과서 3단원, 국어사전" },
+          { week: 7, title: "중간 정리", content: "1~6주차 내용을 복습합니다.", objectives: "학습 내용 점검", resources: "복습 문제, 학습지" },
+          { week: 8, title: "이야기 속 세상", content: "이야기를 읽고 인물의 마음을 이해합니다.", objectives: "공감 능력", resources: "교과서 4단원, 동화책" },
+          { week: 9, title: "글 고쳐 쓰기", content: "글을 고쳐 쓰는 방법을 익힙니다.", objectives: "퇴고 능력", resources: "교과서 4단원, 첨삭 가이드" },
+          { week: 10, title: "매체로 의사소통해요", content: "다양한 매체를 활용한 의사소통을 익힙니다.", objectives: "매체 활용 능력", resources: "교과서 5단원, 매체 자료" },
+          { week: 11, title: "사실과 의견 구별하기", content: "글에서 사실과 의견을 구별합니다.", objectives: "비판적 읽기", resources: "교과서 5단원, 신문 기사" },
+          { week: 12, title: "인상 깊었던 일 쓰기", content: "인상 깊었던 경험을 글로 씁니다.", objectives: "경험 글쓰기", resources: "교과서 6단원, 글쓰기 양식" },
+          { week: 13, title: "마무리 활동", content: "1학기 학습 내용을 정리합니다.", objectives: "학습 내용 종합", resources: "정리 노트, 퀴즈" },
+          { week: 14, title: "발표회", content: "1학기 학습 결과를 발표합니다.", objectives: "성취감 경험", resources: "발표 자료" }
+        ]
+      },
+      {
+        semester: "2025-2",
+        weeks: [
+          { week: 1, title: "이어질 장면을 상상해요", content: "이야기를 읽고 이어질 장면을 상상합니다.", objectives: "상상력 향상", resources: "교과서 7단원, 동화책" },
+          { week: 2, title: "뉴스를 읽어요", content: "뉴스의 구성과 특성을 이해합니다.", objectives: "미디어 리터러시", resources: "교과서 7단원, 뉴스 자료" },
+          { week: 3, title: "독서 토론", content: "책을 읽고 토론하는 방법을 익힙니다.", objectives: "토론 능력", resources: "교과서 8단원, 독서 토론 가이드" },
+          { week: 4, title: "바르고 고운 말 사용하기", content: "언어 예절과 바른 언어 사용법을 익힙니다.", objectives: "언어 예절", resources: "교과서 8단원, 상황 카드" },
+          { week: 5, title: "국어의 높임 표현", content: "높임법의 종류와 사용법을 학습합니다.", objectives: "문법 이해", resources: "교과서 9단원, 문법 자료" },
+          { week: 6, title: "설명문 쓰기", content: "대상을 설명하는 글을 씁니다.", objectives: "설명문 작성", resources: "교과서 9단원, 설명문 양식" },
+          { week: 7, title: "중간 정리", content: "1~6주차 내용을 복습합니다.", objectives: "학습 내용 점검", resources: "복습 문제, 학습지" },
+          { week: 8, title: "극본 읽기", content: "극본을 읽고 인물의 말과 행동을 분석합니다.", objectives: "극문학 이해", resources: "교과서 10단원, 극본" },
+          { week: 9, title: "인터뷰하기", content: "인터뷰의 방법과 예절을 익힙니다.", objectives: "인터뷰 능력", resources: "교과서 10단원, 인터뷰 가이드" },
+          { week: 10, title: "광고 읽기", content: "광고의 특성과 설득 방법을 분석합니다.", objectives: "미디어 분석 능력", resources: "교과서 11단원, 광고 자료" },
+          { week: 11, title: "감사의 마음 전하기", content: "감사의 마음을 담은 글을 씁니다.", objectives: "감정 표현 능력", resources: "교과서 11단원, 감사 편지 양식" },
+          { week: 12, title: "마무리 활동", content: "2학기 학습 내용을 정리합니다.", objectives: "학습 내용 종합", resources: "정리 노트, 퀴즈" },
+          { week: 13, title: "포트폴리오 정리", content: "1년간 작성한 글을 정리합니다.", objectives: "학습 성찰", resources: "포트폴리오 양식" },
+          { week: 14, title: "작품 전시회", content: "1년간의 작품을 전시합니다.", objectives: "성취감 경험", resources: "전시 자료" }
+        ]
+      }
+    ]
+  },
+  {
+    subjectId: "elem-4-math",
+    subjectName: "수학",
+    semesters: [
+      {
+        semester: "2025-1",
+        weeks: [
+          { week: 1, title: "큰 수", content: "만, 십만, 백만 등 큰 수의 읽기와 쓰기를 학습합니다.", objectives: "큰 수 개념 이해", resources: "교과서 1단원, 연습문제" },
+          { week: 2, title: "큰 수의 크기 비교", content: "큰 수의 크기를 비교합니다.", objectives: "수 비교 능력", resources: "교과서 1단원, 문제집" },
+          { week: 3, title: "각도", content: "각도의 개념과 측정 방법을 학습합니다.", objectives: "각도 측정 능력", resources: "교과서 2단원, 각도기" },
+          { week: 4, title: "삼각형의 분류", content: "변의 길이와 각의 크기로 삼각형을 분류합니다.", objectives: "삼각형 분류 능력", resources: "교과서 2단원, 삼각형 카드" },
+          { week: 5, title: "곱셈과 나눗셈 (1)", content: "세 자리 수 × 두 자리 수 곱셈을 학습합니다.", objectives: "곱셈 능력 향상", resources: "교과서 3단원, 연습문제" },
+          { week: 6, title: "곱셈과 나눗셈 (2)", content: "두 자리 수로 나누는 나눗셈을 학습합니다.", objectives: "나눗셈 능력 향상", resources: "교과서 3단원, 문제집" },
+          { week: 7, title: "중간 정리", content: "1~6주차 내용을 복습합니다.", objectives: "학습 내용 점검", resources: "복습 문제, 학습지" },
+          { week: 8, title: "평면도형의 이동", content: "밀기, 뒤집기, 돌리기를 학습합니다.", objectives: "도형 이동 이해", resources: "교과서 4단원, 도형 자료" },
+          { week: 9, title: "막대그래프", content: "막대그래프를 읽고 그리는 방법을 익힙니다.", objectives: "그래프 능력", resources: "교과서 5단원, 그래프 용지" },
+          { week: 10, title: "꺾은선그래프", content: "꺾은선그래프를 읽고 그리는 방법을 익힙니다.", objectives: "그래프 해석 능력", resources: "교과서 5단원, 통계 자료" },
+          { week: 11, title: "규칙 찾기", content: "수와 도형의 규칙을 찾아봅니다.", objectives: "규칙성 발견", resources: "교과서 6단원, 패턴 자료" },
+          { week: 12, title: "마무리 활동", content: "1학기 전 단원을 복습합니다.", objectives: "학습 내용 종합", resources: "종합 문제, 오답 정리" },
+          { week: 13, title: "수학 프로젝트", content: "배운 내용으로 프로젝트를 수행합니다.", objectives: "수학적 탐구", resources: "프로젝트 가이드" },
+          { week: 14, title: "발표회", content: "프로젝트 결과를 발표합니다.", objectives: "성취감 경험", resources: "발표 자료" }
+        ]
+      },
+      {
+        semester: "2025-2",
+        weeks: [
+          { week: 1, title: "분수의 덧셈과 뺄셈 (1)", content: "분모가 같은 분수의 덧셈과 뺄셈을 학습합니다.", objectives: "분수 연산 기초", resources: "교과서 1단원, 연습문제" },
+          { week: 2, title: "분수의 덧셈과 뺄셈 (2)", content: "대분수의 덧셈과 뺄셈을 연습합니다.", objectives: "대분수 연산", resources: "교과서 1단원, 문제집" },
+          { week: 3, title: "소수의 덧셈과 뺄셈", content: "소수의 덧셈과 뺄셈을 학습합니다.", objectives: "소수 연산 능력", resources: "교과서 2단원, 연습문제" },
+          { week: 4, title: "사각형", content: "여러 가지 사각형의 특징을 학습합니다.", objectives: "사각형 분류 능력", resources: "교과서 3단원, 사각형 카드" },
+          { week: 5, title: "다각형", content: "다각형의 개념과 특징을 학습합니다.", objectives: "다각형 이해", resources: "교과서 3단원, 도형 자료" },
+          { week: 6, title: "어림하기", content: "올림, 버림, 반올림의 개념을 익힙니다.", objectives: "어림 능력", resources: "교과서 4단원, 연습문제" },
+          { week: 7, title: "중간 정리", content: "1~6주차 내용을 복습합니다.", objectives: "학습 내용 점검", resources: "복습 문제, 학습지" },
+          { week: 8, title: "혼합 계산", content: "덧셈, 뺄셈, 곱셈, 나눗셈이 섞인 계산을 학습합니다.", objectives: "혼합 계산 능력", resources: "교과서 5단원, 문제집" },
+          { week: 9, title: "거울상과 대칭", content: "선대칭과 점대칭을 학습합니다.", objectives: "대칭 개념 이해", resources: "교과서 6단원, 거울, 대칭 자료" },
+          { week: 10, title: "평면도형의 넓이", content: "직사각형과 정사각형의 넓이를 구합니다.", objectives: "넓이 계산 능력", resources: "교과서 6단원, 모눈종이" },
+          { week: 11, title: "복합 문제 풀이", content: "여러 개념이 결합된 문제를 풉니다.", objectives: "문제 해결력", resources: "종합 문제집" },
+          { week: 12, title: "마무리 활동", content: "2학기 전 단원을 복습합니다.", objectives: "학습 내용 종합", resources: "종합 문제, 오답 정리" },
+          { week: 13, title: "수학 게임", content: "수학 게임을 통해 학습 내용을 적용합니다.", objectives: "수학적 흥미", resources: "수학 게임 자료" },
+          { week: 14, title: "1년 정리", content: "1년간의 수학 학습을 정리합니다.", objectives: "학습 성찰", resources: "오답 노트" }
+        ]
+      }
+    ]
+  },
+  {
+    subjectId: "elem-4-social",
+    subjectName: "사회",
+    semesters: [
+      {
+        semester: "2025-1",
+        weeks: [
+          { week: 1, title: "지도로 본 우리 지역", content: "지역의 위치와 특성을 지도로 파악합니다.", objectives: "지도 읽기 능력", resources: "교과서 1단원, 지역 지도" },
+          { week: 2, title: "우리 지역의 자연환경", content: "지역의 자연환경 특성을 탐구합니다.", objectives: "지역 환경 이해", resources: "교과서 1단원, 사진 자료" },
+          { week: 3, title: "우리 지역의 인문환경", content: "지역의 인문환경과 생활 모습을 학습합니다.", objectives: "인문환경 이해", resources: "교과서 2단원, 현장 학습 자료" },
+          { week: 4, title: "지역의 문화유산", content: "지역의 문화유산과 보존 방법을 탐구합니다.", objectives: "문화유산 가치 인식", resources: "교과서 2단원, 문화재 사진" },
+          { week: 5, title: "경제생활의 이해", content: "경제활동의 의미와 종류를 학습합니다.", objectives: "경제 개념 이해", resources: "교과서 3단원, 경제 자료" },
+          { week: 6, title: "생산과 소비", content: "생산과 소비 활동의 관계를 탐구합니다.", objectives: "생산-소비 이해", resources: "교과서 3단원, 사례 자료" },
+          { week: 7, title: "중간 정리", content: "1~6주차 내용을 복습합니다.", objectives: "학습 내용 점검", resources: "복습 자료, 퀴즈" },
+          { week: 8, title: "현명한 소비생활", content: "합리적인 소비 방법을 익힙니다.", objectives: "소비 능력 향상", resources: "교과서 4단원, 용돈 관리 자료" },
+          { week: 9, title: "지역의 다양한 직업", content: "지역의 다양한 직업과 역할을 탐구합니다.", objectives: "직업 이해", resources: "교과서 4단원, 직업 카드" },
+          { week: 10, title: "우리 지역의 발전", content: "지역 발전을 위한 노력을 학습합니다.", objectives: "지역 발전 이해", resources: "교과서 5단원, 발전 사례" },
+          { week: 11, title: "교류와 협력", content: "지역 간 교류와 협력의 중요성을 탐구합니다.", objectives: "협력 의식", resources: "교과서 5단원, 협력 사례" },
+          { week: 12, title: "마무리 활동", content: "1학기 학습 내용을 정리합니다.", objectives: "학습 내용 종합", resources: "정리 노트" },
+          { week: 13, title: "지역 탐구 프로젝트", content: "우리 지역을 주제로 탐구 활동을 합니다.", objectives: "탐구 능력", resources: "프로젝트 가이드" },
+          { week: 14, title: "발표회", content: "탐구 결과를 발표합니다.", objectives: "발표 능력", resources: "발표 자료" }
+        ]
+      }
+    ]
+  },
+  {
+    subjectId: "elem-4-science",
+    subjectName: "과학",
+    semesters: [
+      {
+        semester: "2025-1",
+        weeks: [
+          { week: 1, title: "지층과 화석", content: "지층의 형성과 화석의 생성을 탐구합니다.", objectives: "지질학 기초", resources: "교과서 1단원, 화석 모형" },
+          { week: 2, title: "지층의 변화", content: "지각 변동과 지층의 변화를 학습합니다.", objectives: "지각 변동 이해", resources: "교과서 1단원, 실험 자료" },
+          { week: 3, title: "식물의 한살이", content: "식물의 성장 과정을 관찰합니다.", objectives: "생물 성장 이해", resources: "교과서 2단원, 관찰 일지" },
+          { week: 4, title: "물의 상태 변화", content: "물의 세 가지 상태와 변화를 학습합니다.", objectives: "상태 변화 이해", resources: "교과서 3단원, 실험 도구" },
+          { week: 5, title: "증발과 끓음", content: "증발과 끓음의 차이를 탐구합니다.", objectives: "물리적 변화 이해", resources: "교과서 3단원, 실험 자료" },
+          { week: 6, title: "그림자와 거울", content: "빛의 직진과 반사를 학습합니다.", objectives: "빛의 성질 이해", resources: "교과서 4단원, 거울, 손전등" },
+          { week: 7, title: "중간 정리", content: "1~6주차 내용을 복습합니다.", objectives: "학습 내용 점검", resources: "복습 자료, 실험 정리" },
+          { week: 8, title: "빛의 굴절", content: "빛의 굴절 현상을 탐구합니다.", objectives: "굴절 이해", resources: "교과서 4단원, 프리즘" },
+          { week: 9, title: "혼합물의 분리", content: "혼합물을 분리하는 방법을 학습합니다.", objectives: "혼합물 분리 능력", resources: "교과서 5단원, 실험 도구" },
+          { week: 10, title: "용해와 용액", content: "용해의 개념과 용액의 특성을 탐구합니다.", objectives: "용해 개념 이해", resources: "교과서 5단원, 용액 실험" },
+          { week: 11, title: "지구와 달", content: "지구와 달의 특징을 학습합니다.", objectives: "천문학 기초", resources: "교과서 6단원, 달 모형" },
+          { week: 12, title: "마무리 활동", content: "1학기 학습 내용을 정리합니다.", objectives: "학습 내용 종합", resources: "복습 자료" },
+          { week: 13, title: "과학 실험 발표", content: "탐구 실험 결과를 발표합니다.", objectives: "발표 능력", resources: "실험 보고서" },
+          { week: 14, title: "과학 퀴즈 대회", content: "과학 퀴즈를 통해 학습을 마무리합니다.", objectives: "학습 성취감", resources: "퀴즈 자료" }
+        ]
+      }
+    ]
+  },
+  {
+    subjectId: "elem-4-english",
+    subjectName: "영어",
+    semesters: [
+      {
+        semester: "2025-1",
+        weeks: [
+          { week: 1, title: "Hello, Friends!", content: "인사와 자기소개 표현을 학습합니다.", objectives: "기본 인사 표현", resources: "교과서 1단원, 대화문" },
+          { week: 2, title: "My Family", content: "가족을 소개하는 표현을 배웁니다.", objectives: "가족 관련 어휘", resources: "교과서 2단원, 가족 사진" },
+          { week: 3, title: "What Time Is It?", content: "시간을 묻고 답하는 표현을 익힙니다.", objectives: "시간 표현", resources: "교과서 3단원, 시계 자료" },
+          { week: 4, title: "My School", content: "학교 관련 어휘와 표현을 학습합니다.", objectives: "학교 어휘", resources: "교과서 4단원, 학교 지도" },
+          { week: 5, title: "Let's Play", content: "놀이와 활동 관련 표현을 배웁니다.", objectives: "활동 표현", resources: "교과서 5단원, 활동 카드" },
+          { week: 6, title: "I Like Apples", content: "좋아하는 것을 표현하는 방법을 익힙니다.", objectives: "선호 표현", resources: "교과서 6단원, 음식 카드" },
+          { week: 7, title: "중간 정리", content: "1~6단원 내용을 복습합니다.", objectives: "학습 내용 점검", resources: "복습 자료" },
+          { week: 8, title: "What Are You Doing?", content: "현재 하는 일을 묻고 답합니다.", objectives: "현재진행형", resources: "교과서 7단원, 행동 카드" },
+          { week: 9, title: "Where Is My Bag?", content: "위치를 묻고 답하는 표현을 배웁니다.", objectives: "위치 표현", resources: "교과서 8단원, 교실 지도" },
+          { week: 10, title: "How Much Is It?", content: "가격을 묻고 답하는 표현을 익힙니다.", objectives: "쇼핑 표현", resources: "교과서 9단원, 역할극 자료" },
+          { week: 11, title: "What's the Weather Like?", content: "날씨를 묻고 답하는 표현을 배웁니다.", objectives: "날씨 표현", resources: "교과서 10단원, 날씨 카드" },
+          { week: 12, title: "기말 정리", content: "7~11단원 내용을 복습합니다.", objectives: "학습 내용 종합", resources: "복습 자료" },
+          { week: 13, title: "영어 역할극", content: "배운 표현으로 역할극을 합니다.", objectives: "의사소통 실습", resources: "역할극 대본" },
+          { week: 14, title: "마무리 활동", content: "1학기 영어 학습을 정리합니다.", objectives: "학습 성찰", resources: "단어장" }
+        ]
+      }
+    ]
+  }
+];
+
 const ALL_CURRICULUM_CONTENT: GradeCurriculumContent[] = [
   { level: "elementary", grade: 3, subjects: ELEMENTARY_3_CONTENT },
+  { level: "elementary", grade: 4, subjects: ELEMENTARY_4_CONTENT },
   { level: "middle", grade: 1, subjects: MIDDLE_1_CONTENT },
   { level: "high", grade: 1, subjects: HIGH_1_CONTENT },
 ];
