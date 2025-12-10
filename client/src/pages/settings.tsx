@@ -33,8 +33,12 @@ import {
   Upload,
   FileText,
   Loader2,
-  Pencil
+  Pencil,
+  User,
+  LogOut,
+  RefreshCw
 } from "lucide-react";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import type { Subject, UserSettings, AcademicEvent } from "@shared/schema";
 import { insertSubjectSchema } from "@shared/schema";
 import { HIGH_SCHOOL_CURRICULUM, searchCurriculum, type CurriculumSubject as HighSchoolCurriculumSubject } from "@/data/high-school-curriculum";
@@ -121,6 +125,31 @@ export default function Settings() {
       const response = await fetch("/api/academic-events?includeShared=true");
       if (!response.ok) throw new Error("Failed to fetch academic events");
       return response.json();
+    },
+  });
+
+  const { data: userInfo, isLoading: userLoading } = useQuery<{ loggedIn: boolean; user?: { id: string; email: string; name: string; picture: string | null } }>({
+    queryKey: ["/api/user/me"],
+  });
+
+  const logoutMutation = useMutation({
+    mutationFn: async () => {
+      const response = await apiRequest("POST", "/api/user/logout");
+      return response.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/user/me"] });
+      toast({
+        title: "로그아웃 완료",
+        description: "계정에서 로그아웃되었습니다.",
+      });
+    },
+    onError: () => {
+      toast({
+        title: "로그아웃 실패",
+        description: "다시 시도해 주세요.",
+        variant: "destructive",
+      });
     },
   });
 
@@ -596,7 +625,7 @@ export default function Settings() {
       </div>
 
       <Tabs defaultValue="school" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-3">
+        <TabsList className="grid w-full grid-cols-4">
           <TabsTrigger value="school" data-testid="tab-school">
             <School className="h-4 w-4 mr-2" />
             학교 정보
@@ -608,6 +637,10 @@ export default function Settings() {
           <TabsTrigger value="subjects" data-testid="tab-subjects">
             <BookOpen className="h-4 w-4 mr-2" />
             과목 관리
+          </TabsTrigger>
+          <TabsTrigger value="account" data-testid="tab-account">
+            <User className="h-4 w-4 mr-2" />
+            계정 관리
           </TabsTrigger>
         </TabsList>
 
@@ -1639,6 +1672,111 @@ export default function Settings() {
                       </Button>
                     </div>
                   ))}
+                </div>
+              )}
+            </CardContent>
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="account">
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <User className="h-5 w-5" />
+                계정 관리
+              </CardTitle>
+              <CardDescription>
+                연동된 계정 정보를 확인하고 관리할 수 있습니다
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {userLoading ? (
+                <div className="flex items-center justify-center py-8">
+                  <Loader2 className="h-6 w-6 animate-spin text-muted-foreground" />
+                </div>
+              ) : userInfo?.loggedIn && userInfo.user ? (
+                <div className="space-y-6">
+                  <div className="flex items-center gap-4 p-4 border rounded-lg bg-muted/30">
+                    <Avatar className="h-16 w-16">
+                      <AvatarImage src={userInfo.user.picture || undefined} alt={userInfo.user.name} />
+                      <AvatarFallback className="text-lg">
+                        {userInfo.user.name?.charAt(0) || "U"}
+                      </AvatarFallback>
+                    </Avatar>
+                    <div className="flex-1">
+                      <div className="font-semibold text-lg" data-testid="text-user-name">
+                        {userInfo.user.name}
+                      </div>
+                      <div className="text-muted-foreground" data-testid="text-user-email">
+                        {userInfo.user.email}
+                      </div>
+                      <Badge variant="secondary" className="mt-2">
+                        Google 계정 연동됨
+                      </Badge>
+                    </div>
+                  </div>
+
+                  <div className="space-y-4">
+                    <div className="flex items-center justify-between p-4 border rounded-lg">
+                      <div>
+                        <div className="font-medium">Google 계정</div>
+                        <div className="text-sm text-muted-foreground">
+                          Google OAuth를 통해 로그인되었습니다
+                        </div>
+                      </div>
+                      <Badge variant="outline" className="text-green-600 border-green-600">
+                        연동됨
+                      </Badge>
+                    </div>
+                  </div>
+
+                  <div className="pt-4 border-t space-y-3">
+                    <div className="text-sm text-muted-foreground mb-3">
+                      계정 관리 옵션
+                    </div>
+                    <div className="flex flex-col gap-3">
+                      <Button
+                        variant="outline"
+                        className="justify-start"
+                        onClick={() => {
+                          window.location.href = "/auth/user-login/google";
+                        }}
+                        data-testid="button-change-account"
+                      >
+                        <RefreshCw className="h-4 w-4 mr-2" />
+                        다른 계정으로 로그인
+                      </Button>
+                      <Button
+                        variant="outline"
+                        className="justify-start text-destructive hover:text-destructive"
+                        onClick={() => logoutMutation.mutate()}
+                        disabled={logoutMutation.isPending}
+                        data-testid="button-logout"
+                      >
+                        <LogOut className="h-4 w-4 mr-2" />
+                        {logoutMutation.isPending ? "로그아웃 중..." : "로그아웃"}
+                      </Button>
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="text-center py-8 space-y-4">
+                  <div className="text-muted-foreground">
+                    현재 로그인되어 있지 않습니다
+                  </div>
+                  <Button
+                    onClick={() => {
+                      window.location.href = "/auth/user-login/google";
+                    }}
+                    data-testid="button-login"
+                  >
+                    <User className="h-4 w-4 mr-2" />
+                    Google 계정으로 로그인
+                  </Button>
+                  <div className="text-sm text-muted-foreground">
+                    로그인하면 학습 데이터를 안전하게 저장하고<br />
+                    여러 기기에서 동기화할 수 있습니다
+                  </div>
                 </div>
               )}
             </CardContent>
