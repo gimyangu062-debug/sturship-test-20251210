@@ -4508,6 +4508,19 @@ function WeeklyPlanTab({ subjects }: { subjects: Subject[] }) {
     },
   });
 
+  const { data: userTestResult } = useQuery<UserTestResult | null>({
+    queryKey: ["/api/user-test-results"],
+  });
+
+  const learningStyle: LearningStyleType | null = userTestResult 
+    ? determinePrimaryLearningStyle(
+        userTestResult.visualScore ?? 0,
+        userTestResult.auditoryScore ?? 0,
+        userTestResult.readingScore ?? 0,
+        userTestResult.kinestheticScore ?? 0
+      )
+    : null;
+
   const { data: weeklyReflection } = useQuery<Reflection | null>({
     queryKey: ["/api/reflections", weekStart, "weekly"],
     queryFn: async () => {
@@ -4556,67 +4569,34 @@ function WeeklyPlanTab({ subjects }: { subjects: Subject[] }) {
     setIsGenerating(true);
     try {
       const { studyHoursPerDay, includeWeekends, blockDuration, breakDuration, startTime } = generationOptions;
-      const totalStudyMinutes = studyHoursPerDay * 60;
-      const blocksPerDay = Math.ceil(totalStudyMinutes / blockDuration);
-      const daysToSchedule = includeWeekends ? 7 : 5;
       
-      const studyDays = weekDates.slice(0, daysToSchedule);
-      let subjectIndex = 0;
-      let createdCount = 0;
+      const response = await apiRequest("POST", "/api/generate-weekly-plan", {
+        weekStart: weekDates[0].toISOString().split("T")[0],
+        weekEnd: weekDates[6].toISOString().split("T")[0],
+        studyHoursPerDay,
+        blockDuration,
+        breakDuration,
+        startTime,
+        includeWeekends,
+        subjectIds: subjects.map(s => s.id),
+      });
       
-      for (const date of studyDays) {
-        const dateStr = date.toISOString().split("T")[0];
-        const existingBlocks = weeklyBlocks.filter(b => b.blockDate === dateStr);
+      const result = await response.json();
+      
+      if (result.success) {
+        queryClient.invalidateQueries({ queryKey: ["/api/time-blocks/range", weekStart, weekEnd] });
+        queryClient.invalidateQueries({ queryKey: ["/api/review-schedules"] });
+        queryClient.invalidateQueries({ queryKey: ["/api/monthly-plans"] });
+        setGenerateDialogOpen(false);
         
-        const [startHour, startMinute] = startTime.split(":").map(Number);
-        let currentMinutes = startHour * 60 + startMinute;
-        
-        const isTimeSlotTaken = (start: number, end: number) => {
-          const startStr = `${String(Math.floor(start / 60)).padStart(2, "0")}:${String(start % 60).padStart(2, "0")}`;
-          const endStr = `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`;
-          return existingBlocks.some(block => {
-            return !(endStr <= block.startTime || startStr >= block.endTime);
-          });
-        };
-        
-        let blocksCreated = 0;
-        const maxAttempts = blocksPerDay + 10;
-        let attempts = 0;
-        
-        while (blocksCreated < blocksPerDay && attempts < maxAttempts && currentMinutes < 23 * 60) {
-          attempts++;
-          const endMinutes = currentMinutes + blockDuration;
-          
-          if (isTimeSlotTaken(currentMinutes, endMinutes)) {
-            currentMinutes += 30;
-            continue;
-          }
-          
-          const subject = subjects[subjectIndex % subjects.length];
-          subjectIndex++;
-          
-          const startTimeStr = `${String(Math.floor(currentMinutes / 60)).padStart(2, "0")}:${String(currentMinutes % 60).padStart(2, "0")}`;
-          const endTimeStr = `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:${String(endMinutes % 60).padStart(2, "0")}`;
-          
-          await createTimeBlockMutation.mutateAsync({
-            blockDate: dateStr,
-            startTime: startTimeStr,
-            endTime: endTimeStr,
-            title: `${subject.name} 학습`,
-            subjectId: subject.id,
-            blockType: "study",
-            notes: "자동 생성된 학습 블록",
-          });
-          
-          blocksCreated++;
-          createdCount++;
-          currentMinutes = endMinutes + breakDuration;
-        }
+        const profileInfo = result.profile;
+        toast({ 
+          title: result.message,
+          description: `${profileInfo.learningStyle === "visual" ? "시각형" : profileInfo.learningStyle === "auditory" ? "청각형" : profileInfo.learningStyle === "reading" ? "읽기/쓰기형" : "운동형"} 학습자 맞춤 (${profileInfo.animalType1} 유형, ${profileInfo.mbtiType})`,
+        });
+      } else {
+        throw new Error(result.error || "생성 실패");
       }
-      
-      queryClient.invalidateQueries({ queryKey: ["/api/time-blocks/range", weekStart, weekEnd] });
-      setGenerateDialogOpen(false);
-      toast({ title: `${createdCount}개의 학습 블록이 생성되었습니다` });
     } catch (error) {
       toast({ title: "계획 생성에 실패했습니다", variant: "destructive" });
     } finally {
@@ -4778,6 +4758,54 @@ function WeeklyPlanTab({ subjects }: { subjects: Subject[] }) {
                   />
                   <Label htmlFor="include-weekends">주말 포함</Label>
                 </div>
+                
+                {userTestResult && (
+                  <div className="bg-primary/10 border border-primary/20 p-3 rounded-lg text-sm" data-testid="personalization-info">
+                    <div className="flex items-center gap-2 mb-2">
+                      <Sparkles className="h-4 w-4 text-primary" />
+                      <p className="font-medium text-primary">개인화 학습 설정</p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-xs">
+                      <div className="flex items-center gap-1">
+                        <span className="text-muted-foreground">학습 유형:</span>
+                        <Badge variant="secondary" className="text-xs">
+                          {learningStyle ? LEARNING_STYLE_NAMES[learningStyle] : "미설정"}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-muted-foreground">MBTI:</span>
+                        <Badge variant="secondary" className="text-xs">
+                          {userTestResult.mbtiType || "미설정"}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-muted-foreground">동물 유형:</span>
+                        <Badge variant="secondary" className="text-xs">
+                          {userTestResult.animalType1 || "미설정"}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center gap-1">
+                        <span className="text-muted-foreground">세부 유형:</span>
+                        <Badge variant="secondary" className="text-xs">
+                          {userTestResult.animalType2 || "미설정"}
+                        </Badge>
+                      </div>
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-2">
+                      위 정보를 기반으로 맞춤형 학습 계획이 생성됩니다
+                    </p>
+                  </div>
+                )}
+                
+                {!userTestResult && (
+                  <div className="bg-amber-500/10 border border-amber-500/20 p-3 rounded-lg text-sm" data-testid="no-profile-warning">
+                    <div className="flex items-center gap-2">
+                      <AlertCircle className="h-4 w-4 text-amber-500" />
+                      <p className="text-amber-700 dark:text-amber-400">학습 성향 테스트를 완료하면 더 개인화된 계획을 생성할 수 있어요!</p>
+                    </div>
+                  </div>
+                )}
+
                 <div className="bg-muted/50 p-3 rounded-lg text-sm">
                   <p className="font-medium mb-1">생성 예상</p>
                   <p className="text-muted-foreground">

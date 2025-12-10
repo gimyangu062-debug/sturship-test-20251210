@@ -4873,6 +4873,295 @@ ${studySummary}
     }
   });
 
+  // 주간 플래너 자동 생성 API - 학습 프로필 기반 개인화
+  app.post("/api/generate-weekly-plan", async (req, res) => {
+    try {
+      const userId = "default-user";
+      const { 
+        weekStart, 
+        weekEnd, 
+        studyHoursPerDay = 4, 
+        blockDuration = 50, 
+        breakDuration = 10, 
+        startTime = "16:00",
+        includeWeekends = true,
+        subjectIds = []
+      } = req.body;
+
+      if (!weekStart || !weekEnd) {
+        return res.status(400).json({ error: "weekStart and weekEnd are required" });
+      }
+
+      // 1. 사용자 프로필 정보 가져오기
+      const userTestResult = await storage.getUserTestResult(userId);
+      const strategyProgress = await storage.getStrategyProgressByUser(userId);
+      const allSubjects = await storage.getSubjectsByUser(userId);
+      const subjects = subjectIds.length > 0 
+        ? allSubjects.filter(s => subjectIds.includes(s.id))
+        : allSubjects;
+      
+      const validSubjects = subjects.filter(Boolean);
+      
+      if (validSubjects.length === 0) {
+        return res.status(400).json({ error: "과목을 먼저 추가해주세요" });
+      }
+
+      // 2. 학습 프로필 분석
+      const learningStyle = userTestResult?.learningStyle || "visual";
+      const animalType1 = userTestResult?.animalType1 || "dolphin";
+      const animalType2 = userTestResult?.animalType2 || "dog";
+      const mbtiType = userTestResult?.mbtiType || "ENFP";
+      
+      // 전략 레벨 계산
+      const strategyLevels = {
+        distributed: strategyProgress?.distributedLevel || 1,
+        retrieval: strategyProgress?.retrievalLevel || 1,
+        elaboration: strategyProgress?.elaborationLevel || 1,
+        interleaved: strategyProgress?.interleavedLevel || 1,
+        concrete: strategyProgress?.concreteLevel || 1,
+      };
+
+      // 3. 학습 스타일별 미션 생성
+      const getMissionByStyle = (subjectName: string, style: string) => {
+        const missions: Record<string, string[]> = {
+          visual: [
+            `${subjectName} 개념 마인드맵 그리기`,
+            `${subjectName} 도표/그래프로 정리하기`,
+            `${subjectName} 색펜으로 핵심 표시하기`,
+            `${subjectName} 그림으로 개념 설명하기`,
+          ],
+          auditory: [
+            `${subjectName} 소리내어 읽으며 학습`,
+            `${subjectName} 강의 듣기`,
+            `${subjectName} 녹음하며 설명해보기`,
+            `${subjectName} 친구에게 설명하듯 말하기`,
+          ],
+          reading: [
+            `${subjectName} 요약 노트 작성`,
+            `${subjectName} 키워드 정리하기`,
+            `${subjectName} 교재 정독하기`,
+            `${subjectName} 필기 내용 복습`,
+          ],
+          kinesthetic: [
+            `${subjectName} 문제 풀이 실습`,
+            `${subjectName} 실험/체험 활동`,
+            `${subjectName} 손으로 직접 써보기`,
+            `${subjectName} 역할극으로 이해하기`,
+          ],
+        };
+        const styleMissions = missions[style] || missions.visual;
+        return styleMissions[Math.floor(Math.random() * styleMissions.length)];
+      };
+
+      // 4. 동물 유형별 집중 시간 조절
+      const getAnimalFocusAdjustment = (animalType: string) => {
+        const adjustments: Record<string, { focusBonus: number; breakBonus: number }> = {
+          lion: { focusBonus: 10, breakBonus: 0 }, // 집중력 강함
+          owl: { focusBonus: 5, breakBonus: 5 }, // 균형형
+          dolphin: { focusBonus: 0, breakBonus: 5 }, // 창의적, 휴식 중요
+          elephant: { focusBonus: 5, breakBonus: 0 }, // 꾸준함
+          tiger: { focusBonus: 10, breakBonus: -5 }, // 강한 집중
+          eagle: { focusBonus: 5, breakBonus: 0 }, // 목표지향
+          peacock: { focusBonus: 0, breakBonus: 10 }, // 다양성 선호
+          deer: { focusBonus: -5, breakBonus: 10 }, // 민감, 휴식 필요
+          monkey: { focusBonus: -10, breakBonus: 5 }, // 짧은 집중
+          dog: { focusBonus: 0, breakBonus: 0 }, // 균형
+          cow: { focusBonus: 5, breakBonus: 5 }, // 꾸준함
+        };
+        return adjustments[animalType] || { focusBonus: 0, breakBonus: 0 };
+      };
+
+      // 5. MBTI별 학습 추천
+      const getMbtiTips = (mbti: string) => {
+        const tips: Record<string, { studyNote: string; reviewTip: string }> = {
+          INTJ: { studyNote: "체계적인 계획 수립 후 깊이 있는 학습", reviewTip: "논리적 흐름 확인" },
+          INTP: { studyNote: "이론적 원리 탐구 위주 학습", reviewTip: "개념 연결 복습" },
+          ENTJ: { studyNote: "목표 설정 후 효율적 학습", reviewTip: "핵심 정리 복습" },
+          ENTP: { studyNote: "다양한 관점에서 탐구", reviewTip: "아이디어 연결 복습" },
+          INFJ: { studyNote: "의미와 가치 중심 학습", reviewTip: "전체적 맥락 복습" },
+          INFP: { studyNote: "개인적 의미 부여 학습", reviewTip: "감정과 연결된 복습" },
+          ENFJ: { studyNote: "함께 배우며 성장", reviewTip: "가르치며 복습" },
+          ENFP: { studyNote: "창의적 방법으로 학습", reviewTip: "다양한 예시 활용" },
+          ISTJ: { studyNote: "순서대로 꼼꼼히 학습", reviewTip: "체크리스트 복습" },
+          ISFJ: { studyNote: "차근차근 반복 학습", reviewTip: "익숙해질 때까지 복습" },
+          ESTJ: { studyNote: "계획대로 실행하며 학습", reviewTip: "목표 달성 점검" },
+          ESFJ: { studyNote: "협력적 학습 환경 조성", reviewTip: "친구와 함께 복습" },
+          ISTP: { studyNote: "실용적 응용 위주 학습", reviewTip: "문제 풀이 복습" },
+          ISFP: { studyNote: "자유로운 방식으로 학습", reviewTip: "관심 주제 연결" },
+          ESTP: { studyNote: "직접 해보며 학습", reviewTip: "실전 문제 복습" },
+          ESFP: { studyNote: "즐기면서 학습", reviewTip: "게임처럼 복습" },
+        };
+        return tips[mbti] || tips.ENFP;
+      };
+
+      const focusAdjust = getAnimalFocusAdjustment(animalType1);
+      const mbtiTips = getMbtiTips(mbtiType);
+      const adjustedBlockDuration = Math.max(25, Math.min(90, blockDuration + focusAdjust.focusBonus));
+      const adjustedBreakDuration = Math.max(5, breakDuration + focusAdjust.breakBonus);
+
+      // 6. 날짜 범위 생성
+      const startDate = new Date(weekStart);
+      const endDate = new Date(weekEnd);
+      const days: string[] = [];
+      for (let d = new Date(startDate); d <= endDate; d.setDate(d.getDate() + 1)) {
+        const dayOfWeek = d.getDay();
+        if (includeWeekends || (dayOfWeek !== 0 && dayOfWeek !== 6)) {
+          days.push(d.toISOString().split("T")[0]);
+        }
+      }
+
+      // 7. 시간 블록 생성
+      const createdTimeBlocks = [];
+      let subjectIndex = 0;
+      const blocksPerDay = Math.ceil((studyHoursPerDay * 60) / adjustedBlockDuration);
+
+      for (const dateStr of days) {
+        const existingBlocks = await storage.getTimeBlocksByUserAndDate(userId, dateStr);
+        const [startHour, startMinute] = startTime.split(":").map(Number);
+        let currentMinutes = startHour * 60 + startMinute;
+
+        const isTimeSlotTaken = (start: number, end: number) => {
+          const startStr = `${String(Math.floor(start / 60)).padStart(2, "0")}:${String(start % 60).padStart(2, "0")}`;
+          const endStr = `${String(Math.floor(end / 60)).padStart(2, "0")}:${String(end % 60).padStart(2, "0")}`;
+          return existingBlocks.some(block => !(endStr <= block.startTime || startStr >= block.endTime));
+        };
+
+        let blocksCreated = 0;
+        while (blocksCreated < blocksPerDay && currentMinutes < 23 * 60) {
+          const endMinutes = currentMinutes + adjustedBlockDuration;
+          
+          if (isTimeSlotTaken(currentMinutes, endMinutes)) {
+            currentMinutes += 30;
+            continue;
+          }
+
+          const subject = validSubjects[subjectIndex % validSubjects.length];
+          subjectIndex++;
+
+          const startTimeStr = `${String(Math.floor(currentMinutes / 60)).padStart(2, "0")}:${String(currentMinutes % 60).padStart(2, "0")}`;
+          const endTimeStr = `${String(Math.floor(endMinutes / 60)).padStart(2, "0")}:${String(endMinutes % 60).padStart(2, "0")}`;
+          const mission = getMissionByStyle(subject.name, learningStyle);
+
+          const block = await storage.createTimeBlock({
+            userId,
+            blockDate: dateStr,
+            startTime: startTimeStr,
+            endTime: endTimeStr,
+            title: `${subject.name} 학습`,
+            subjectId: subject.id,
+            mission: `${mission} | ${mbtiTips.studyNote} (${animalType1} 유형)`,
+            learningStyleType: learningStyle,
+            strategyType: Object.entries(strategyLevels).reduce((a, b) => a[1] > b[1] ? a : b)[0],
+            focusLevel: 3,
+            isBuffer: 0,
+          });
+          createdTimeBlocks.push(block);
+          blocksCreated++;
+          currentMinutes = endMinutes + adjustedBreakDuration;
+        }
+      }
+
+      // 8. 복습 일정 생성 (에빙하우스 망각곡선 기반)
+      const reviewIntervals = [1, 3, 7, 14]; // 1일, 3일, 7일, 14일 후
+      const createdReviews = [];
+      
+      for (const block of createdTimeBlocks.slice(0, Math.ceil(createdTimeBlocks.length / 3))) {
+        for (const interval of reviewIntervals.slice(0, 2)) { // 1일, 3일 후만
+          const originalDate = new Date(block.blockDate);
+          const reviewDate = new Date(originalDate);
+          reviewDate.setDate(reviewDate.getDate() + interval);
+          const reviewDateStr = reviewDate.toISOString().split("T")[0];
+          
+          if (reviewDate <= endDate) {
+            const subject = validSubjects.find(s => s.id === block.subjectId);
+            const review = await storage.createReviewSchedule({
+              userId,
+              subjectId: block.subjectId || undefined,
+              originalDate: block.blockDate,
+              originalContent: block.title,
+              reviewType: interval === 1 ? "1일 후 복습" : `${interval}일 후 복습`,
+              scheduledDate: reviewDateStr,
+              reviewContent: `${block.title} ${mbtiTips.reviewTip}`,
+              isCompleted: 0,
+            });
+            createdReviews.push(review);
+          }
+        }
+      }
+
+      // 9. 예습 일정 생성 (다음 날 학습할 내용 미리보기)
+      const createdPreviews = [];
+      for (let i = 0; i < days.length - 1; i++) {
+        const tomorrowBlocks = createdTimeBlocks.filter(b => b.blockDate === days[i + 1]);
+        if (tomorrowBlocks.length > 0) {
+          const previewBlock = tomorrowBlocks[0];
+          const subject = validSubjects.find(s => s.id === previewBlock.subjectId);
+          const preview = await storage.createReviewSchedule({
+            userId,
+            subjectId: previewBlock.subjectId || undefined,
+            originalDate: days[i],
+            originalContent: `내일 ${previewBlock.title} 예습`,
+            reviewType: "예습",
+            scheduledDate: days[i],
+            reviewContent: `내일 학습할 ${subject?.name || "과목"} 내용 미리 훑어보기`,
+            isCompleted: 0,
+          });
+          createdPreviews.push(preview);
+        }
+      }
+
+      // 10. 월간 계획 업데이트
+      const yearMonth = weekStart.slice(0, 7);
+      let monthlyPlan = await storage.getMonthlyPlanByUserAndMonth(userId, yearMonth);
+      
+      if (!monthlyPlan) {
+        monthlyPlan = await storage.createMonthlyPlan({
+          userId,
+          yearMonth,
+          goals: [
+            { goal: `${learningStyle === "visual" ? "시각적" : learningStyle === "auditory" ? "청각적" : learningStyle === "reading" ? "읽기/쓰기" : "체험적"} 학습 습관 형성`, completed: false },
+            { goal: `주 ${validSubjects.length}개 과목 균형 학습`, completed: false },
+            { goal: mbtiTips.studyNote, completed: false },
+          ],
+          focusAreas: validSubjects.slice(0, 3).map(s => s.name),
+          weeklyFocus: [
+            { week: 1, focus: "기초 개념 정리", subjects: validSubjects.slice(0, 2).map(s => s.name) },
+            { week: 2, focus: "심화 학습", subjects: validSubjects.slice(2, 4).map(s => s.name) },
+            { week: 3, focus: "복습 및 정리", subjects: validSubjects.map(s => s.name) },
+            { week: 4, focus: "종합 점검", subjects: ["전 과목"] },
+          ],
+          notes: `${animalType1} 유형에 맞춘 학습 전략 - ${mbtiTips.studyNote}`,
+        });
+      }
+
+      res.json({
+        success: true,
+        message: `${createdTimeBlocks.length}개의 시간 블록, ${createdReviews.length}개의 복습, ${createdPreviews.length}개의 예습 일정이 생성되었습니다.`,
+        profile: {
+          learningStyle,
+          animalType1,
+          animalType2,
+          mbtiType,
+          adjustedBlockDuration,
+          adjustedBreakDuration,
+        },
+        counts: {
+          timeBlocks: createdTimeBlocks.length,
+          reviews: createdReviews.length,
+          previews: createdPreviews.length,
+          monthlyPlan: 1,
+        },
+        timeBlocks: createdTimeBlocks,
+        reviews: createdReviews,
+        previews: createdPreviews,
+        monthlyPlan,
+      });
+    } catch (error) {
+      console.error("Weekly plan generation error:", error);
+      res.status(500).json({ error: "주간 계획 생성에 실패했습니다." });
+    }
+  });
+
   const httpServer = createServer(app);
   return httpServer;
 }
