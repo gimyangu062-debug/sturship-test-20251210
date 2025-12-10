@@ -779,6 +779,11 @@ export default function Home() {
                         <p className="font-medium">{task.title}</p>
                         <p className="text-sm text-muted-foreground">{displayDate}</p>
                       </div>
+                      {(task.isDday ?? 0) >= 1 && (
+                        <Badge variant="default" className="bg-amber-500">
+                          {"★".repeat(task.isDday ?? 0)}
+                        </Badge>
+                      )}
                       {task.category && (
                         <Badge variant="secondary">{task.category}</Badge>
                       )}

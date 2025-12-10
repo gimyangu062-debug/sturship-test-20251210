@@ -593,20 +593,29 @@ export default function CalendarPage() {
                                 {task.category && (
                                   <Badge variant="secondary">{task.category}</Badge>
                                 )}
-                                {task.isDday === 1 && (
-                                  <Badge variant="default" className="bg-amber-500">D-day</Badge>
+                                {(task.isDday ?? 0) >= 1 && (
+                                  <Badge variant="default" className="bg-amber-500">
+                                    {"★".repeat(task.isDday ?? 0)} 중요
+                                  </Badge>
                                 )}
                               </div>
                             </div>
                             <Button
                               variant="ghost"
                               size="icon"
-                              onClick={() => toggleDdayMutation.mutate({ id: task.id, isDday: task.isDday === 1 ? 0 : 1 })}
+                              onClick={() => toggleDdayMutation.mutate({ id: task.id, isDday: ((task.isDday ?? 0) + 1) % 4 })}
                               disabled={toggleDdayMutation.isPending}
                               data-testid={`button-toggle-dday-${task.id}`}
-                              title={task.isDday === 1 ? "D-day 해제" : "D-day 설정"}
+                              title={(task.isDday ?? 0) === 0 ? "중요도 설정 (클릭: ★)" : (task.isDday ?? 0) === 3 ? "중요도 해제" : `중요도 ${task.isDday ?? 0}단계 (클릭: ${"★".repeat(((task.isDday ?? 0) % 3) + 1)})`}
                             >
-                              <Star className={`h-4 w-4 ${task.isDday === 1 ? "fill-amber-500 text-amber-500" : "text-muted-foreground"}`} />
+                              <div className="flex">
+                                {[1, 2, 3].map((level) => (
+                                  <Star
+                                    key={level}
+                                    className={`h-3 w-3 ${(task.isDday ?? 0) >= level ? "fill-amber-500 text-amber-500" : "text-muted-foreground"}`}
+                                  />
+                                ))}
+                              </div>
                             </Button>
                           </div>
                         </CardContent>

@@ -740,7 +740,7 @@ export class MemStorage implements IStorage {
 
   async getDdayTasksByUser(userId: string): Promise<CalendarTask[]> {
     const tasks = Array.from(this.calendarTasks.values());
-    return tasks.filter(t => t.userId === userId && t.isDday === 1);
+    return tasks.filter(t => t.userId === userId && (t.isDday ?? 0) >= 1);
   }
 
   async deleteCalendarTask(id: string): Promise<boolean> {
@@ -1513,7 +1513,7 @@ export class DbStorage implements IStorage {
   }
 
   async getDdayTasksByUser(userId: string): Promise<CalendarTask[]> {
-    return await db.select().from(calendarTasks).where(and(eq(calendarTasks.userId, userId), eq(calendarTasks.isDday, 1)));
+    return await db.select().from(calendarTasks).where(and(eq(calendarTasks.userId, userId), gte(calendarTasks.isDday, 1)));
   }
 
   async deleteCalendarTask(id: string): Promise<boolean> {
