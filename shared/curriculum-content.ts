@@ -233,76 +233,201 @@ const MIDDLE_1_CONTENT: SubjectCurriculumContent[] = [
 
 const HIGH_1_CONTENT: SubjectCurriculumContent[] = [
   {
-    subjectId: "high-1-korean",
-    subjectName: "국어",
+    subjectId: "high-1-korean1",
+    subjectName: "공통국어1",
     semesters: [
       {
         semester: "2025-1",
         weeks: [
-          { week: 1, title: "언어의 본질", content: "언어의 정의와 특성, 언어와 사고의 관계를 학습합니다.", objectives: "언어의 본질적 특성 이해", resources: "교과서 1단원, 언어학 개론 자료" },
-          { week: 2, title: "언어의 기능", content: "언어의 다양한 기능(정보 전달, 표현, 호소 등)을 탐구합니다.", objectives: "언어 기능별 특성 파악", resources: "교과서 1단원, 활동지" },
-          { week: 3, title: "듣기의 원리", content: "듣기의 과정과 전략, 효과적인 청취 방법을 익힙니다.", objectives: "능동적 청취 능력 향상", resources: "교과서 2단원, 듣기 자료" },
-          { week: 4, title: "읽기의 원리", content: "읽기의 과정과 전략, 독해력 향상 방법을 학습합니다.", objectives: "다양한 읽기 전략 습득", resources: "교과서 2단원, 지문 자료" },
-          { week: 5, title: "설명하는 글쓰기", content: "설명문의 구조와 설명 방법(정의, 예시, 비교 등)을 익힙니다.", objectives: "효과적인 설명문 작성", resources: "교과서 3단원, 예시문" },
-          { week: 6, title: "논증하는 글쓰기", content: "논증의 구조와 방법, 설득력 있는 글쓰기를 연습합니다.", objectives: "논리적 글쓰기 능력 배양", resources: "교과서 3단원, 논술 자료" },
-          { week: 7, title: "중간고사 대비", content: "1~6주차 내용 총정리 및 시험 대비 학습을 합니다.", objectives: "학습 내용 점검 및 정리", resources: "요점 정리 노트, 기출문제" },
-          { week: 8, title: "문학의 본질", content: "문학의 정의, 특성, 기능을 이해합니다.", objectives: "문학의 본질적 특성 파악", resources: "교과서 4단원, 문학 이론서" },
-          { week: 9, title: "시의 이해", content: "시의 요소(운율, 심상, 비유)와 감상 방법을 학습합니다.", objectives: "시 작품 분석 능력 향상", resources: "교과서 4단원, 시 작품집" },
-          { week: 10, title: "소설의 이해", content: "소설의 요소(인물, 사건, 배경)와 서술 방식을 탐구합니다.", objectives: "소설 작품 분석 능력 향상", resources: "교과서 5단원, 소설 작품" },
-          { week: 11, title: "극문학의 이해", content: "희곡과 시나리오의 특성, 극적 요소를 이해합니다.", objectives: "극문학 감상 능력 배양", resources: "교과서 5단원, 희곡 작품" },
-          { week: 12, title: "수필의 이해", content: "수필의 특성과 다양한 수필 작품을 감상합니다.", objectives: "수필 감상 및 작성 능력", resources: "교과서 5단원, 수필 작품집" },
-          { week: 13, title: "문학과 삶", content: "문학이 삶에 미치는 영향과 문학의 사회적 역할을 탐구합니다.", objectives: "문학과 현실의 관계 이해", resources: "교과서 6단원, 토론 자료" },
-          { week: 14, title: "기말고사 대비", content: "8~13주차 내용 총정리 및 시험 대비 학습을 합니다.", objectives: "학습 내용 종합 정리", resources: "요점 정리 노트, 기출문제" }
-        ]
-      }
-    ]
-  },
-  {
-    subjectId: "high-1-math",
-    subjectName: "수학",
-    semesters: [
-      {
-        semester: "2025-1",
-        weeks: [
-          { week: 1, title: "다항식의 연산 (1)", content: "다항식의 덧셈, 뺄셈, 곱셈의 기본 개념을 학습합니다.", objectives: "다항식의 기본 연산 이해", resources: "교과서 1단원, 연습문제" },
-          { week: 2, title: "다항식의 연산 (2)", content: "다항식의 나눗셈과 조립제법을 학습합니다.", objectives: "조립제법 활용 능력", resources: "교과서 1단원, 문제집" },
-          { week: 3, title: "항등식과 나머지정리", content: "항등식의 성질과 나머지정리, 인수정리를 이해합니다.", objectives: "정리의 활용 능력 향상", resources: "교과서 1단원, 심화 문제" },
-          { week: 4, title: "인수분해 (1)", content: "인수분해의 기본 공식과 방법을 학습합니다.", objectives: "기본 인수분해 능력 습득", resources: "교과서 2단원, 공식 정리표" },
-          { week: 5, title: "인수분해 (2)", content: "복잡한 다항식의 인수분해 기법을 익힙니다.", objectives: "고급 인수분해 능력", resources: "교과서 2단원, 심화 문제" },
-          { week: 6, title: "복소수의 뜻과 성질", content: "복소수의 정의, 허수단위, 켤레복소수를 학습합니다.", objectives: "복소수 개념 이해", resources: "교과서 3단원, 개념 정리" },
-          { week: 7, title: "중간고사 대비", content: "1~6주차 내용 총정리 및 시험 대비 학습을 합니다.", objectives: "학습 내용 점검", resources: "요점 정리, 기출문제" },
-          { week: 8, title: "복소수의 사칙연산", content: "복소수의 덧셈, 뺄셈, 곱셈, 나눗셈을 연습합니다.", objectives: "복소수 연산 숙달", resources: "교과서 3단원, 연습문제" },
-          { week: 9, title: "이차방정식 (1)", content: "이차방정식의 풀이법(인수분해, 근의 공식)을 학습합니다.", objectives: "이차방정식 풀이 능력", resources: "교과서 4단원, 문제집" },
-          { week: 10, title: "이차방정식 (2)", content: "판별식과 근과 계수의 관계를 이해합니다.", objectives: "판별식 활용 능력", resources: "교과서 4단원, 심화 문제" },
-          { week: 11, title: "이차함수의 그래프", content: "이차함수의 그래프와 성질, 평행이동을 학습합니다.", objectives: "이차함수 그래프 이해", resources: "교과서 5단원, 그래프 도구" },
-          { week: 12, title: "이차방정식과 이차함수", content: "이차방정식과 이차함수의 관계를 탐구합니다.", objectives: "두 개념의 연결 이해", resources: "교과서 5단원, 통합 문제" },
-          { week: 13, title: "이차함수의 최대·최소", content: "이차함수의 최댓값, 최솟값 문제를 해결합니다.", objectives: "실생활 문제 해결 능력", resources: "교과서 5단원, 응용 문제" },
-          { week: 14, title: "기말고사 대비", content: "8~13주차 내용 총정리 및 시험 대비 학습을 합니다.", objectives: "학습 내용 종합 정리", resources: "요점 정리, 기출문제" }
-        ]
-      }
-    ]
-  },
-  {
-    subjectId: "high-1-english",
-    subjectName: "영어",
-    semesters: [
-      {
-        semester: "2025-1",
-        weeks: [
-          { week: 1, title: "High School Life", content: "고등학교 생활과 관련된 어휘와 표현을 학습합니다.", objectives: "고등학교 관련 어휘 습득", resources: "교과서 1과, 어휘 목록" },
-          { week: 2, title: "현재시제와 과거시제", content: "현재시제와 과거시제의 용법을 복습합니다.", objectives: "시제 활용 능력 향상", resources: "교과서 1과, 문법 정리" },
-          { week: 3, title: "Dreams and Goals", content: "꿈과 목표에 관한 글을 읽고 토론합니다.", objectives: "읽기와 토론 능력", resources: "교과서 2과, 토론 자료" },
-          { week: 4, title: "현재완료시제", content: "현재완료시제의 의미와 용법을 학습합니다.", objectives: "현재완료 이해", resources: "교과서 2과, 문법 연습" },
-          { week: 5, title: "Technology in Daily Life", content: "일상생활 속 기술에 관한 글을 읽습니다.", objectives: "기술 관련 어휘 습득", resources: "교과서 3과, 지문 분석" },
-          { week: 6, title: "관계대명사", content: "관계대명사 who, which, that을 학습합니다.", objectives: "관계대명사 활용", resources: "교과서 3과, 문법 정리" },
+          { week: 1, title: "언어와 매체의 본질", content: "언어의 특성과 매체 언어의 개념을 이해합니다.", objectives: "언어와 매체의 관계 파악", resources: "교과서 1단원, 언어와 매체 자료" },
+          { week: 2, title: "의사소통과 국어 생활", content: "효과적인 의사소통의 원리를 학습합니다.", objectives: "의사소통 능력 기초", resources: "교과서 1단원, 활동지" },
+          { week: 3, title: "화법의 원리", content: "말하기와 듣기의 기본 원리를 익힙니다.", objectives: "화법 능력 향상", resources: "교과서 2단원, 화법 자료" },
+          { week: 4, title: "읽기의 과정과 원리", content: "읽기의 인지적 과정을 이해합니다.", objectives: "읽기 전략 습득", resources: "교과서 2단원, 지문 자료" },
+          { week: 5, title: "정보 전달 글쓰기", content: "정보를 효과적으로 전달하는 글쓰기를 연습합니다.", objectives: "정보 전달 글쓰기 능력", resources: "교과서 3단원, 예시문" },
+          { week: 6, title: "문법의 기초", content: "국어 문법의 기초 개념을 학습합니다.", objectives: "문법 기초 이해", resources: "교과서 3단원, 문법 정리" },
           { week: 7, title: "중간고사 대비", content: "1~6주차 내용을 종합 정리합니다.", objectives: "학습 내용 점검", resources: "요점 정리, 기출문제" },
-          { week: 8, title: "Culture and Society", content: "다양한 문화와 사회에 관한 글을 읽습니다.", objectives: "문화 이해력 향상", resources: "교과서 4과, 문화 자료" },
-          { week: 9, title: "분사구문", content: "분사구문의 형성과 용법을 학습합니다.", objectives: "분사구문 이해", resources: "교과서 4과, 문법 연습" },
-          { week: 10, title: "Environment and Sustainability", content: "환경과 지속가능성에 관한 글을 읽습니다.", objectives: "환경 관련 어휘", resources: "교과서 5과, 환경 자료" },
-          { week: 11, title: "가정법", content: "가정법 과거와 가정법 과거완료를 학습합니다.", objectives: "가정법 이해", resources: "교과서 5과, 문법 정리" },
+          { week: 8, title: "문학의 소통", content: "문학 작품을 통한 소통의 의미를 탐구합니다.", objectives: "문학적 소통 이해", resources: "교과서 4단원, 문학 작품" },
+          { week: 9, title: "시 감상", content: "시의 요소와 감상 방법을 학습합니다.", objectives: "시 감상 능력", resources: "교과서 4단원, 시 작품집" },
+          { week: 10, title: "소설 읽기", content: "소설의 서사 구조를 파악하며 읽습니다.", objectives: "소설 분석 능력", resources: "교과서 5단원, 소설 작품" },
+          { week: 11, title: "비평적 읽기", content: "비평적 관점에서 글을 분석합니다.", objectives: "비평적 사고력", resources: "교과서 5단원, 비평문" },
+          { week: 12, title: "토론과 협상", content: "토론과 협상의 원리와 방법을 익힙니다.", objectives: "토론 능력 향상", resources: "교과서 6단원, 토론 주제" },
+          { week: 13, title: "글쓰기의 점검과 조정", content: "글을 점검하고 고쳐 쓰는 방법을 연습합니다.", objectives: "글쓰기 점검 능력", resources: "교과서 6단원, 첨삭 가이드" },
+          { week: 14, title: "기말고사 대비", content: "8~13주차 내용을 종합 정리합니다.", objectives: "학습 내용 종합", resources: "요점 정리, 기출문제" }
+        ]
+      }
+    ]
+  },
+  {
+    subjectId: "high-1-korean2",
+    subjectName: "공통국어2",
+    semesters: [
+      {
+        semester: "2025-2",
+        weeks: [
+          { week: 1, title: "매체 언어의 특성", content: "다양한 매체에서 사용되는 언어의 특성을 탐구합니다.", objectives: "매체 언어 이해", resources: "교과서 7단원, 매체 자료" },
+          { week: 2, title: "매체 자료의 비판적 수용", content: "매체 자료를 비판적으로 분석합니다.", objectives: "미디어 리터러시", resources: "교과서 7단원, 뉴스 분석" },
+          { week: 3, title: "음운과 단어", content: "국어의 음운 체계와 단어 형성 원리를 학습합니다.", objectives: "국어 문법 심화", resources: "교과서 8단원, 문법 자료" },
+          { week: 4, title: "문장과 담화", content: "문장 구조와 담화의 원리를 이해합니다.", objectives: "문법 심화 이해", resources: "교과서 8단원, 연습문제" },
+          { week: 5, title: "설득의 전략", content: "설득력 있는 글과 말의 전략을 익힙니다.", objectives: "설득 능력 향상", resources: "교과서 9단원, 연설문" },
+          { week: 6, title: "논증의 방법", content: "논리적 논증의 구조와 방법을 학습합니다.", objectives: "논증 능력 배양", resources: "교과서 9단원, 논술 자료" },
+          { week: 7, title: "중간고사 대비", content: "1~6주차 내용을 종합 정리합니다.", objectives: "학습 내용 점검", resources: "요점 정리, 기출문제" },
+          { week: 8, title: "한국 문학의 흐름", content: "한국 문학사의 흐름을 개관합니다.", objectives: "문학사 이해", resources: "교과서 10단원, 문학사 자료" },
+          { week: 9, title: "현대시의 이해", content: "현대시의 다양한 경향을 탐구합니다.", objectives: "현대시 감상 능력", resources: "교과서 10단원, 현대시 작품" },
+          { week: 10, title: "현대소설의 이해", content: "현대소설의 다양한 서술 기법을 분석합니다.", objectives: "현대소설 분석", resources: "교과서 11단원, 현대소설" },
+          { week: 11, title: "고전문학의 가치", content: "고전문학의 현대적 의미를 탐구합니다.", objectives: "고전문학 이해", resources: "교과서 11단원, 고전 작품" },
+          { week: 12, title: "문학과 삶", content: "문학이 삶에 미치는 영향을 성찰합니다.", objectives: "문학적 성찰", resources: "교과서 12단원, 토론 자료" },
+          { week: 13, title: "종합적 국어 활동", content: "다양한 국어 활동을 통합적으로 수행합니다.", objectives: "국어 능력 종합", resources: "프로젝트 가이드" },
+          { week: 14, title: "기말고사 대비", content: "8~13주차 내용을 종합 정리합니다.", objectives: "학습 내용 종합", resources: "요점 정리, 기출문제" }
+        ]
+      }
+    ]
+  },
+  {
+    subjectId: "high-1-math1",
+    subjectName: "공통수학1",
+    semesters: [
+      {
+        semester: "2025-1",
+        weeks: [
+          { week: 1, title: "다항식의 연산", content: "다항식의 덧셈, 뺄셈, 곱셈을 학습합니다.", objectives: "다항식 연산 이해", resources: "교과서 1단원, 연습문제" },
+          { week: 2, title: "다항식의 나눗셈", content: "다항식의 나눗셈과 조립제법을 익힙니다.", objectives: "조립제법 활용", resources: "교과서 1단원, 문제집" },
+          { week: 3, title: "나머지정리와 인수정리", content: "나머지정리와 인수정리를 이해합니다.", objectives: "정리 활용 능력", resources: "교과서 1단원, 심화문제" },
+          { week: 4, title: "인수분해 (1)", content: "기본 인수분해 공식을 학습합니다.", objectives: "인수분해 기초", resources: "교과서 2단원, 공식표" },
+          { week: 5, title: "인수분해 (2)", content: "복잡한 식의 인수분해를 연습합니다.", objectives: "인수분해 심화", resources: "교과서 2단원, 심화문제" },
+          { week: 6, title: "복소수", content: "복소수의 정의와 기본 성질을 학습합니다.", objectives: "복소수 개념 이해", resources: "교과서 3단원, 개념정리" },
+          { week: 7, title: "중간고사 대비", content: "1~6주차 내용을 종합 정리합니다.", objectives: "학습 내용 점검", resources: "요점 정리, 기출문제" },
+          { week: 8, title: "복소수의 연산", content: "복소수의 사칙연산을 연습합니다.", objectives: "복소수 연산 숙달", resources: "교과서 3단원, 연습문제" },
+          { week: 9, title: "이차방정식", content: "이차방정식의 풀이법을 학습합니다.", objectives: "이차방정식 풀이", resources: "교과서 4단원, 문제집" },
+          { week: 10, title: "판별식과 근과 계수의 관계", content: "판별식의 활용과 근과 계수의 관계를 이해합니다.", objectives: "판별식 활용", resources: "교과서 4단원, 심화문제" },
+          { week: 11, title: "이차함수", content: "이차함수의 그래프와 성질을 학습합니다.", objectives: "이차함수 그래프 이해", resources: "교과서 5단원, 그래프 도구" },
+          { week: 12, title: "이차함수의 최대·최소", content: "이차함수의 최댓값과 최솟값 문제를 해결합니다.", objectives: "최대·최소 문제 해결", resources: "교과서 5단원, 응용문제" },
+          { week: 13, title: "삼차방정식과 사차방정식", content: "고차방정식의 풀이법을 학습합니다.", objectives: "고차방정식 이해", resources: "교과서 5단원, 심화문제" },
+          { week: 14, title: "기말고사 대비", content: "8~13주차 내용을 종합 정리합니다.", objectives: "학습 내용 종합", resources: "요점 정리, 기출문제" }
+        ]
+      }
+    ]
+  },
+  {
+    subjectId: "high-1-math2",
+    subjectName: "공통수학2",
+    semesters: [
+      {
+        semester: "2025-2",
+        weeks: [
+          { week: 1, title: "연립일차부등식", content: "연립일차부등식의 풀이법을 학습합니다.", objectives: "연립부등식 풀이", resources: "교과서 1단원, 연습문제" },
+          { week: 2, title: "이차부등식", content: "이차부등식의 풀이법을 학습합니다.", objectives: "이차부등식 풀이", resources: "교과서 1단원, 문제집" },
+          { week: 3, title: "평면좌표", content: "좌표평면에서 두 점 사이의 거리와 내분점을 학습합니다.", objectives: "평면좌표 이해", resources: "교과서 2단원, 좌표 연습" },
+          { week: 4, title: "직선의 방정식", content: "직선의 방정식과 두 직선의 관계를 학습합니다.", objectives: "직선 방정식 이해", resources: "교과서 2단원, 문제집" },
+          { week: 5, title: "원의 방정식", content: "원의 방정식과 원과 직선의 위치 관계를 학습합니다.", objectives: "원 방정식 이해", resources: "교과서 3단원, 도형 자료" },
+          { week: 6, title: "도형의 이동", content: "평행이동과 대칭이동을 학습합니다.", objectives: "도형 이동 이해", resources: "교과서 3단원, 작도 활동" },
+          { week: 7, title: "중간고사 대비", content: "1~6주차 내용을 종합 정리합니다.", objectives: "학습 내용 점검", resources: "요점 정리, 기출문제" },
+          { week: 8, title: "집합의 뜻과 표현", content: "집합의 개념과 표현 방법을 학습합니다.", objectives: "집합 개념 이해", resources: "교과서 4단원, 개념정리" },
+          { week: 9, title: "집합의 연산", content: "합집합, 교집합, 여집합, 차집합을 학습합니다.", objectives: "집합 연산 능력", resources: "교과서 4단원, 연습문제" },
+          { week: 10, title: "명제", content: "명제와 조건, 진리집합을 학습합니다.", objectives: "명제 논리 이해", resources: "교과서 5단원, 논리 자료" },
+          { week: 11, title: "명제의 역, 이, 대우", content: "명제의 역, 이, 대우의 관계를 이해합니다.", objectives: "논리적 사고력", resources: "교과서 5단원, 연습문제" },
+          { week: 12, title: "함수", content: "함수의 정의와 그래프를 학습합니다.", objectives: "함수 개념 이해", resources: "교과서 6단원, 그래프 도구" },
+          { week: 13, title: "합성함수와 역함수", content: "합성함수와 역함수의 개념을 학습합니다.", objectives: "함수 심화 이해", resources: "교과서 6단원, 심화문제" },
+          { week: 14, title: "기말고사 대비", content: "8~13주차 내용을 종합 정리합니다.", objectives: "학습 내용 종합", resources: "요점 정리, 기출문제" }
+        ]
+      }
+    ]
+  },
+  {
+    subjectId: "high-1-english1",
+    subjectName: "공통영어1",
+    semesters: [
+      {
+        semester: "2025-1",
+        weeks: [
+          { week: 1, title: "New Beginnings", content: "새로운 시작과 관련된 어휘와 표현을 학습합니다.", objectives: "고등 영어 적응", resources: "교과서 1과, 어휘 목록" },
+          { week: 2, title: "현재시제와 진행형", content: "현재시제와 현재진행형을 복습합니다.", objectives: "시제 기초 확립", resources: "교과서 1과, 문법 정리" },
+          { week: 3, title: "Life Lessons", content: "삶의 교훈에 관한 글을 읽고 토론합니다.", objectives: "읽기 능력 향상", resources: "교과서 2과, 지문 분석" },
+          { week: 4, title: "과거시제와 현재완료", content: "과거시제와 현재완료를 비교 학습합니다.", objectives: "시제 활용 능력", resources: "교과서 2과, 문법 연습" },
+          { week: 5, title: "Technology and Innovation", content: "기술과 혁신에 관한 글을 읽습니다.", objectives: "기술 관련 어휘", resources: "교과서 3과, 어휘 카드" },
+          { week: 6, title: "관계대명사", content: "관계대명사의 다양한 용법을 학습합니다.", objectives: "관계대명사 활용", resources: "교과서 3과, 문법 정리" },
+          { week: 7, title: "중간고사 대비", content: "1~6주차 내용을 종합 정리합니다.", objectives: "학습 내용 점검", resources: "요점 정리, 기출문제" },
+          { week: 8, title: "Global Issues", content: "세계적 이슈에 관한 글을 읽습니다.", objectives: "시사 관련 어휘", resources: "교과서 4과, 뉴스 기사" },
+          { week: 9, title: "수동태", content: "수동태의 형성과 용법을 학습합니다.", objectives: "수동태 이해", resources: "교과서 4과, 문법 연습" },
+          { week: 10, title: "Art and Culture", content: "예술과 문화에 관한 글을 읽습니다.", objectives: "문화 관련 어휘", resources: "교과서 5과, 문화 자료" },
+          { week: 11, title: "분사와 분사구문", content: "분사의 형용사적 용법과 분사구문을 학습합니다.", objectives: "분사 활용 능력", resources: "교과서 5과, 문법 정리" },
           { week: 12, title: "기말고사 대비", content: "8~11주차 내용을 종합 정리합니다.", objectives: "학습 내용 종합", resources: "요점 정리, 기출문제" },
-          { week: 13, title: "영어 에세이 쓰기", content: "5문단 에세이 작성법을 익힙니다.", objectives: "에세이 작성 능력", resources: "에세이 가이드" },
+          { week: 13, title: "영어 발표", content: "주제를 정해 영어로 발표합니다.", objectives: "영어 발표 경험", resources: "발표 가이드" },
           { week: 14, title: "1학기 마무리", content: "1학기 영어 학습을 정리합니다.", objectives: "학습 성찰", resources: "단어장, 문법 정리" }
+        ]
+      }
+    ]
+  },
+  {
+    subjectId: "high-1-english2",
+    subjectName: "공통영어2",
+    semesters: [
+      {
+        semester: "2025-2",
+        weeks: [
+          { week: 1, title: "Career Exploration", content: "진로 탐색과 관련된 표현을 학습합니다.", objectives: "진로 관련 어휘", resources: "교과서 6과, 어휘 목록" },
+          { week: 2, title: "to부정사와 동명사", content: "to부정사와 동명사의 용법을 비교합니다.", objectives: "준동사 이해", resources: "교과서 6과, 문법 정리" },
+          { week: 3, title: "Science and Discovery", content: "과학적 발견에 관한 글을 읽습니다.", objectives: "과학 관련 어휘", resources: "교과서 7과, 과학 기사" },
+          { week: 4, title: "가정법", content: "가정법 현재와 가정법 과거를 학습합니다.", objectives: "가정법 기초", resources: "교과서 7과, 문법 연습" },
+          { week: 5, title: "Environment and Sustainability", content: "환경과 지속가능성에 관한 글을 읽습니다.", objectives: "환경 관련 어휘", resources: "교과서 8과, 환경 자료" },
+          { week: 6, title: "비교 구문", content: "원급, 비교급, 최상급 표현을 학습합니다.", objectives: "비교 표현 활용", resources: "교과서 8과, 문법 정리" },
+          { week: 7, title: "중간고사 대비", content: "1~6주차 내용을 종합 정리합니다.", objectives: "학습 내용 점검", resources: "요점 정리, 기출문제" },
+          { week: 8, title: "Literature and Imagination", content: "문학과 상상력에 관한 글을 읽습니다.", objectives: "문학 관련 어휘", resources: "교과서 9과, 문학 작품" },
+          { week: 9, title: "관계부사와 복합관계사", content: "관계부사와 복합관계사를 학습합니다.", objectives: "관계사 심화", resources: "교과서 9과, 문법 연습" },
+          { week: 10, title: "Ethics and Society", content: "윤리와 사회에 관한 글을 읽습니다.", objectives: "윤리 관련 어휘", resources: "교과서 10과, 토론 자료" },
+          { week: 11, title: "강조와 도치", content: "강조 구문과 도치 구문을 학습합니다.", objectives: "특수 구문 이해", resources: "교과서 10과, 문법 정리" },
+          { week: 12, title: "기말고사 대비", content: "8~11주차 내용을 종합 정리합니다.", objectives: "학습 내용 종합", resources: "요점 정리, 기출문제" },
+          { week: 13, title: "영어 에세이", content: "주제를 정해 영어 에세이를 작성합니다.", objectives: "에세이 작성 능력", resources: "에세이 가이드" },
+          { week: 14, title: "1년 마무리", content: "1년간의 영어 학습을 정리합니다.", objectives: "학습 성찰", resources: "포트폴리오" }
+        ]
+      }
+    ]
+  },
+  {
+    subjectId: "high-1-integrated-social1",
+    subjectName: "통합사회1",
+    semesters: [
+      {
+        semester: "2025-1",
+        weeks: [
+          { week: 1, title: "인간, 사회, 환경의 관계", content: "인간과 사회, 환경의 상호작용을 탐구합니다.", objectives: "통합적 사고 기초", resources: "교과서 1단원, 개념 자료" },
+          { week: 2, title: "자연환경과 인간", content: "자연환경이 인간 생활에 미치는 영향을 학습합니다.", objectives: "환경 이해", resources: "교과서 1단원, 사례 자료" },
+          { week: 3, title: "인간과 공동체", content: "공동체의 의미와 개인과의 관계를 탐구합니다.", objectives: "공동체 이해", resources: "교과서 2단원, 토론 주제" },
+          { week: 4, title: "시민의 권리와 의무", content: "민주 시민으로서의 권리와 책임을 학습합니다.", objectives: "시민 의식 함양", resources: "교과서 2단원, 사례 분석" },
+          { week: 5, title: "문화와 다양성", content: "문화의 다양성과 상대주의를 이해합니다.", objectives: "문화 이해력", resources: "교과서 3단원, 문화 자료" },
+          { week: 6, title: "사회 변동과 사회 문제", content: "사회 변동의 원인과 결과를 분석합니다.", objectives: "사회 분석력", resources: "교과서 3단원, 통계 자료" },
+          { week: 7, title: "중간고사 대비", content: "1~6주차 내용을 종합 정리합니다.", objectives: "학습 내용 점검", resources: "요점 정리, 기출문제" },
+          { week: 8, title: "정의와 불평등", content: "사회 정의와 불평등 문제를 탐구합니다.", objectives: "정의 개념 이해", resources: "교과서 4단원, 토론 자료" },
+          { week: 9, title: "인권 보장의 역사", content: "인권 보장의 역사적 발전을 학습합니다.", objectives: "인권 의식 함양", resources: "교과서 4단원, 역사 자료" },
+          { week: 10, title: "헌법과 기본권", content: "헌법에 보장된 기본권을 이해합니다.", objectives: "기본권 이해", resources: "교과서 5단원, 헌법 조문" },
+          { week: 11, title: "민주주의와 정치", content: "민주주의의 원리와 정치 참여를 학습합니다.", objectives: "민주주의 이해", resources: "교과서 5단원, 정치 자료" },
+          { week: 12, title: "법과 정의", content: "법의 목적과 정의 실현의 관계를 탐구합니다.", objectives: "법치주의 이해", resources: "교과서 6단원, 판례 분석" },
+          { week: 13, title: "탐구 활동", content: "사회적 쟁점에 대한 탐구 활동을 수행합니다.", objectives: "탐구 능력 향상", resources: "탐구 보고서 양식" },
+          { week: 14, title: "기말고사 대비", content: "8~13주차 내용을 종합 정리합니다.", objectives: "학습 내용 종합", resources: "요점 정리, 기출문제" }
+        ]
+      }
+    ]
+  },
+  {
+    subjectId: "high-1-integrated-science1",
+    subjectName: "통합과학1",
+    semesters: [
+      {
+        semester: "2025-1",
+        weeks: [
+          { week: 1, title: "물질의 규칙성", content: "원소의 주기성과 화학 결합을 학습합니다.", objectives: "물질의 구조 이해", resources: "교과서 1단원, 주기율표" },
+          { week: 2, title: "원자의 구조", content: "원자 모형과 전자 배치를 이해합니다.", objectives: "원자 구조 이해", resources: "교과서 1단원, 모형 자료" },
+          { week: 3, title: "화학 결합", content: "이온 결합과 공유 결합을 학습합니다.", objectives: "화학 결합 이해", resources: "교과서 2단원, 분자 모형" },
+          { week: 4, title: "생명체의 구성 물질", content: "생명체를 구성하는 물질을 탐구합니다.", objectives: "생명 물질 이해", resources: "교과서 2단원, 생물 자료" },
+          { week: 5, title: "신소재의 개발과 이용", content: "신소재의 특성과 활용을 학습합니다.", objectives: "신소재 이해", resources: "교과서 3단원, 신소재 사례" },
+          { week: 6, title: "역학적 시스템", content: "중력과 역학적 평형을 탐구합니다.", objectives: "역학 기초", resources: "교과서 3단원, 실험 자료" },
+          { week: 7, title: "중간고사 대비", content: "1~6주차 내용을 종합 정리합니다.", objectives: "학습 내용 점검", resources: "요점 정리, 기출문제" },
+          { week: 8, title: "지구 시스템", content: "지구 시스템의 구성과 상호작용을 학습합니다.", objectives: "지구 시스템 이해", resources: "교과서 4단원, 지구 모형" },
+          { week: 9, title: "지구의 역사", content: "지구의 형성과 진화 과정을 탐구합니다.", objectives: "지구 역사 이해", resources: "교과서 4단원, 지질 자료" },
+          { week: 10, title: "생명의 진화", content: "생명의 출현과 진화를 학습합니다.", objectives: "진화론 이해", resources: "교과서 5단원, 화석 자료" },
+          { week: 11, title: "생태계와 환경", content: "생태계의 구조와 에너지 흐름을 탐구합니다.", objectives: "생태계 이해", resources: "교과서 5단원, 생태 자료" },
+          { week: 12, title: "환경 문제", content: "지구 온난화 등 환경 문제를 분석합니다.", objectives: "환경 의식 함양", resources: "교과서 6단원, 환경 데이터" },
+          { week: 13, title: "탐구 실험", content: "과학적 탐구 실험을 수행합니다.", objectives: "탐구 능력 향상", resources: "실험 보고서 양식" },
+          { week: 14, title: "기말고사 대비", content: "8~13주차 내용을 종합 정리합니다.", objectives: "학습 내용 종합", resources: "요점 정리, 기출문제" }
         ]
       }
     ]
