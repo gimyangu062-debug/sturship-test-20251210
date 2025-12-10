@@ -179,6 +179,8 @@ export interface IStorage {
   getCalendarTasksByUser(userId: string): Promise<CalendarTask[]>;
   getCalendarTasksByUserAndDate(userId: string, date: string): Promise<CalendarTask[]>;
   getCalendarTasksByUserAndMonth(userId: string, yearMonth: string): Promise<CalendarTask[]>;
+  getCalendarTasksByUserAndGroup(userId: string, groupId: string | null): Promise<CalendarTask[]>;
+  getCalendarTasksByUserAndMonthWithGroup(userId: string, yearMonth: string, groupId: string | null): Promise<CalendarTask[]>;
   createCalendarTask(task: InsertCalendarTask): Promise<CalendarTask>;
   getCalendarTaskByGoogleEventId(googleEventId: string): Promise<CalendarTask | undefined>;
   updateCalendarTask(id: string, data: Partial<CalendarTask>): Promise<CalendarTask | undefined>;
@@ -684,6 +686,34 @@ export class MemStorage implements IStorage {
     
     const tasks = Array.from(this.calendarTasks.values());
     return tasks.filter((t) => t.userId === userId && t.dueDate >= startDateStr && t.dueDate < endDateStr);
+  }
+
+  async getCalendarTasksByUserAndGroup(userId: string, groupId: string | null): Promise<CalendarTask[]> {
+    const tasks = Array.from(this.calendarTasks.values());
+    if (!groupId) {
+      return tasks.filter((t) => t.userId === userId);
+    }
+    return tasks.filter((t) => 
+      t.userId === userId || (t.scope === "shared" && t.groupId === groupId)
+    );
+  }
+
+  async getCalendarTasksByUserAndMonthWithGroup(userId: string, yearMonth: string, groupId: string | null): Promise<CalendarTask[]> {
+    const startDateStr = `${yearMonth}-01`;
+    const [year, month] = yearMonth.split('-').map(Number);
+    const nextMonth = month === 12 ? 1 : month + 1;
+    const nextYear = month === 12 ? year + 1 : year;
+    const endDateStr = `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`;
+    
+    const tasks = Array.from(this.calendarTasks.values());
+    const inRange = tasks.filter((t) => t.dueDate >= startDateStr && t.dueDate < endDateStr);
+    
+    if (!groupId) {
+      return inRange.filter((t) => t.userId === userId);
+    }
+    return inRange.filter((t) => 
+      t.userId === userId || (t.scope === "shared" && t.groupId === groupId)
+    );
   }
 
   async createCalendarTask(insertTask: InsertCalendarTask): Promise<CalendarTask> {
@@ -1467,6 +1497,52 @@ export class DbStorage implements IStorage {
       )
     );
     return tasks;
+  }
+
+  async getCalendarTasksByUserAndGroup(userId: string, groupId: string | null): Promise<CalendarTask[]> {
+    if (!groupId) {
+      return await db.select().from(calendarTasks).where(eq(calendarTasks.userId, userId));
+    }
+    return await db.select().from(calendarTasks).where(
+      or(
+        eq(calendarTasks.userId, userId),
+        and(
+          eq(calendarTasks.scope, "shared"),
+          eq(calendarTasks.groupId, groupId)
+        )
+      )
+    );
+  }
+
+  async getCalendarTasksByUserAndMonthWithGroup(userId: string, yearMonth: string, groupId: string | null): Promise<CalendarTask[]> {
+    const startDateStr = `${yearMonth}-01`;
+    const [year, month] = yearMonth.split('-').map(Number);
+    const nextMonth = month === 12 ? 1 : month + 1;
+    const nextYear = month === 12 ? year + 1 : year;
+    const endDateStr = `${nextYear}-${String(nextMonth).padStart(2, '0')}-01`;
+    
+    if (!groupId) {
+      return await db.select().from(calendarTasks).where(
+        and(
+          eq(calendarTasks.userId, userId),
+          gte(calendarTasks.dueDate, startDateStr),
+          lt(calendarTasks.dueDate, endDateStr)
+        )
+      );
+    }
+    return await db.select().from(calendarTasks).where(
+      and(
+        gte(calendarTasks.dueDate, startDateStr),
+        lt(calendarTasks.dueDate, endDateStr),
+        or(
+          eq(calendarTasks.userId, userId),
+          and(
+            eq(calendarTasks.scope, "shared"),
+            eq(calendarTasks.groupId, groupId)
+          )
+        )
+      )
+    );
   }
 
   async createCalendarTask(insertTask: InsertCalendarTask): Promise<CalendarTask> {
