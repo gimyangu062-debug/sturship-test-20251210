@@ -325,7 +325,7 @@ export default function CalendarPage() {
             <DialogTrigger asChild>
               <Button data-testid="button-add-task">
                 <Plus className="h-4 w-4 mr-2" />
-                기한추가
+                일정 추가
               </Button>
             </DialogTrigger>
             <DialogContent data-testid="dialog-add-task">
