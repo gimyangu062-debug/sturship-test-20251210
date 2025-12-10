@@ -72,6 +72,26 @@ type TimeBlock = {
   learningStyleType: string | null;
 };
 
+type CalendarTask = {
+  id: string;
+  userId: string | null;
+  title: string;
+  description: string | null;
+  dueDate: string;
+  startTime: string | null;
+  endTime: string | null;
+  category: string | null;
+  color: string | null;
+  isAllDay: number | null;
+  isRecurring: number | null;
+  recurringRule: string | null;
+  recurringEndDate: string | null;
+  createdAt: string;
+  source: string | null;
+  googleEventId: string | null;
+  isDday: number | null;
+};
+
 type UserTestResult = {
   id: string;
   userId: string;
@@ -150,6 +170,30 @@ export default function Home() {
     return [...timeBlocks].sort((a, b) => a.startTime.localeCompare(b.startTime));
   }, [timeBlocks]);
 
+  const { data: ddayTasks = [] } = useQuery<CalendarTask[]>({
+    queryKey: ["/api/calendar-tasks/dday"],
+    queryFn: async () => {
+      const res = await fetch("/api/calendar-tasks/dday");
+      if (!res.ok) return [];
+      return res.json();
+    },
+  });
+
+  const sortedDdayTasks = useMemo(() => {
+    return [...ddayTasks].sort((a, b) => a.dueDate.localeCompare(b.dueDate));
+  }, [ddayTasks]);
+
+  const calculateDday = (dueDate: string) => {
+    const due = new Date(dueDate);
+    const now = new Date();
+    due.setHours(0, 0, 0, 0);
+    now.setHours(0, 0, 0, 0);
+    const diff = Math.ceil((due.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+    if (diff === 0) return "D-Day";
+    if (diff > 0) return `D-${diff}`;
+    return `D+${Math.abs(diff)}`;
+  };
+
   const deleteTimeBlockMutation = useMutation({
     mutationFn: async (id: string) => {
       return await apiRequest("DELETE", `/api/time-blocks/${id}`, {});
@@ -162,6 +206,23 @@ export default function Home() {
       toast({
         title: "삭제 실패",
         description: error.message || "시간 블록 삭제에 실패했습니다",
+        variant: "destructive",
+      });
+    },
+  });
+
+  const removeDdayMutation = useMutation({
+    mutationFn: async (id: string) => {
+      return await apiRequest("PATCH", `/api/calendar-tasks/${id}/dday`, { isDday: 0 });
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/calendar-tasks/dday"] });
+      toast({ title: "D-day에서 제거되었습니다" });
+    },
+    onError: (error: Error) => {
+      toast({
+        title: "제거 실패",
+        description: error.message || "D-day 제거에 실패했습니다",
         variant: "destructive",
       });
     },
@@ -567,6 +628,65 @@ export default function Home() {
                         <Trash2 className="h-4 w-4 text-destructive" />
                       </Button>
                     </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card data-testid="card-dday">
+        <CardHeader>
+          <div className="flex items-center gap-2">
+            <Calendar className="h-5 w-5 text-primary" />
+            <CardTitle className="text-lg">D-day 일정</CardTitle>
+          </div>
+          <CardDescription>중요한 시험, 과제 등의 남은 기간을 확인하세요</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {sortedDdayTasks.length === 0 ? (
+            <div className="text-center py-8">
+              <p className="text-muted-foreground">등록된 D-day 일정이 없습니다</p>
+              <Link href="/calendar">
+                <Button variant="outline" className="mt-4" data-testid="button-go-to-calendar">
+                  캘린더에서 D-day 추가하기
+                </Button>
+              </Link>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {sortedDdayTasks.map((task) => {
+                const dday = calculateDday(task.dueDate);
+                const isPast = dday.startsWith("D+");
+                const isToday = dday === "D-Day";
+                return (
+                  <div
+                    key={task.id}
+                    className={`p-4 border rounded-lg flex items-center justify-between ${isToday ? "bg-red-50 dark:bg-red-900/20 border-red-200 dark:border-red-800" : isPast ? "bg-gray-50 dark:bg-gray-900/20 border-gray-200 dark:border-gray-800" : ""}`}
+                    data-testid={`dday-item-${task.id}`}
+                  >
+                    <div className="flex items-center gap-4">
+                      <div className={`text-lg font-bold ${isToday ? "text-red-600 dark:text-red-400" : isPast ? "text-gray-500" : "text-primary"}`}>
+                        {dday}
+                      </div>
+                      <div>
+                        <p className="font-medium">{task.title}</p>
+                        <p className="text-sm text-muted-foreground">{task.dueDate}</p>
+                      </div>
+                      {task.category && (
+                        <Badge variant="secondary">{task.category}</Badge>
+                      )}
+                    </div>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => removeDdayMutation.mutate(task.id)}
+                      disabled={removeDdayMutation.isPending}
+                      data-testid={`button-remove-dday-${task.id}`}
+                    >
+                      <X className="h-4 w-4 text-muted-foreground" />
+                    </Button>
                   </div>
                 );
               })}
