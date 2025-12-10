@@ -149,6 +149,9 @@ export const userSettings = pgTable("user_settings", {
   schoolRegion: text("school_region"),
   schoolName: text("school_name"),
   className: text("class_name"),
+  notificationEnabled: integer("notification_enabled").default(1),
+  notificationLeadTime: integer("notification_lead_time").default(10),
+  notificationSound: integer("notification_sound").default(1),
   updatedAt: text("updated_at").notNull(),
 });
 
