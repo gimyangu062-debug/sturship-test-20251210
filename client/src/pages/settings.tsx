@@ -40,6 +40,7 @@ import { HIGH_SCHOOL_CURRICULUM, searchCurriculum, type CurriculumSubject as Hig
 import { getCurriculumSubjects, searchCurriculumSubjects, type CurriculumSubject, type SchoolLevel } from "@shared/curriculum";
 import { hasWeeklyContent, getAvailableSubjectsWithContent } from "@shared/curriculum-content";
 import { Checkbox } from "@/components/ui/checkbox";
+import { textbookData, getTextbooksBySubject, searchTextbooks, getPublishers, type Textbook } from "@shared/textbooks";
 
 const schoolLevelOptions = [
   { value: "elementary", label: "초등학교", grades: [3, 4, 5, 6] },
@@ -93,6 +94,8 @@ export default function Settings() {
   const [newSubjectId, setNewSubjectId] = useState<string | null>(null);
   const [newSubjectName, setNewSubjectName] = useState<string>("");
   const [selectedReplaceSubjectId, setSelectedReplaceSubjectId] = useState<string | null>(null);
+  const [textbookSearch, setTextbookSearch] = useState("");
+  const [selectedTextbook, setSelectedTextbook] = useState<Textbook | null>(null);
 
   const filteredCurriculum = curriculumSearch 
     ? searchCurriculum(curriculumSearch)
@@ -162,7 +165,7 @@ export default function Settings() {
 
   const subjectForm = useForm<SubjectFormData>({
     resolver: zodResolver(subjectFormSchema),
-    defaultValues: { name: "", color: "#3b82f6" },
+    defaultValues: { name: "", color: "#3b82f6", publisher: "", author: "", textbookName: "" },
   });
 
   const eventForm = useForm<AcademicEventFormData>({
@@ -227,6 +230,8 @@ export default function Settings() {
       setSubjectDialogOpen(false);
       setSelectedCurriculum(null);
       setCurriculumSearch("");
+      setSelectedTextbook(null);
+      setTextbookSearch("");
       toast({ 
         title: "과목이 추가되었습니다",
         description: autoFillWeeklyContent && selectedCurriculum 
@@ -277,6 +282,8 @@ export default function Settings() {
       setDuplicateDialogOpen(false);
       setSelectedCurriculum(null);
       setCurriculumSearch("");
+      setSelectedTextbook(null);
+      setTextbookSearch("");
       setPendingSubjectData(null);
       setExistingSubjectId(null);
       toast({ 
@@ -999,6 +1006,8 @@ export default function Settings() {
                       setCurriculumSearch("");
                       setSelectedSubjectIds(new Set());
                       setAddSubjectMode("curriculum");
+                      setSelectedTextbook(null);
+                      setTextbookSearch("");
                     }
                   }}>
                     <DialogTrigger asChild>
@@ -1385,6 +1394,110 @@ export default function Settings() {
                                 </FormItem>
                               )}
                             />
+                            
+                            <div className="space-y-3 p-3 border rounded-lg bg-muted/50">
+                              <div className="flex items-center gap-2">
+                                <BookOpen className="h-4 w-4 text-primary" />
+                                <Label className="text-sm font-medium">교과서 선택 (선택사항)</Label>
+                              </div>
+                              
+                              <div className="relative">
+                                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                <Input
+                                  placeholder="출판사, 저자, 교과서명 검색..."
+                                  value={textbookSearch}
+                                  onChange={(e) => setTextbookSearch(e.target.value)}
+                                  className="pl-9"
+                                  data-testid="input-textbook-search"
+                                />
+                              </div>
+                              
+                              {textbookSearch && (
+                                <ScrollArea className="h-32 border rounded-md bg-background">
+                                  <div className="p-2 space-y-1">
+                                    {searchTextbooks(textbookSearch, schoolLevel as "elementary" | "middle" | "high").slice(0, 10).map((textbook) => (
+                                      <div
+                                        key={textbook.id}
+                                        className={`p-2 rounded cursor-pointer hover-elevate ${selectedTextbook?.id === textbook.id ? "bg-primary/10 border border-primary" : ""}`}
+                                        onClick={() => {
+                                          setSelectedTextbook(textbook);
+                                          subjectForm.setValue("publisher", textbook.publisher);
+                                          subjectForm.setValue("author", textbook.author);
+                                          subjectForm.setValue("textbookName", textbook.textbookName);
+                                          setTextbookSearch("");
+                                        }}
+                                        data-testid={`textbook-option-${textbook.id}`}
+                                      >
+                                        <div className="font-medium text-sm">{textbook.textbookName}</div>
+                                        <div className="text-xs text-muted-foreground">
+                                          {textbook.publisher} | {textbook.author}
+                                        </div>
+                                      </div>
+                                    ))}
+                                    {searchTextbooks(textbookSearch, schoolLevel as "elementary" | "middle" | "high").length === 0 && (
+                                      <div className="text-sm text-muted-foreground text-center py-2">
+                                        검색 결과가 없습니다
+                                      </div>
+                                    )}
+                                  </div>
+                                </ScrollArea>
+                              )}
+                              
+                              {selectedTextbook && (
+                                <div className="flex items-center justify-between p-2 bg-primary/5 rounded border">
+                                  <div>
+                                    <div className="font-medium text-sm">{selectedTextbook.textbookName}</div>
+                                    <div className="text-xs text-muted-foreground">
+                                      {selectedTextbook.publisher} | {selectedTextbook.author}
+                                    </div>
+                                  </div>
+                                  <Button
+                                    type="button"
+                                    variant="ghost"
+                                    size="sm"
+                                    onClick={() => {
+                                      setSelectedTextbook(null);
+                                      subjectForm.setValue("publisher", "");
+                                      subjectForm.setValue("author", "");
+                                      subjectForm.setValue("textbookName", "");
+                                    }}
+                                    data-testid="button-clear-textbook"
+                                  >
+                                    <Trash2 className="h-4 w-4" />
+                                  </Button>
+                                </div>
+                              )}
+                              
+                              {!selectedTextbook && (
+                                <div className="grid grid-cols-2 gap-2">
+                                  <FormField
+                                    control={subjectForm.control}
+                                    name="publisher"
+                                    render={({ field }) => (
+                                      <FormItem>
+                                        <FormLabel className="text-xs">출판사</FormLabel>
+                                        <FormControl>
+                                          <Input {...field} value={field.value || ""} placeholder="직접 입력" className="h-8 text-sm" data-testid="input-publisher" />
+                                        </FormControl>
+                                      </FormItem>
+                                    )}
+                                  />
+                                  <FormField
+                                    control={subjectForm.control}
+                                    name="author"
+                                    render={({ field }) => (
+                                      <FormItem>
+                                        <FormLabel className="text-xs">저자</FormLabel>
+                                        <FormControl>
+                                          <Input {...field} value={field.value || ""} placeholder="직접 입력" className="h-8 text-sm" data-testid="input-author" />
+                                        </FormControl>
+                                      </FormItem>
+                                    )}
+                                  />
+                                </div>
+                              )}
+                            </div>
+                            
                             <Button type="submit" className="w-full" disabled={createSubjectMutation.isPending} data-testid="button-submit-subject">
                               {createSubjectMutation.isPending ? "추가 중..." : "과목 추가"}
                             </Button>

@@ -176,6 +176,9 @@ export const subjects = pgTable("subjects", {
   name: text("name").notNull(),
   color: text("color").default("#3b82f6"),
   icon: text("icon"),
+  publisher: text("publisher"),
+  author: text("author"),
+  textbookName: text("textbook_name"),
   createdAt: text("created_at").notNull(),
 });
 
